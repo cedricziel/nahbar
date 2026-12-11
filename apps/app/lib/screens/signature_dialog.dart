@@ -28,7 +28,7 @@ class _SignatureDialog extends StatefulWidget {
 class _SignatureDialogState extends State<_SignatureDialog> {
   final _pad = SignatureController(
     penStrokeWidth: 3,
-    penColor: NahbarColors.ink,
+    penColor: SignaturePalette.ink,
   );
   bool _encoding = false;
 
@@ -69,9 +69,9 @@ class _SignatureDialogState extends State<_SignatureDialog> {
             Container(
               height: 150,
               decoration: BoxDecoration(
-                color: NahbarColors.paper,
+                color: SignaturePalette.paper,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: Signature(
                 controller: _pad,

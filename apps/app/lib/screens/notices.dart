@@ -43,19 +43,19 @@ class NoticeCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
-        color: NahbarColors.amberSoft,
+        color: context.colors.amberSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: NahbarColors.amber),
+        border: Border.all(color: context.colors.amber),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 2),
             child: Icon(
               Icons.event_busy_outlined,
               size: 18,
-              color: NahbarColors.amber,
+              color: context.colors.amber,
             ),
           ),
           const SizedBox(width: 10),
@@ -65,7 +65,7 @@ class NoticeCard extends StatelessWidget {
               children: [
                 Text(notice.text, style: AppText.body),
                 const SizedBox(height: 2),
-                Text(dateTimeDe(notice.createdAt), style: AppText.small),
+                Text(dateTimeDe(notice.createdAt), style: context.smallText),
               ],
             ),
           ),

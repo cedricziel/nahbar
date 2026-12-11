@@ -71,7 +71,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: NahbarColors.sand,
+      backgroundColor: context.colors.sand,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 980;
@@ -90,17 +90,17 @@ class _LoginPageState extends State<LoginPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (!wide) ...[
-                            const NahbarMark(color: NahbarColors.teal),
+                            NahbarMark(color: context.colors.teal),
                             const SizedBox(height: AppSpacing.xxl),
                           ],
                           const Text('Willkommen zurück', style: AppText.h1),
                           const SizedBox(height: 6),
                           Text(
                             'Melde dich an, um Kunden, Einsätze und Abrechnung zu verwalten.',
-                            style: AppText.small,
+                            style: context.smallText,
                           ),
                           const SizedBox(height: 28),
-                          const Text('E-Mail', style: AppText.label),
+                          Text('E-Mail', style: context.labelText),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _email,
@@ -114,7 +114,7 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.lg),
-                          const Text('Passwort', style: AppText.label),
+                          Text('Passwort', style: context.labelText),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _password,
@@ -162,9 +162,7 @@ class _LoginPageState extends State<LoginPage> {
                               liveRegion: true,
                               child: Text(
                                 error,
-                                style: const TextStyle(
-                                  color: NahbarColors.rose,
-                                ),
+                                style: TextStyle(color: context.colors.rose),
                               ),
                             ),
                             TextButton(
@@ -183,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                   child: Text(
                                     'oder Demo-Rolle öffnen',
-                                    style: AppText.small,
+                                    style: context.smallText,
                                     textAlign: TextAlign.center,
                                   ),
                                 ),
@@ -239,7 +237,7 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: 28),
                             Text(
                               'Demo-Zugang: demo@matthias.de · Passwort: demo1234',
-                              style: AppText.small,
+                              style: context.smallText,
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -326,7 +324,7 @@ class _PasswordResetRequestState extends State<_PasswordResetRequest> {
       onSave: _send,
       error: _error,
       children: [
-        const Text('Versandweg', style: AppText.label),
+        Text('Versandweg', style: context.labelText),
         SegmentedButton<DeliveryChannel>(
           segments: const [
             ButtonSegment(value: DeliveryChannel.email, label: Text('E-Mail')),
@@ -394,10 +392,10 @@ class _BrandPanel extends StatelessWidget {
       margin: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [NahbarColors.tealDark, Color(0xFF14544D), NahbarColors.teal],
+          colors: context.colors.brandGradient,
         ),
       ),
       child: Stack(
@@ -410,7 +408,7 @@ class _BrandPanel extends StatelessWidget {
               height: 280,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
+                color: context.colors.onSidebarStrong.withValues(alpha: 0.06),
               ),
             ),
           ),
@@ -422,7 +420,7 @@ class _BrandPanel extends StatelessWidget {
               height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.05),
+                color: context.colors.onSidebarStrong.withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -439,23 +437,25 @@ class _BrandPanel extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: context.colors.onSidebarStrong.withValues(
+                      alpha: 0.12,
+                    ),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Für anerkannte Betreuungsdienste nach § 45a SGB XI',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: context.colors.onSidebar,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'Betreuung, die den\nAlltag leichter macht.',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: context.colors.onSidebarStrong,
                     fontSize: 40,
                     height: 1.1,
                     fontWeight: FontWeight.w700,
@@ -463,10 +463,10 @@ class _BrandPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
+                Text(
                   'Kunden, Einsätze, Budgets und Fahrtkosten in einer ruhigen Oberfläche – für Büro, Leitung und Feld.',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: context.colors.onSidebar,
                     fontSize: 15,
                     height: 1.55,
                   ),
@@ -484,21 +484,24 @@ class _BrandPanel extends StatelessWidget {
                 const SizedBox(height: 44),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.smartphone_outlined,
-                      color: Colors.white70,
+                      color: context.colors.onSidebar,
                       size: AppIconSize.md,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    const Text(
+                    Text(
                       'Feld-App direkt ausprobieren',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                      style: TextStyle(
+                        color: context.colors.onSidebar,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     TextButton(
                       onPressed: onField,
                       style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
+                        foregroundColor: context.colors.onSidebarStrong,
                       ),
                       child: const Text('Öffnen'),
                     ),
@@ -508,24 +511,31 @@ class _BrandPanel extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: context.colors.onSidebarStrong.withValues(
+                      alpha: 0.08,
+                    ),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: context.colors.onSidebarStrong.withValues(
+                        alpha: 0.1,
+                      ),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.lock_outline,
                         size: AppIconSize.sm,
-                        color: Colors.white60,
+                        color: context.colors.onSidebarMuted,
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Mandantenfähig · DSGVO-konform · auf Wunsch im eigenen Rechenzentrum',
-                          style: TextStyle(color: Colors.white60, fontSize: 12),
+                          style: TextStyle(
+                            color: context.colors.onSidebarMuted,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ],
@@ -552,15 +562,15 @@ class _BrandStat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: context.colors.onSidebarStrong,
             fontSize: 24,
             fontWeight: FontWeight.w700,
           ),
         ),
         Text(
           label,
-          style: const TextStyle(color: Colors.white60, fontSize: 12),
+          style: TextStyle(color: context.colors.onSidebarMuted, fontSize: 12),
         ),
       ],
     );

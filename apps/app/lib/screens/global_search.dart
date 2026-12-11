@@ -25,22 +25,22 @@ class GlobalSearch extends StatelessWidget {
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: NahbarColors.sand,
+            color: context.colors.sand,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              const Icon(Icons.search, size: 17, color: NahbarColors.muted),
+              Icon(Icons.search, size: 17, color: context.colors.muted),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Suchen …',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ),
-              Text(mac ? '⌘K' : 'Strg K', style: AppText.small),
+              Text(mac ? '⌘K' : 'Strg K', style: context.smallText),
             ],
           ),
         ),

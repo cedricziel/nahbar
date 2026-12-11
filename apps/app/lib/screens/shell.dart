@@ -36,11 +36,11 @@ class AdminShell extends StatelessWidget {
         final mobile = constraints.maxWidth < 900;
         final compact = constraints.maxWidth < 1180;
         return Scaffold(
-          backgroundColor: NahbarColors.sand,
+          backgroundColor: context.colors.sand,
           drawer: mobile
               ? Drawer(
                   width: 276,
-                  backgroundColor: NahbarColors.tealDark,
+                  backgroundColor: context.colors.sidebar,
                   child: Builder(
                     builder: (drawerContext) => SafeArea(
                       child: _Sidebar(
@@ -331,7 +331,7 @@ class _Sidebar extends StatelessWidget {
     return Container(
       key: const Key('sidebar'),
       width: width,
-      color: NahbarColors.tealDark,
+      color: context.colors.sidebar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -359,7 +359,9 @@ class _Sidebar extends StatelessWidget {
                     Divider(
                       key: const Key('nav-divider'),
                       height: AppSpacing.xl,
-                      color: Colors.white.withValues(alpha: 0.12),
+                      color: context.colors.onSidebarStrong.withValues(
+                        alpha: 0.12,
+                      ),
                     ),
                   if (!compact && section.group != null)
                     Semantics(
@@ -415,9 +417,9 @@ class _Sidebar extends StatelessWidget {
                   IconButton(
                     onPressed: () => showChangePassword(context),
                     tooltip: 'Passwort ändern',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.key_outlined,
-                      color: Colors.white54,
+                      color: context.colors.onSidebarMuted,
                       size: AppIconSize.lg,
                     ),
                   ),
@@ -425,9 +427,9 @@ class _Sidebar extends StatelessWidget {
                   IconButton(
                     onPressed: onLogout,
                     tooltip: 'Abmelden',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.logout,
-                      color: Colors.white54,
+                      color: context.colors.onSidebarMuted,
                       size: AppIconSize.lg,
                     ),
                   )
@@ -466,9 +468,11 @@ class _TenantSwitcher extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.07),
+          color: context.colors.onSidebarStrong.withValues(alpha: 0.07),
           borderRadius: AppRadius.lg,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(
+            color: context.colors.onSidebarStrong.withValues(alpha: 0.08),
+          ),
         ),
         child: Row(
           children: [
@@ -477,12 +481,12 @@ class _TenantSwitcher extends StatelessWidget {
               height: 30,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: NahbarColors.teal.withValues(alpha: 0.5),
+                color: context.colors.teal.withValues(alpha: 0.5),
                 borderRadius: AppRadius.sm,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.apartment,
-                color: Colors.white,
+                color: context.colors.onSidebarStrong,
                 size: AppIconSize.sm,
               ),
             ),
@@ -491,16 +495,19 @@ class _TenantSwitcher extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Mandant',
-                    style: TextStyle(color: Colors.white38, fontSize: 10),
+                    style: TextStyle(
+                      color: context.colors.onSidebarFaint,
+                      fontSize: 10,
+                    ),
                   ),
                   Text(
                     appState.tenant,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.colors.onSidebarStrong,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -508,9 +515,9 @@ class _TenantSwitcher extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.unfold_more,
-              color: Colors.white38,
+              color: context.colors.onSidebarFaint,
               size: AppIconSize.sm,
             ),
           ],
@@ -552,14 +559,14 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected || open
-        ? Colors.white
+        ? context.colors.onSidebarStrong
         : highlight
-        ? const Color(0xFF9FE3D6)
-        : Colors.white60;
+        ? context.colors.sidebarAccent
+        : context.colors.onSidebarMuted;
     final bg = selected
-        ? Colors.white.withValues(alpha: 0.1)
+        ? context.colors.onSidebarStrong.withValues(alpha: 0.1)
         : highlight
-        ? NahbarColors.teal.withValues(alpha: 0.35)
+        ? context.colors.teal.withValues(alpha: 0.35)
         : Colors.transparent;
     return Semantics(
       key: path == null ? null : ValueKey('nav:$path'),
@@ -604,13 +611,13 @@ class _NavItem extends StatelessWidget {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: NahbarColors.amber,
+                              color: context.colors.amber,
                               borderRadius: AppRadius.sm,
                             ),
                             child: Text(
                               '$badge',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: context.colors.onSidebarStrong,
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -655,7 +662,7 @@ class _UserCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: context.colors.onSidebarStrong.withValues(alpha: 0.06),
         borderRadius: AppRadius.lg,
       ),
       child: Row(
@@ -665,7 +672,7 @@ class _UserCard extends StatelessWidget {
               appState.userName.split(' ').first,
               appState.userName.split(' ').last,
             ),
-            color: const Color(0xFF9FE3D6),
+            color: context.colors.sidebarAccent,
             size: 32,
           ),
           const SizedBox(width: 9),
@@ -677,8 +684,8 @@ class _UserCard extends StatelessWidget {
                   appState.userName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.colors.onSidebarStrong,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -687,7 +694,10 @@ class _UserCard extends StatelessWidget {
                   appState.role,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  style: TextStyle(
+                    color: context.colors.onSidebarFaint,
+                    fontSize: 10,
+                  ),
                 ),
               ],
             ),
@@ -696,20 +706,20 @@ class _UserCard extends StatelessWidget {
             IconButton(
               onPressed: () => showChangePassword(context),
               tooltip: 'Passwort ändern',
-              icon: const Icon(
+              icon: Icon(
                 Icons.key_outlined,
                 size: AppIconSize.sm,
-                color: Colors.white38,
+                color: context.colors.onSidebarFaint,
               ),
               visualDensity: VisualDensity.compact,
             ),
           IconButton(
             onPressed: onLogout,
             tooltip: 'Abmelden',
-            icon: const Icon(
+            icon: Icon(
               Icons.logout,
               size: AppIconSize.sm,
-              color: Colors.white38,
+              color: context.colors.onSidebarFaint,
             ),
             visualDensity: VisualDensity.compact,
           ),
@@ -738,9 +748,9 @@ class _TopBar extends StatelessWidget {
     return Container(
       height: compact ? 68 : 78,
       padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -770,7 +780,7 @@ class _TopBar extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
               ],
             ),
@@ -785,16 +795,16 @@ class _TopBar extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: NahbarColors.sand,
+                color: context.colors.sand,
                 borderRadius: AppRadius.md,
-                border: Border.all(color: NahbarColors.border),
+                border: Border.all(color: context.colors.border),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.calendar_today_outlined,
                     size: 14,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                   ),
                   const SizedBox(width: 7),
                   Text(
@@ -805,10 +815,10 @@ class _TopBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down,
                     size: 15,
-                    color: NahbarColors.muted,
+                    color: context.colors.muted,
                   ),
                 ],
               ),
@@ -816,7 +826,7 @@ class _TopBar extends StatelessWidget {
             const SizedBox(width: 10),
             StatusChip(
               appState.connected ? 'Live' : 'Demo',
-              appState.connected ? NahbarColors.teal : NahbarColors.muted,
+              appState.connected ? context.colors.teal : context.colors.muted,
             ),
           ],
           const SizedBox(width: AppSpacing.sm),
@@ -855,7 +865,7 @@ class _SyncButton extends StatelessWidget {
       onTap: () => _sync(context),
       child: _IconBadge(
         icon: Icons.sync,
-        color: appState.online ? NahbarColors.green : NahbarColors.amber,
+        color: appState.online ? context.colors.green : context.colors.amber,
         badge: appState.pendingSync,
       ),
     );
@@ -933,7 +943,7 @@ class NotificationsButton extends StatelessWidget {
       ],
       child: _IconBadge(
         icon: Icons.notifications_none,
-        color: NahbarColors.muted,
+        color: context.colors.muted,
         badge: vacationRequests + notices.length,
       ),
     );
@@ -1034,9 +1044,9 @@ class _IconBadge extends StatelessWidget {
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: NahbarColors.sand,
+            color: context.colors.sand,
             borderRadius: AppRadius.md,
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
           ),
           child: Icon(icon, size: AppIconSize.md, color: color),
         ),
@@ -1050,14 +1060,14 @@ class _IconBadge extends StatelessWidget {
                 vertical: 1,
               ),
               decoration: BoxDecoration(
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 borderRadius: AppRadius.sm,
-                border: Border.all(color: Colors.white, width: 1.5),
+                border: Border.all(color: context.colors.surface, width: 1.5),
               ),
               child: Text(
                 '$badge',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.colors.onAccent,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),
