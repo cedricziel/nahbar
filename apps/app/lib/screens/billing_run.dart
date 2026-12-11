@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../billing_run_model.dart';
+import '../buttons.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -121,10 +122,11 @@ class _BillingRunPageState extends State<BillingRunPage> {
             actions: [
               MonthStepper(month: _month, onChanged: _setMonth),
               if (_app.canRunBilling)
-                FilledButton.icon(
-                  onPressed: _running || _selected.isEmpty ? null : _run,
-                  icon: const Icon(Icons.play_arrow, size: 18),
-                  label: Text('Abrechnung starten (${_selected.length})'),
+                AppButton.primary(
+                  onPressed: _selected.isEmpty ? null : _run,
+                  icon: Icons.play_arrow,
+                  label: 'Abrechnung starten (${_selected.length})',
+                  busy: _running,
                 ),
             ],
           ),
@@ -351,15 +353,17 @@ class _BundleCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              IconButton(
+              AppIconButton(
                 tooltip: 'PDF von $name',
+                size: ButtonSize.small,
                 onPressed: () => onDownload(key, zip: false),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
+                icon: Icons.picture_as_pdf_outlined,
               ),
-              IconButton(
+              AppIconButton(
                 tooltip: 'ZIP von $name',
+                size: ButtonSize.small,
                 onPressed: () => onDownload(key, zip: true),
-                icon: const Icon(Icons.folder_zip_outlined),
+                icon: Icons.folder_zip_outlined,
               ),
             ],
           ),

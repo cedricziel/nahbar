@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../contract_decision_model.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -60,7 +61,8 @@ class ContractQuestionsCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  TextButton(
+                  AppButton.tertiary(
+                    size: ButtonSize.small,
                     onPressed: () async {
                       final decided = await showContractDecisionDialog(
                         context,
@@ -70,7 +72,7 @@ class ContractQuestionsCard extends StatelessWidget {
                       );
                       if (decided == true) onDecided();
                     },
-                    child: const Text('Entscheiden'),
+                    label: 'Entscheiden',
                   ),
                 ],
               ),
@@ -153,10 +155,10 @@ class _EmployeeContractSectionState extends State<EmployeeContractSection> {
               'Die Befristung endet am ${dateDe(end)}. Soll die Kraft übernommen, verlängert oder auslaufen gelassen werden?',
               icon: Icons.event_repeat_outlined,
               action: appState.can('mitarbeitende.bearbeiten')
-                  ? TextButton(
+                  ? AppButton.tertiary(
                       key: const Key('decide-contract'),
                       onPressed: _decide,
-                      child: const Text('Entscheiden'),
+                      label: 'Entscheiden',
                     )
                   : null,
             ),
