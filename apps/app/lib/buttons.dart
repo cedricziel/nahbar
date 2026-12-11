@@ -23,11 +23,6 @@ enum ButtonTone { normal, destructive, warning, onDark, onAccent }
 
 enum _Kind { primary, secondary, tertiary }
 
-/// The roles of the active theme. A button under a plain `MaterialApp`, which
-/// has no palette extension, takes the light roles instead of failing.
-NahbarPalette _paletteOf(BuildContext context) =>
-    Theme.of(context).extension<NahbarPalette>() ?? NahbarPalette.light;
-
 /// The colour of a label or glyph in [tone]; [normal] is the colour of the
 /// normal tone, which differs by kind.
 Color _toneColor(NahbarPalette colors, ButtonTone tone, Color normal) =>
@@ -103,7 +98,7 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = size.metrics;
-    final colors = _paletteOf(context);
+    final colors = context.colors;
     final callback = busy ? null : onPressed;
     final content = _content(metrics);
     final button = switch (_kind) {
@@ -237,7 +232,7 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = size.metrics;
-    final colors = _paletteOf(context);
+    final colors = context.colors;
     final glyph = Icon(icon, size: metrics.glyphSize);
     final box = Size.square(metrics.minHeight);
     if (!filled) {

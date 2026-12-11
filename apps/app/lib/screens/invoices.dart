@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -394,48 +392,38 @@ Widget _invoiceStats(List<Invoice> scoped) {
   final open = scoped.where((i) => i.status == 'issued');
   final paid = scoped.where((i) => i.status == 'paid');
   final drafts = scoped.where((i) => i.status == 'draft').length;
-  final cards = [
-    KpiCard(
-      label: 'Offen',
-      value: euro(_invoiceTotal(open)),
-      icon: Icons.pending_outlined,
-      color: NahbarColors.amber,
-      footnote: '${open.length} Rechnungen',
-    ),
-    KpiCard(
-      label: 'Bezahlt',
-      value: euro(_invoiceTotal(paid)),
-      icon: Icons.check_circle_outline,
-      color: NahbarColors.green,
-      footnote: 'Im laufenden Monat',
-    ),
-    KpiCard(
-      label: 'Entwürfe',
-      value: '$drafts',
-      icon: Icons.edit_note_outlined,
-      color: NahbarColors.blue,
-      footnote: 'Noch nicht ausgestellt',
-    ),
-    KpiCard(
-      label: 'Ø Rechnung',
-      value: euro(scoped.isEmpty ? 0 : _invoiceTotal(scoped) ~/ scoped.length),
-      icon: Icons.calculate_outlined,
-      color: NahbarColors.violet,
-    ),
-  ];
-  const gap = 14.0;
-  return LayoutBuilder(
-    builder: (_, constraints) => Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      children: [
-        for (final card in cards)
-          SizedBox(
-            width: math.min(250, (constraints.maxWidth - gap) / 2),
-            child: card,
-          ),
-      ],
-    ),
+  return KpiGrid(
+    cards: [
+      KpiCard(
+        label: 'Offen',
+        value: euro(_invoiceTotal(open)),
+        icon: Icons.pending_outlined,
+        color: NahbarColors.amber,
+        footnote: '${open.length} Rechnungen',
+      ),
+      KpiCard(
+        label: 'Bezahlt',
+        value: euro(_invoiceTotal(paid)),
+        icon: Icons.check_circle_outline,
+        color: NahbarColors.green,
+        footnote: 'Im laufenden Monat',
+      ),
+      KpiCard(
+        label: 'Entwürfe',
+        value: '$drafts',
+        icon: Icons.edit_note_outlined,
+        color: NahbarColors.blue,
+        footnote: 'Noch nicht ausgestellt',
+      ),
+      KpiCard(
+        label: 'Ø Rechnung',
+        value: euro(
+          scoped.isEmpty ? 0 : _invoiceTotal(scoped) ~/ scoped.length,
+        ),
+        icon: Icons.calculate_outlined,
+        color: NahbarColors.violet,
+      ),
+    ],
   );
 }
 

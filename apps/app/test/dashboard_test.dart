@@ -153,7 +153,11 @@ void main() {
       void expectDashboardGeometry() {
         expect(tester.getTopLeft(tile).dx, 24);
         expect(
-          tester.widget<InkWell>(tile).borderRadius,
+          tester
+              .widget<InkWell>(
+                find.descendant(of: tile, matching: find.byType(InkWell)),
+              )
+              .borderRadius,
           BorderRadius.circular(18),
         );
         expect(tester.widget<RichText>(glyph).text.style?.fontSize, 20);

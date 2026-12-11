@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -154,37 +152,22 @@ Widget _employeeStats(List<Employee> employees) {
     ('part_time', 'Teilzeit', Icons.schedule, NahbarColors.blue),
     ('minijob', 'Minijob', Icons.work_outline, NahbarColors.amber),
   ];
-  const gap = 12.0;
-  return LayoutBuilder(
-    builder: (_, constraints) {
-      final width = math.min(180.0, (constraints.maxWidth - gap) / 2);
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final (type, label, icon, color) in stats)
-            SizedBox(
-              width: width,
-              child: KpiCard(
-                label: label,
-                value:
-                    '${employees.where((e) => e.employmentType == type).length}',
-                icon: icon,
-                color: color,
-              ),
-            ),
-          SizedBox(
-            width: width,
-            child: KpiCard(
-              label: 'Urlaubsanträge',
-              value: '${appState.pendingAbsences}',
-              icon: Icons.beach_access_outlined,
-              color: NahbarColors.rose,
-            ),
-          ),
-        ],
-      );
-    },
+  return KpiGrid(
+    cards: [
+      for (final (type, label, icon, color) in stats)
+        KpiCard(
+          label: label,
+          value: '${employees.where((e) => e.employmentType == type).length}',
+          icon: icon,
+          color: color,
+        ),
+      KpiCard(
+        label: 'Urlaubsanträge',
+        value: '${appState.pendingAbsences}',
+        icon: Icons.beach_access_outlined,
+        color: NahbarColors.rose,
+      ),
+    ],
   );
 }
 

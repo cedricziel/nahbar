@@ -23,11 +23,22 @@ void main() {
       _useCaseNames('KpiCard'),
       containsAll([
         'Standard',
-        'mit Delta',
-        'mit Fußnote',
+        'ohne Icon',
+        'kompakt',
+        'mit Info',
+        'Delta gut',
+        'Delta schlecht',
+        'Delta gleich',
         'Warnung',
-        'als Link',
+        'mit Link',
       ]),
+    );
+  });
+
+  testWidgets('Varianten von KpiGrid', (tester) async {
+    expect(
+      _useCaseNames('KpiGrid'),
+      containsAll(['vier Karten', 'sieben Karten', 'schmal']),
     );
   });
 

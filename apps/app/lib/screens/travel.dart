@@ -121,51 +121,36 @@ class _TravelPageState extends State<TravelPage> {
             const SizedBox(height: AppSpacing.sm),
           ],
           if (unsigned.isNotEmpty) const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Gefahrene Kilometer',
-                  value:
-                      '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
-                  icon: Icons.route_outlined,
-                  color: NahbarColors.teal,
-                  footnote: '${trips.length} Fahrten im Monat',
-                ),
+          KpiGrid(
+            cards: [
+              KpiCard(
+                label: 'Gefahrene Kilometer',
+                value: '${totalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
+                icon: Icons.route_outlined,
+                color: NahbarColors.teal,
+                footnote: '${trips.length} Fahrten im Monat',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Erstattungsbetrag',
-                  value: euro(totalCents),
-                  icon: Icons.euro_outlined,
-                  color: NahbarColors.green,
-                  footnote: '$_rate je Kilometer',
-                ),
+              KpiCard(
+                label: 'Erstattungsbetrag',
+                value: euro(totalCents),
+                icon: Icons.euro_outlined,
+                color: NahbarColors.green,
+                footnote: '$_rate je Kilometer',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Offene Freigaben',
-                  value: '$openStatements',
-                  icon: Icons.pending_actions_outlined,
-                  color: NahbarColors.amber,
-                  footnote: 'Monatsabrechnungen',
-                ),
+              KpiCard(
+                label: 'Offene Freigaben',
+                value: '$openStatements',
+                icon: Icons.pending_actions_outlined,
+                color: NahbarColors.amber,
+                footnote: 'Monatsabrechnungen',
               ),
-              SizedBox(
-                width: 250,
-                child: KpiCard(
-                  label: 'Ø je Fahrt',
-                  value: trips.isEmpty
-                      ? '—'
-                      : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
-                  icon: Icons.straighten_outlined,
-                  color: NahbarColors.violet,
-                ),
+              KpiCard(
+                label: 'Ø je Fahrt',
+                value: trips.isEmpty
+                    ? '—'
+                    : '${(totalKm / trips.length).toStringAsFixed(1).replaceAll('.', ',')} km',
+                icon: Icons.straighten_outlined,
+                color: NahbarColors.violet,
               ),
             ],
           ),

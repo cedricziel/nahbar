@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/kpi.dart';
 import 'package:nahbar/nahbar_table.dart';
 import 'package:nahbar/screens/client_home.dart';
 import 'package:nahbar/screens/login.dart';
@@ -60,7 +61,10 @@ Widget _components() => Builder(
               value: '−312,00 €',
               icon: Icons.warning_amber_outlined,
               color: colors.rose,
-              delta: '+4,5 h',
+              delta: const KpiDelta(
+                text: '+4,5 h',
+                direction: KpiDirection.up,
+              ),
               footnote: 'Das Budget reicht nicht.',
               warning: true,
             ),

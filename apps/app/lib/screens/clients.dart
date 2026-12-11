@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -139,24 +137,11 @@ Widget _clientStats() {
       NahbarColors.violet,
     ),
   ];
-  const gap = 12.0;
-  return LayoutBuilder(
-    builder: (context, constraints) => Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      children: [
-        for (final (label, value, icon, color) in stats)
-          SizedBox(
-            width: math.min(180, (constraints.maxWidth - gap) / 2),
-            child: KpiCard(
-              label: label,
-              value: value,
-              icon: icon,
-              color: color,
-            ),
-          ),
-      ],
-    ),
+  return KpiGrid(
+    cards: [
+      for (final (label, value, icon, color) in stats)
+        KpiCard(label: label, value: value, icon: icon, color: color),
+    ],
   );
 }
 

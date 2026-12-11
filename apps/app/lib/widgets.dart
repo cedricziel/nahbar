@@ -10,6 +10,7 @@ import 'models.dart';
 import 'theme.dart';
 
 export 'date_time_fields.dart';
+export 'kpi.dart';
 export 'search_select.dart';
 
 class NahbarMark extends StatelessWidget {
@@ -306,104 +307,6 @@ class SectionCard extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class KpiCard extends StatelessWidget {
-  const KpiCard({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.delta,
-    this.footnote,
-    this.warning = false,
-    this.onTap,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final String? delta;
-  final String? footnote;
-
-  /// Tints the card as a warning, e.g. a forecast that does not reach year end.
-  final bool warning;
-
-  /// Makes the card a link.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: warning ? context.colors.roseSoft : context.colors.surface,
-        borderRadius: AppRadius.xl,
-        border: Border.all(
-          color: warning ? context.colors.rose : context.colors.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: AppIconSize.lg, color: color),
-              ),
-              const Spacer(),
-              if (delta != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colors.greenSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    delta!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: context.colors.green,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.8,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(label, style: context.smallText),
-          if (footnote != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              footnote!,
-              style: TextStyle(fontSize: 11.5, color: context.colors.muted),
-            ),
-          ],
-        ],
-      ),
-    );
-    if (onTap == null) return card;
-    return InkWell(onTap: onTap, borderRadius: AppRadius.xl, child: card);
   }
 }
 
