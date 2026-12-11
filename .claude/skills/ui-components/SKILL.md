@@ -150,9 +150,10 @@ A table is done when it has the following features.
   they begin at the same x in every row. An action that is only an icon needs
   a tooltip (an `IconButton` brings its own `tooltip`).
 - **One control height.** The controls above a table (`FilterDropdown`,
-  `FilterSearchSelect`, `StatusChip.filter`, the compact `ExportButton` in the
-  controls row) are `AppControlHeight.filter` tall and share
-  `AppText.filterControl`. A `SearchSelect` used as a filter is `dense`.
+  `FilterSearchSelect`, `StatusChip.filter`, the medium `AppButton` of the
+  export) are `AppControlHeight.filter` (40) tall; the filters share
+  `AppText.filterControl` (`context.filterControlStyle`). A `SearchSelect` used
+  as a filter is `dense`.
 - **Date ranges.** One range, one format: `dateRangeDe(start, end)` gives
   „01.–30.11.2026“ (the year always appears). Do not build a range from two
   `DateFormat`s.
