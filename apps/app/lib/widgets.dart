@@ -711,6 +711,42 @@ void showNotice(
   );
 }
 
+/// Chooses how the app looks: the system's mode, light or dark. The choice
+/// applies at once; hidden until the dark theme is released.
+class AppearanceSwitch extends StatelessWidget {
+  const AppearanceSwitch({super.key, this.state});
+
+  /// The state to change; the app's own unless a test passes another.
+  final AppState? state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!DarkThemeScope.of(context)) return const SizedBox.shrink();
+    final app = state ?? appState;
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Darstellung', style: AppText.label),
+          const SizedBox(height: AppSpacing.sm),
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Hell')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dunkel')),
+            ],
+            selected: {app.appearance},
+            onSelectionChanged: (choice) => app.setAppearance(choice.first),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,
