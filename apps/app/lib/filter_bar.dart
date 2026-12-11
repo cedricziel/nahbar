@@ -50,6 +50,67 @@ class MonthStepper extends StatelessWidget {
   }
 }
 
+/// Previous, "Heute" and next buttons with an optional [label] behind them;
+/// the base of the week, week-pair and day steppers. The buttons are keyed
+/// `<keyPrefix>-prev`, `<keyPrefix>-today` and `<keyPrefix>-next`; a null
+/// callback greys the buttons out while a load runs.
+class _StepperBar extends StatelessWidget {
+  const _StepperBar({
+    required this.keyPrefix,
+    required this.previousTooltip,
+    required this.nextTooltip,
+    required this.onPrevious,
+    required this.onToday,
+    required this.onNext,
+    this.label,
+  });
+
+  final String keyPrefix;
+  final String previousTooltip;
+  final String nextTooltip;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onToday;
+  final VoidCallback? onNext;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: Key('$keyPrefix-prev'),
+          tooltip: previousTooltip,
+          onPressed: onPrevious,
+          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
+        ),
+        TextButton(
+          key: Key('$keyPrefix-today'),
+          onPressed: onToday,
+          child: const Text('Heute'),
+        ),
+        IconButton(
+          key: Key('$keyPrefix-next'),
+          tooltip: nextTooltip,
+          onPressed: onNext,
+          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
+        ),
+        if (label case final text?)
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm),
+              child: Text(
+                text,
+                style: AppText.label,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Steps through calendar weeks with previous and next buttons and a "Heute"
 /// button; [week] and the value passed to [onChanged] are Mondays. A [label]
 /// follows the buttons, [enabled] false greys them out while a load runs.
@@ -75,40 +136,48 @@ class WeekStepper extends StatelessWidget {
       DateTime(week.year, week.month, week.day + weeks * 7);
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: const Key('week-prev'),
-          tooltip: 'Vorherige Woche',
-          onPressed: enabled ? () => onChanged(_shifted(-1)) : null,
-          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
-        ),
-        TextButton(
-          key: const Key('week-today'),
-          onPressed: enabled ? () => onChanged(mondayOf(DateTime.now())) : null,
-          child: const Text('Heute'),
-        ),
-        IconButton(
-          key: const Key('week-next'),
-          tooltip: 'Nächste Woche',
-          onPressed: enabled ? () => onChanged(_shifted(1)) : null,
-          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
-        ),
-        if (label case final text?)
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.sm),
-              child: Text(
-                text,
-                style: AppText.label,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-      ],
-    );
+  Widget build(BuildContext context) => _StepperBar(
+    keyPrefix: 'week',
+    previousTooltip: 'Vorherige Woche',
+    nextTooltip: 'Nächste Woche',
+    onPrevious: enabled ? () => onChanged(_shifted(-1)) : null,
+    onToday: enabled ? () => onChanged(mondayOf(DateTime.now())) : null,
+    onNext: enabled ? () => onChanged(_shifted(1)) : null,
+    label: label,
+  );
+}
+
+/// Steps through single days with previous and next buttons and a "Heute"
+/// button; [day] and the value passed to [onChanged] are dates at midnight.
+/// The date itself is the label, [enabled] false greys the buttons out.
+class DayStepper extends StatelessWidget {
+  const DayStepper({
+    super.key,
+    required this.day,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final DateTime day;
+  final ValueChanged<DateTime> onChanged;
+  final bool enabled;
+
+  DateTime _shifted(int days) => DateTime(day.year, day.month, day.day + days);
+
+  @override
+  Widget build(BuildContext context) => _StepperBar(
+    keyPrefix: 'day',
+    previousTooltip: 'Vorheriger Tag',
+    nextTooltip: 'Nächster Tag',
+    onPrevious: enabled ? () => onChanged(_shifted(-1)) : null,
+    onToday: enabled ? () => onChanged(_today()) : null,
+    onNext: enabled ? () => onChanged(_shifted(1)) : null,
+    label: dateDe(day),
+  );
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
   }
 }
 
@@ -299,40 +368,16 @@ class WeekPairStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final weekB = DateTime(weekA.year, weekA.month, weekA.day + 7);
     final sunday = DateTime(weekB.year, weekB.month, weekB.day + 6);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: const Key('pair-prev'),
-          tooltip: 'Vorheriges Wochenpaar',
-          onPressed: enabled ? () => onChanged(previousWeekPair(weekA)) : null,
-          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
-        ),
-        TextButton(
-          key: const Key('pair-today'),
-          onPressed: enabled
-              ? () => onChanged(weekPairStart(DateTime.now()))
-              : null,
-          child: const Text('Heute'),
-        ),
-        IconButton(
-          key: const Key('pair-next'),
-          tooltip: 'Nächstes Wochenpaar',
-          onPressed: enabled ? () => onChanged(nextWeekPair(weekA)) : null,
-          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
-        ),
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.sm),
-            child: Text(
-              '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
-              '${dateShort(weekA)} – ${dateShort(sunday)} ${sunday.year}',
-              style: AppText.label,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ],
+    return _StepperBar(
+      keyPrefix: 'pair',
+      previousTooltip: 'Vorheriges Wochenpaar',
+      nextTooltip: 'Nächstes Wochenpaar',
+      onPrevious: enabled ? () => onChanged(previousWeekPair(weekA)) : null,
+      onToday: enabled ? () => onChanged(weekPairStart(DateTime.now())) : null,
+      onNext: enabled ? () => onChanged(nextWeekPair(weekA)) : null,
+      label:
+          '${calendarWeekLabel(weekA)} und ${calendarWeekLabel(weekB)} · '
+          '${dateShort(weekA)} – ${dateShort(sunday)} ${sunday.year}',
     );
   }
 }

@@ -42,6 +42,24 @@ WidgetbookComponent weekStepper() => component('WeekStepper', [
   ),
 ]);
 
+WidgetbookComponent dayStepper() => component('DayStepper', [
+  useCase(
+    'Standard',
+    (_) => Interactive<DateTime>(
+      initial: stichtag,
+      builder: (_, day, set) => DayStepper(day: day, onChanged: set),
+    ),
+  ),
+  useCase(
+    'gesperrt',
+    (context) => DayStepper(
+      day: stichtag,
+      onChanged: (_) => tapped(context)(),
+      enabled: false,
+    ),
+  ),
+]);
+
 WidgetbookComponent weekPairStepper() => component('WeekPairStepper', [
   useCase(
     'Standard',
