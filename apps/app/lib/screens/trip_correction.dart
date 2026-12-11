@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -155,14 +156,11 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Speichern'),
-        ),
+        AppButton.primary(onPressed: _save, label: 'Speichern', busy: _saving),
       ],
     );
   }

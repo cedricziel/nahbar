@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -117,10 +118,10 @@ class _TravelSignatureCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
+          AppButton.primary(
             onPressed: state.saving(statement.id) ? null : () => _sign(context),
-            icon: const Icon(Icons.draw_outlined, size: AppIconSize.md),
-            label: const Text('Unterschreiben'),
+            icon: Icons.draw_outlined,
+            label: 'Unterschreiben',
           ),
         ],
       ),
