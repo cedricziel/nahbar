@@ -86,6 +86,15 @@ const _rules = [
     ['lib/filter_bar.dart'],
   ),
   _Rule(
+    'hand-rolled steppers',
+    r'\bIcons\.chevron_left\b',
+    'MonthStepper, WeekStepper, WeekPairStepper or DayStepper from '
+        'filter_bar.dart; the budget is the year stepper of the vacation '
+        'planner and the week buttons of the field app',
+    2,
+    ['lib/filter_bar.dart'],
+  ),
+  _Rule(
     'direct date pickers',
     r'\bshowDatePicker\s*\(',
     'DateField from date_time_fields.dart',
@@ -180,7 +189,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    262,
+    260,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -215,7 +224,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    87,
+    85,
     [],
   ),
 ];
