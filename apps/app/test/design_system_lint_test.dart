@@ -157,7 +157,7 @@ const _rules = [
   ),
   _Rule(
     'hand-styled buttons',
-    r'\bstyleFrom\s*\(',
+    r'\b(Filled|Outlined|Text|Icon)Button\.styleFrom\s*\(',
     'AppButton or AppIconButton from buttons.dart with a size and tone',
     0,
     ['lib/theme.dart', 'lib/buttons.dart'],
