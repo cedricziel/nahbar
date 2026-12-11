@@ -10,6 +10,7 @@ import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/reveal.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -79,8 +80,10 @@ void main() {
 
         expect(find.text('8,0 km'), findsWidgets);
         expect(find.text(euro(240)), findsWidgets);
-        expect(find.textContaining('4,2 km'), findsWidgets);
+        await reveal(tester, find.textContaining('3,8 km'));
         expect(find.textContaining('3,8 km'), findsWidgets);
+        await reveal(tester, find.textContaining('4,2 km'));
+        expect(find.textContaining('4,2 km'), findsWidgets);
         expect(find.textContaining('Anna Berger'), findsWidgets);
         expect(find.text('Genehmigen'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -177,11 +180,12 @@ void main() {
     expect(find.text('Unterschrift offen'), findsOneWidget);
     expect(find.text('3 Abrechnungen'), findsOneWidget);
 
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is FilterDropdown && w.label == 'Unterschrift',
-      ),
+    final signature = find.byWidgetPredicate(
+      (w) => w is FilterDropdown && w.label == 'Unterschrift',
     );
+    await tester.ensureVisible(signature);
+    await tester.pumpAndSettle();
+    await tester.tap(signature);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unterschrift offen').last);
     await tester.pumpAndSettle();
