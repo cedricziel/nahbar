@@ -747,7 +747,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               entityId: inv.id,
               state: _state,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+                padding: context.pagePadding,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 900),

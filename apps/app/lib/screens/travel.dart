@@ -66,7 +66,7 @@ class _TravelPageState extends State<TravelPage> {
         : const <TravelStatement>[];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

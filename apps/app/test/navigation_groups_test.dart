@@ -207,16 +207,20 @@ void main() {
       expect(badge('/clients', '1'), findsNothing);
     });
 
-    test('paths, titles and subtitles of the entries stay as they were', () {
-      final byPath = {for (final e in navEntries) e.path: e};
-      expect(byPath['/vacation']!.title, 'Urlaub & Abwesenheit');
-      expect(byPath['/vacation']!.subtitle, 'Anträge, Salden und Kalender');
-      expect(
-        byPath['/budgets']!.subtitle,
-        'Entlastungsbetrag, Verbrauch und Freigaben',
-      );
-      expect(navEntries.map((e) => e.path).toSet(), hasLength(17));
-    });
+    test(
+      'paths, breadcrumbs and subtitles of the entries stay as they were',
+      () {
+        final byPath = {for (final e in navEntries) e.path: e};
+        expect(byPath['/vacation']!.breadcrumb, 'Mitarbeiter › Urlaub');
+        expect(byPath['/dashboard']!.breadcrumb, 'Übersicht');
+        expect(byPath['/vacation']!.subtitle, 'Anträge, Salden und Kalender');
+        expect(
+          byPath['/budgets']!.subtitle,
+          'Entlastungsbetrag, Verbrauch und Freigaben',
+        );
+        expect(navEntries.map((e) => e.path).toSet(), hasLength(17));
+      },
+    );
   });
 
   group('Gruppen nach Rolle und Modul', () {

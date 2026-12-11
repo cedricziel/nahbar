@@ -188,7 +188,7 @@ class _SchedulePageState extends State<SchedulePage> {
     final weekNumber = isoWeekNumber(monday);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

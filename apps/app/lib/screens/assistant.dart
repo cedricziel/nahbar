@@ -172,7 +172,7 @@ class _AssistantPageState extends State<AssistantPage> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth > 1050;

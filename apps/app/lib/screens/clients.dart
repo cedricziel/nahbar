@@ -547,7 +547,7 @@ class ClientDetailPage extends StatelessWidget {
               entity: 'client',
               entityId: client.id,
               overview: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.xl),
+                padding: context.pagePadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

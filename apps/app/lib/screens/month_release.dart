@@ -107,7 +107,7 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
   Widget build(BuildContext context) {
     final overview = _overview;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

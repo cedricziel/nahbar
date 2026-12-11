@@ -83,8 +83,7 @@ class AdminShell extends StatelessWidget {
                       builder: (innerContext) => Column(
                         children: [
                           _TopBar(
-                            title: entries[index].title,
-                            subtitle: entries[index].subtitle,
+                            section: entries[index].breadcrumb,
                             compact: compact || mobile,
                             onLogout: () => _logout(context),
                             onMenu: mobile
@@ -131,17 +130,19 @@ class NavEntry {
     this.label,
     this.icon,
     this.subtitle, {
-    String? title,
     this.badge,
     this.highlight = false,
     this.group,
     this.parent,
-  }) : title = title ?? label;
+  });
+
+  /// Where the page sits in the navigation, for the muted line in the top bar:
+  /// „Abrechnung › Rechnungen“, or the label alone for an ungrouped entry.
+  String get breadcrumb => group == null ? label : '${group!.label} › $label';
 
   final String path;
   final String label;
   final IconData icon;
-  final String title;
   final String subtitle;
   final int Function()? badge;
   final bool highlight;
@@ -255,7 +256,6 @@ const navEntries = <NavEntry>[
     'Urlaub',
     Icons.beach_access_outlined,
     'Anträge, Salden und Kalender',
-    title: 'Urlaub & Abwesenheit',
     badge: _pendingAbsences,
     group: NavGroup.mitarbeiter,
   ),
@@ -731,14 +731,12 @@ class _UserCard extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   const _TopBar({
-    required this.title,
-    required this.subtitle,
+    required this.section,
     required this.compact,
     required this.onLogout,
     this.onMenu,
   });
-  final String title;
-  final String subtitle;
+  final String section;
   final bool compact;
   final VoidCallback onLogout;
   final VoidCallback? onMenu;
@@ -746,7 +744,7 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: compact ? 68 : 78,
+      height: compact ? 56 : 60,
       padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 24),
       decoration: BoxDecoration(
         color: context.colors.surface,
@@ -761,28 +759,12 @@ class _TopBar extends StatelessWidget {
               icon: const Icon(Icons.menu, size: 22),
             ),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 16 : 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                if (!compact)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.smallText,
-                  ),
-              ],
+            child: Text(
+              section,
+              key: const Key('top-bar-section'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

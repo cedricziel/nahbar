@@ -88,7 +88,7 @@ class _ProofsPageState extends State<ProofsPage> {
   Widget build(BuildContext context) {
     final proofs = _proofs;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

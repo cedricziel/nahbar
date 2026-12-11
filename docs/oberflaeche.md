@@ -20,6 +20,23 @@ gemeinsamen Implementierung zusammen. Senke das Lint-Budget, sobald weniger
 Literale in `EdgeInsets.all`, `BorderRadius.circular` oder `Icon(size: …)`
 verbleiben.
 
+## Seitenrand und Seitentitel
+
+Jede Büro-Seite rückt ihren Inhalt mit `context.pagePadding` (`PageInsets` in
+`theme.dart`) ein: 24 Pixel, unter 600 Pixeln Breite (`compactWidth`) 16 Pixel.
+`NahbarTable` verwendet denselben Wert (`context.pageGutter`), damit Tabellen
+und andere Seiten an derselben Kante beginnen. Schreibe kein `24`, `16` oder
+`AppSpacing.xl` an den äußeren Scroll-Container einer Seite; das Lint „hand-set
+page gutters“ schlägt dort an.
+
+Der Seitentitel steht nur im `PageHeader`. Die Kopfleiste der `AdminShell`
+enthält globale Bedienelemente (Suche, Monat, Sync, Benachrichtigungen, Konto)
+und links einen kleinen, gedämpften Pfad wie „Abrechnung › Rechnungen“ aus
+`NavEntry.breadcrumb`, keinen zweiten Titel.
+
+Texte in Schaltflächen leitest du aus dem Theme ab (`textTheme.labelLarge`),
+nicht aus einem nackten `TextStyle`; sonst fehlt die Schriftfamilie.
+
 ## Auswahlfelder
 
 Verwende in der Flutter-App `SearchSelect<T>`, sobald ein Feld mehr als fünf mögliche Optionen hat. Das gilt auch für datenabhängige Listen und Filter, die bei kleinen Datenbeständen gerade weniger Einträge zeigen.

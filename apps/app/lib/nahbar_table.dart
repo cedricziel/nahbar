@@ -501,7 +501,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
-        final padding = compact ? AppSpacing.lg : AppSpacing.xl;
+        final padding = context.pageGutter;
         final summary = ready
             ? _SummaryRow(child: _summaryContent(rows, compact: compact))
             : null;

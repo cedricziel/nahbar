@@ -470,7 +470,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
         autofocus: true,
         skipTraversal: true,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: context.pagePadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

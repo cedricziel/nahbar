@@ -126,7 +126,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
     final rows = report?.rows ?? const <UtilizationRow>[];
     final stamp = report?.calculatedAt;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

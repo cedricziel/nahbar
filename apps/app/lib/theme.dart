@@ -493,6 +493,16 @@ extension NahbarPaletteContext on BuildContext {
   }
 }
 
+extension PageInsets on BuildContext {
+  /// The gutter every office page shares: [AppSpacing.xl] from [compactWidth]
+  /// up, [AppSpacing.lg] below it, so the left edge never jumps between pages.
+  double get pageGutter =>
+      MediaQuery.widthOf(this) < compactWidth ? AppSpacing.lg : AppSpacing.xl;
+
+  /// [pageGutter] on all four sides, the padding of a page's scroll view.
+  EdgeInsets get pagePadding => EdgeInsets.all(pageGutter);
+}
+
 /// Padding and gaps in logical pixels.
 abstract final class AppSpacing {
   static const xs = 4.0;
@@ -602,8 +612,14 @@ abstract final class AppButtonSize {
 /// palette, shared by the theme and by `AppButton`, so a raw Material button
 /// looks like `AppButton.medium`. The colours default to the normal tone.
 abstract final class AppButtonStyles {
-  static TextStyle _label(AppButtonMetrics m) =>
-      TextStyle(fontWeight: FontWeight.w600, fontSize: m.fontSize);
+  /// A button's textStyle replaces the default instead of merging into it,
+  /// so the label names the app's family, or it renders in the platform font.
+  static TextStyle _label(AppButtonMetrics m) => TextStyle(
+    fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
+    fontWeight: FontWeight.w600,
+    fontSize: m.fontSize,
+  );
 
   static EdgeInsets _padding(double horizontal) =>
       EdgeInsets.symmetric(horizontal: horizontal, vertical: AppSpacing.xs);
@@ -688,6 +704,12 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     );
   }
   final typography = Typography.material2021();
+  final textTheme = (dark ? typography.white : typography.black).apply(
+    fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
+    bodyColor: palette.ink,
+    displayColor: palette.ink,
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -698,12 +720,7 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     scaffoldBackgroundColor: palette.sand,
     visualDensity: VisualDensity.standard,
     extensions: [palette],
-    textTheme: (dark ? typography.white : typography.black).apply(
-      fontFamily: 'Roboto',
-      fontFamilyFallback: symbolFallbackFonts,
-      bodyColor: palette.ink,
-      displayColor: palette.ink,
-    ),
+    textTheme: textTheme,
     dividerColor: palette.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

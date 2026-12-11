@@ -119,7 +119,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
 
   Widget _build(BuildContext context, Widget? _) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
