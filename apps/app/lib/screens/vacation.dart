@@ -123,10 +123,13 @@ class _VacationPageState extends State<VacationPage> {
               Wrap(
                 spacing: AppSpacing.sm,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [Text(a.typeLabel), _absenceStatusChip(a)],
+                children: [Text(a.typeLabel), _absenceStatusChip(context, a)],
               ),
               Text('${dateDe(a.start)} – ${dateDe(a.end)}'),
-              Text('${a.days.toStringAsFixed(0)} Tage', style: AppText.small),
+              Text(
+                '${a.days.toStringAsFixed(0)} Tage',
+                style: context.smallText,
+              ),
             ],
           ),
           actions: [
@@ -294,14 +297,14 @@ class _VacationPageState extends State<VacationPage> {
                 label: 'Offene Anträge',
                 value: '${pending.length}',
                 icon: Icons.pending_actions_outlined,
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 footnote: 'Warten auf Freigabe',
               ),
               KpiCard(
                 label: 'Genehmigt',
                 value: '${approved.length}',
                 icon: Icons.check_circle_outline,
-                color: NahbarColors.green,
+                color: context.colors.green,
                 footnote: 'Im laufenden Monat',
               ),
               KpiCard(
@@ -309,14 +312,14 @@ class _VacationPageState extends State<VacationPage> {
                 value:
                     '${appState.absences.where((a) => a.type == 'sick').length}',
                 icon: Icons.sick_outlined,
-                color: NahbarColors.rose,
+                color: context.colors.rose,
               ),
               KpiCard(
                 label: 'Ø Resturlaub',
                 value:
                     '${(appState.employees.fold<double>(0, (s, e) => s + e.vacationRemaining) / (appState.employees.isEmpty ? 1 : appState.employees.length)).toStringAsFixed(0)} Tage',
                 icon: Icons.beach_access_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
               ),
             ],
           ),
@@ -330,16 +333,16 @@ class _VacationPageState extends State<VacationPage> {
                 tableMinWidth: 800,
                 mobileChild: _MobileAbsenceList(absences: pending),
                 subtitle: 'Nach Eingang sortiert',
-                action: const StatusChip('Zu prüfen', NahbarColors.amber),
+                action: StatusChip('Zu prüfen', context.colors.amber),
                 child: Column(
                   children: [
                     for (final a in pending) _RequestRow(absence: a),
                     if (pending.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(20),
                         child: Text(
                           'Keine offenen Anträge.',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ),
                   ],
@@ -374,11 +377,11 @@ class _VacationPageState extends State<VacationPage> {
               children: [
                 for (final a in upcoming) _RequestRow(absence: a),
                 if (upcoming.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
                       'Keine genehmigten Abwesenheiten.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ),
               ],
@@ -411,8 +414,8 @@ class _RequestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -425,8 +428,8 @@ class _RequestRow extends StatelessWidget {
                   absence.employeeName.split(' ').last,
                 ),
                 color: absence.type == 'sick'
-                    ? NahbarColors.rose
-                    : NahbarColors.amber,
+                    ? context.colors.rose
+                    : context.colors.amber,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -442,7 +445,7 @@ class _RequestRow extends StatelessWidget {
                     ),
                     Text(
                       '${absence.typeLabel} · ${dateDe(absence.start)} – ${dateDe(absence.end)} · ${absence.days.toStringAsFixed(0)} Tage',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                 ),
@@ -473,7 +476,7 @@ class _RequestRow extends StatelessWidget {
                   busy: appState.saving(absence.id),
                 ),
               ] else ...[
-                _absenceStatusChip(absence),
+                _absenceStatusChip(context, absence),
                 _CancelButton(absence: absence),
               ],
             ],
@@ -485,15 +488,16 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-Color _absenceStatusColor(Absence a) => switch (a.status) {
-  'approved' => NahbarColors.green,
-  'requested' => NahbarColors.amber,
-  'cancelled' => NahbarColors.muted,
-  _ => NahbarColors.rose,
-};
+Color _absenceStatusColor(BuildContext context, Absence a) =>
+    switch (a.status) {
+      'approved' => context.colors.green,
+      'requested' => context.colors.amber,
+      'cancelled' => context.colors.muted,
+      _ => context.colors.rose,
+    };
 
-Widget _absenceStatusChip(Absence a) =>
-    StatusChip(a.statusLabel, _absenceStatusColor(a));
+Widget _absenceStatusChip(BuildContext context, Absence a) =>
+    StatusChip(a.statusLabel, _absenceStatusColor(context, a));
 
 /// Shows planners which visits of the absent employee need a substitute.
 /// Open requests load it at once so the impact is visible before approving;
@@ -560,7 +564,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: NahbarColors.sand,
+        color: context.colors.sand,
         borderRadius: BorderRadius.circular(10),
       ),
       child: FutureBuilder<List<AffectedVisit>>(
@@ -568,18 +572,15 @@ class _ConflictPanelState extends State<_ConflictPanel> {
         builder: (context, snapshot) {
           // A retry keeps the previous error until it completes.
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Text(
-              'Einsätze werden geprüft …',
-              style: AppText.small,
-            );
+            return Text('Einsätze werden geprüft …', style: context.smallText);
           }
           if (snapshot.hasError) {
             return Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Betroffene Einsätze konnten nicht geladen werden.',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ),
                 TextButton(
@@ -592,7 +593,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
           }
           final items = snapshot.data!;
           if (items.isEmpty) {
-            return const Text('Keine Einsätze betroffen', style: AppText.small);
+            return Text('Keine Einsätze betroffen', style: context.smallText);
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,10 +602,10 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                 items.length == 1
                     ? '1 Einsatz betroffen'
                     : '${items.length} Einsätze betroffen',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: NahbarColors.amber,
+                  color: context.colors.amber,
                 ),
               ),
               for (final v in items.take(_shown))
@@ -612,7 +613,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(
                     '${dateShort(v.start)} ${timeDe(v.start)}–${timeDe(v.end)} · ${v.clientName} · ${v.serviceName}',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ),
               if (items.length > _shown)
@@ -620,7 +621,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(
                     '+ ${items.length - _shown} weitere',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ),
               const SizedBox(height: 6),
@@ -628,7 +629,7 @@ class _ConflictPanelState extends State<_ConflictPanel> {
                 absence.status == 'requested'
                     ? 'Vor der Genehmigung Vertretungen im Dienstplan zuweisen.'
                     : 'Vertretungen im Dienstplan zuweisen.',
-                style: AppText.small,
+                style: context.smallText,
               ),
               const SizedBox(height: 6),
               OutlinedButton(
@@ -760,12 +761,12 @@ class _CalendarCardState extends State<_CalendarCard> {
             onSelect: (day) => setState(() => _selected = day),
           ),
           const SizedBox(height: 10),
-          const Legend(
+          Legend(
             entries: [
-              LegendEntry.bar(NahbarColors.blue, 'Urlaub'),
-              LegendEntry.outline(NahbarColors.amber, 'Antrag offen'),
-              LegendEntry.bar(NahbarColors.rose, 'Krank'),
-              LegendEntry.swatch(NahbarColors.amberSoft, 'Feiertag'),
+              LegendEntry.bar(context.colors.blue, 'Urlaub'),
+              LegendEntry.outline(context.colors.amber, 'Antrag offen'),
+              LegendEntry.bar(context.colors.rose, 'Krank'),
+              LegendEntry.swatch(context.colors.amberSoft, 'Feiertag'),
             ],
           ),
           if (_selected case final day?) ...[
@@ -806,10 +807,10 @@ class _MonthGrid extends StatelessWidget {
                 child: Center(
                   child: Text(
                     d,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
-                      color: NahbarColors.muted,
+                      color: context.colors.muted,
                     ),
                   ),
                 ),
@@ -879,15 +880,15 @@ class _DayCell extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: isSelected
-                ? NahbarColors.tealSoft
+                ? context.colors.tealSoft
                 : holiday != null
-                ? NahbarColors.amberSoft
+                ? context.colors.amberSoft
                 : weekend
-                ? NahbarColors.border.withValues(alpha: 0.45)
+                ? context.colors.border.withValues(alpha: 0.45)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
             border: isToday || isSelected
-                ? Border.all(color: NahbarColors.teal, width: 1.2)
+                ? Border.all(color: context.colors.teal, width: 1.2)
                 : null,
           ),
           child: Column(
@@ -901,10 +902,10 @@ class _DayCell extends StatelessWidget {
                       ? FontWeight.w800
                       : FontWeight.w500,
                   color: holiday != null
-                      ? NahbarColors.amber
+                      ? context.colors.amber
                       : weekend
-                      ? NahbarColors.muted
-                      : NahbarColors.ink,
+                      ? context.colors.muted
+                      : context.colors.ink,
                 ),
               ),
               if (kinds.isNotEmpty) ...[
@@ -965,7 +966,7 @@ class _DayDetail extends StatelessWidget {
       key: const ValueKey('cal-detail'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: NahbarColors.sand,
+        color: context.colors.sand,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -976,12 +977,12 @@ class _DayDetail extends StatelessWidget {
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           if (holiday != null)
-            Text('Feiertag: $holiday', style: AppText.small)
+            Text('Feiertag: $holiday', style: context.smallText)
           else if (_isWeekend(day))
-            const Text('Wochenende', style: AppText.small),
+            Text('Wochenende', style: context.smallText),
           const SizedBox(height: 6),
           if (absences.isEmpty)
-            const Text('Keine Abwesenheiten.', style: AppText.small),
+            Text('Keine Abwesenheiten.', style: context.smallText),
           for (final a in absences)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -1018,7 +1019,7 @@ class _DayDetail extends StatelessWidget {
                         ),
                         Text(
                           '${a.typeLabel} · ${a.statusLabel}',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ],
                     ),
@@ -1043,8 +1044,8 @@ class _BalanceRow extends StatelessWidget {
         : employee.vacationUsed / employee.vacationEntitlement * 100;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -1067,10 +1068,7 @@ class _BalanceRow extends StatelessWidget {
                 ),
                 Text(
                   employee.team,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),
@@ -1084,16 +1082,13 @@ class _BalanceRow extends StatelessWidget {
                   child: SoftProgress(
                     value: usedPercent,
                     height: 6,
-                    color: NahbarColors.teal,
+                    color: context.colors.teal,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   '${employee.vacationUsed.toStringAsFixed(0)} von ${employee.vacationEntitlement.toStringAsFixed(0)} Tagen',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 11, color: context.colors.muted),
                 ),
               ],
             ),
@@ -1105,12 +1100,14 @@ class _BalanceRow extends StatelessWidget {
   }
 }
 
-const _remainingStyle = TextStyle(
+TextStyle _remainingStyle(BuildContext context) => TextStyle(
   fontSize: 12,
   fontWeight: FontWeight.w700,
-  color: NahbarColors.teal,
+  color: context.colors.teal,
 );
-const _pendingStyle = TextStyle(fontSize: 10.5, color: NahbarColors.amber);
+
+TextStyle _pendingStyle(BuildContext context) =>
+    TextStyle(fontSize: 10.5, color: context.colors.amber);
 
 String _pendingLabel(Employee e) =>
     '${e.vacationPending.toStringAsFixed(0)} Tage beantragt';
@@ -1138,12 +1135,12 @@ class _RemainingDays extends StatelessWidget {
       children: [
         Text(
           '${employee.vacationRemaining.toStringAsFixed(0)} Tage übrig',
-          style: _remainingStyle,
+          style: _remainingStyle(context),
         ),
         if (employee.vacationPending > 0)
-          Text(_pendingLabel(employee), style: _pendingStyle),
+          Text(_pendingLabel(employee), style: _pendingStyle(context)),
         if (carryoverNote(employee) case final note?)
-          Text(note, style: AppText.small),
+          Text(note, style: context.smallText),
       ],
     );
   }
@@ -1170,8 +1167,8 @@ class _MobileAbsenceList extends StatelessWidget {
                         a.employeeName.split(' ').last,
                       ),
                       color: a.type == 'sick'
-                          ? NahbarColors.rose
-                          : NahbarColors.amber,
+                          ? context.colors.rose
+                          : context.colors.amber,
                     ),
                     const SizedBox(width: 9),
                     Expanded(
@@ -1187,18 +1184,18 @@ class _MobileAbsenceList extends StatelessWidget {
                           ),
                           Text(
                             '${a.typeLabel} · ${a.days.toStringAsFixed(0)} Tage',
-                            style: AppText.small,
+                            style: context.smallText,
                           ),
                         ],
                       ),
                     ),
-                    _absenceStatusChip(a),
+                    _absenceStatusChip(context, a),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '${dateDe(a.start)} – ${dateDe(a.end)}',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
                 if (a.status == 'requested' &&
                     appState.canChangeFor(
@@ -1272,13 +1269,13 @@ class _MobileBalanceList extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          Text(e.team, style: AppText.small),
+                          Text(e.team, style: context.smallText),
                         ],
                       ),
                     ),
                     Text(
                       '${e.vacationRemaining.toStringAsFixed(0)} Tage',
-                      style: _remainingStyle,
+                      style: _remainingStyle(context),
                     ),
                   ],
                 ),
@@ -1291,11 +1288,11 @@ class _MobileBalanceList extends StatelessWidget {
                 ),
                 if (e.vacationPending > 0) ...[
                   const SizedBox(height: 4),
-                  Text(_pendingLabel(e), style: _pendingStyle),
+                  Text(_pendingLabel(e), style: _pendingStyle(context)),
                 ],
                 if (carryoverNote(e) case final note?) ...[
                   const SizedBox(height: 4),
-                  Text(note, style: AppText.small),
+                  Text(note, style: context.smallText),
                 ],
               ],
             ),
@@ -1407,7 +1404,7 @@ void showAbsenceDialog(BuildContext context, {Employee? employee}) {
                   type == 'sick'
                       ? 'Krankmeldungen werden sofort erfasst und verbrauchen keinen Urlaub.'
                       : 'Wochenenden und Feiertage in NRW zählen nicht als Urlaubstage.',
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             ),

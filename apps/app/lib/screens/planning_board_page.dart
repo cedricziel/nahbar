@@ -553,7 +553,9 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
                         : '${report.hiddenWeekendVisits} Besuche am Wochenende '
                               'ausgeblendet',
                     key: const Key('hidden-weekend'),
-                    style: AppText.small.copyWith(color: NahbarColors.muted),
+                    style: context.smallText.copyWith(
+                      color: context.colors.muted,
+                    ),
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
@@ -593,7 +595,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
                     'Serie „${move.visit.clientName}“ aufgenommen: auf eine '
                     'Zelle ziehen oder eine Zelle antippen. Esc bricht ab.',
                     key: const Key('move-hint'),
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 )
               else if (_picked case final card?)
@@ -604,7 +606,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
                     'aufgenommen: auf eine Zelle ziehen oder eine Zelle antippen. '
                     'Esc bricht ab.',
                     key: const Key('pick-hint'),
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                 ),
               if (_loading && report == null)
@@ -628,7 +630,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
     final wide = MediaQuery.sizeOf(context).width >= boardSideBySideWidth;
     final demand = _demandColumn(report, wide: wide);
     final board = report.rows.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.insights_outlined,
             title: 'Keine Mitarbeitenden',
             message:
@@ -678,7 +680,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
           SegmentedButton<bool>(
             key: const Key('list-tabs'),
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(value: true, label: Text('Kräfte')),
               ButtonSegment(value: false, label: Text('Offener Bedarf')),
             ],
@@ -690,7 +692,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             SegmentedButton<bool>(
               key: const Key('list-week'),
               showSelectedIcon: false,
-              segments: const [
+              segments: [
                 ButtonSegment(value: true, label: Text('Woche A')),
                 ButtonSegment(value: false, label: Text('Woche B')),
               ],
@@ -703,7 +705,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
       if (!_listShowsCarers)
         demand
       else if (report.rows.isEmpty)
-        const EmptyState(
+        EmptyState(
           icon: Icons.insights_outlined,
           title: 'Keine Mitarbeitenden',
           message:
@@ -727,7 +729,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
       if (report.demand.isEmpty)
         Text(
           'Kein offener Bedarf in dieser Woche.',
-          style: AppText.small.copyWith(color: NahbarColors.muted),
+          style: context.smallText.copyWith(color: context.colors.muted),
         ),
       for (final card in report.demand)
         Padding(

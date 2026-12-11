@@ -13,11 +13,11 @@ import '../widgets.dart';
 import 'planning_board_page.dart';
 import 'two_weeks.dart';
 
-Color _statusColor(UtilizationRow row) => row.under
-    ? NahbarColors.amber
+Color _statusColor(BuildContext context, UtilizationRow row) => row.under
+    ? context.colors.amber
     : row.over
-    ? NahbarColors.rose
-    : NahbarColors.teal;
+    ? context.colors.rose
+    : context.colors.teal;
 
 /// The employment types the utilization can be filtered by.
 const employmentTypeLabels = {
@@ -159,7 +159,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
               ),
               StatusChip.filter(
                 'Mehrere Monate',
-                NahbarColors.teal,
+                context.colors.teal,
                 key: const Key('range-toggle'),
                 selected: _query.to != null,
                 onSelected: (on) => _filter(
@@ -169,7 +169,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 ),
               ),
               if (_query.to != null) ...[
-                const Text('bis', style: AppText.small),
+                Text('bis', style: context.smallText),
                 MonthStepper(
                   keyPrefix: 'range-end',
                   month: _query.to!,
@@ -228,25 +228,25 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 label: 'Soll-Stunden',
                 value: hours(report?.totalTarget ?? 0),
                 icon: Icons.flag_outlined,
-                color: NahbarColors.muted,
+                color: context.colors.muted,
               ),
               KpiCard(
                 label: 'Plan-Stunden',
                 value: hours(report?.totalPlanned ?? 0),
                 icon: Icons.event_available_outlined,
-                color: NahbarColors.blue,
+                color: context.colors.blue,
               ),
               KpiCard(
                 label: 'Ist-Stunden',
                 value: hours(report?.totalActual ?? 0),
                 icon: Icons.timer_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
               ),
               KpiCard(
                 label: 'Ø Auslastung',
                 value: percent(report?.average ?? 0),
                 icon: Icons.donut_large_outlined,
-                color: NahbarColors.violet,
+                color: context.colors.violet,
               ),
             ],
           ),
@@ -254,11 +254,11 @@ class _UtilizationPageState extends State<UtilizationPage> {
           SectionCard(
             title: 'Plan und Ist im Vergleich',
             subtitle: 'Dunkel = Ist, hell = Plan',
-            action: const Wrap(
+            action: Wrap(
               spacing: 6,
               children: [
-                StatusChip('Unter 70 %', NahbarColors.amber),
-                StatusChip('Über 100 %', NahbarColors.rose),
+                StatusChip('Unter 70 %', context.colors.amber),
+                StatusChip('Über 100 %', context.colors.rose),
               ],
             ),
             child: SizedBox(height: 250, child: UtilizationChart(rows: rows)),
@@ -281,30 +281,36 @@ class _UtilizationPageState extends State<UtilizationPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: NahbarColors.paper,
+                    color: context.colors.paper,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Cell(Text('MITARBEITER', style: AppText.label), flex: 3),
-                      Cell(Text('SOLL', style: AppText.label)),
-                      Cell(Text('PLAN', style: AppText.label)),
-                      Cell(Text('IST', style: AppText.label)),
-                      Cell(Text('AUSLASTUNG', style: AppText.label), flex: 2),
-                      Cell(Text('PLAN-DIFF.', style: AppText.label)),
-                      Cell(Text('DIFFERENZ', style: AppText.label)),
-                      Cell(Text('STATUS', style: AppText.label)),
+                      Cell(
+                        Text('MITARBEITER', style: context.labelText),
+                        flex: 3,
+                      ),
+                      Cell(Text('SOLL', style: context.labelText)),
+                      Cell(Text('PLAN', style: context.labelText)),
+                      Cell(Text('IST', style: context.labelText)),
+                      Cell(
+                        Text('AUSLASTUNG', style: context.labelText),
+                        flex: 2,
+                      ),
+                      Cell(Text('PLAN-DIFF.', style: context.labelText)),
+                      Cell(Text('DIFFERENZ', style: context.labelText)),
+                      Cell(Text('STATUS', style: context.labelText)),
                     ],
                   ),
                 ),
                 for (final e in rows)
                   _UtilizationRow(employee: e, onTap: () => _openDetail(e)),
                 if (rows.isEmpty && !_loading)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
                       'Keine Mitarbeitenden für diese Filter.',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ),
               ],
@@ -319,7 +325,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 _SignalCard(
                   title: 'Unterauslastung',
                   employees: under,
-                  color: NahbarColors.amber,
+                  color: context.colors.amber,
                   message:
                       'Kapazität für zusätzliche Einsätze oder Vertretungen.',
                   onOpen: _openDetail,
@@ -327,7 +333,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 _SignalCard(
                   title: 'Überauslastung',
                   employees: over,
-                  color: NahbarColors.rose,
+                  color: context.colors.rose,
                   message: 'Überstunden prüfen und Einsätze umverteilen.',
                   onOpen: _openDetail,
                 ),
@@ -382,19 +388,19 @@ class _DrilldownDialog extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: Text(row.name, style: AppText.h3)),
-                      StatusChip(row.statusLabel, _statusColor(row)),
+                      StatusChip(row.statusLabel, _statusColor(context, row)),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${monthDe(month)} · Soll ${hours(row.targetHours)} · Plan ${hours(row.plannedHours)} · Ist ${hours(row.actualHours)} (${percent(row.utilization)})',
-                    style: AppText.small,
+                    style: context.smallText,
                   ),
                   const SizedBox(height: 12),
                   if (snapshot.hasError)
-                    const Text(
+                    Text(
                       'Die Einsätze konnten nicht geladen werden.',
-                      style: AppText.small,
+                      style: context.smallText,
                     )
                   else if (detail == null)
                     const Center(child: CircularProgressIndicator())
@@ -426,13 +432,13 @@ class _DetailLists extends StatelessWidget {
     return ListView(
       shrinkWrap: true,
       children: [
-        Text('Einsätze (${detail.visits.length})', style: AppText.label),
+        Text('Einsätze (${detail.visits.length})', style: context.labelText),
         if (detail.visits.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'Keine Einsätze in diesem Monat.',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ),
         for (final v in detail.visits)
@@ -447,17 +453,20 @@ class _DetailLists extends StatelessWidget {
               v.status == 'completed'
                   ? hours(v.actualHours)
                   : '${hours(v.plannedHours)} geplant',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ),
         const SizedBox(height: 12),
-        Text('Abwesenheiten (${detail.absences.length})', style: AppText.label),
+        Text(
+          'Abwesenheiten (${detail.absences.length})',
+          style: context.labelText,
+        ),
         if (detail.absences.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
               'Keine Abwesenheiten in diesem Monat.',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ),
         for (final a in detail.absences)
@@ -468,7 +477,7 @@ class _DetailLists extends StatelessWidget {
             subtitle: Text('${dateDe(a.start)} – ${dateDe(a.end)}'),
             trailing: Text(
               a.status == 'approved' ? 'genehmigt' : 'beantragt',
-              style: AppText.small,
+              style: context.smallText,
             ),
           ),
       ],
@@ -488,14 +497,14 @@ class _UtilizationRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _statusColor(employee);
+    final color = _statusColor(context, employee);
     final status = employee.statusLabel;
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: NahbarColors.border)),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.colors.border)),
         ),
         child: Row(
           children: [
@@ -520,9 +529,9 @@ class _UtilizationRow extends StatelessWidget {
                       ),
                       Text(
                         employee.team,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
-                          color: NahbarColors.muted,
+                          color: context.colors.muted,
                         ),
                       ),
                     ],
@@ -579,7 +588,7 @@ class _UtilizationRow extends StatelessWidget {
               Text(
                 signedHours(employee.planVariance),
                 key: Key('plan-variance-${employee.employeeId}'),
-                style: AppText.small.copyWith(color: NahbarColors.ink),
+                style: context.smallText.copyWith(color: context.colors.ink),
               ),
             ),
             Cell(
@@ -589,8 +598,8 @@ class _UtilizationRow extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: employee.variance >= 0
-                      ? NahbarColors.rose
-                      : NahbarColors.amber,
+                      ? context.colors.rose
+                      : context.colors.amber,
                 ),
               ),
             ),
@@ -625,7 +634,7 @@ class _SignalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(message, style: AppText.small),
+          Text(message, style: context.smallText),
           const SizedBox(height: 10),
           for (final e in employees)
             InkWell(
@@ -658,7 +667,7 @@ class _SignalCard extends StatelessWidget {
               ),
             ),
           if (employees.isEmpty)
-            Text('Keine Auffälligkeiten.', style: AppText.small),
+            Text('Keine Auffälligkeiten.', style: context.smallText),
         ],
       ),
     );
@@ -698,7 +707,7 @@ class _MobileUtilizationList extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          Text(e.team, style: AppText.small),
+                          Text(e.team, style: context.smallText),
                         ],
                       ),
                     ),
@@ -707,7 +716,7 @@ class _MobileUtilizationList extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: _statusColor(e),
+                        color: _statusColor(context, e),
                       ),
                     ),
                   ],
@@ -718,22 +727,25 @@ class _MobileUtilizationList extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    StatusChip(e.statusLabel, _statusColor(e)),
-                    Text('Soll ${hours(e.targetHours)}', style: AppText.small),
+                    StatusChip(e.statusLabel, _statusColor(context, e)),
+                    Text(
+                      'Soll ${hours(e.targetHours)}',
+                      style: context.smallText,
+                    ),
                     Text(
                       'Plan ${hours(e.plannedHours)} (${signedHours(e.planVariance)})',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                     Text(
                       'Ist ${hours(e.actualHours)} (${signedHours(e.variance)})',
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 SoftProgress(
                   value: e.utilization,
-                  color: _statusColor(e),
+                  color: _statusColor(context, e),
                   height: 6,
                 ),
               ],
