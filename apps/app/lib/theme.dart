@@ -423,6 +423,20 @@ abstract final class AppSpacing {
 /// Viewport width below which a layout folds away its secondary sections.
 const compactWidth = 600.0;
 
+/// Width of an `InfoRow` label on a wide layout.
+const infoLabelWidth = 150.0;
+
+/// Row width below which an `InfoRow` stacks its label above the value.
+const infoStackWidth = 440.0;
+
+/// Page width from which a detail header keeps its chips beside the name and
+/// shows every action instead of the compact menu.
+const detailHeaderWideWidth = 760.0;
+
+/// Widest the name and meta lines of a detail header grow before the actions
+/// move below them.
+const detailHeaderTitleMaxWidth = 520.0;
+
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
   static const sm = BorderRadius.all(Radius.circular(8));
@@ -577,6 +591,18 @@ class AppText {
   );
   static const h3 = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
   static const body = TextStyle(fontSize: 14, height: 1.45);
+
+  /// Name in the header of a detail page.
+  static const detailTitle = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Value of an `InfoRow`.
+  static const infoValue = TextStyle(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w600,
+  );
   static const small = TextStyle(
     fontSize: 12.5,
     color: NahbarColors.muted,

@@ -443,143 +443,97 @@ class EmployeeDetailPage extends StatelessWidget {
       backgroundColor: NahbarColors.sand,
       body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            color: Colors.white,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 760;
-                return SizedBox(
-                  height: 70,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Zurück',
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go('/employees'),
-                        icon: const Icon(Icons.arrow_back),
+          PageHeader.detail(
+            back: () =>
+                context.canPop() ? context.pop() : context.go('/employees'),
+            avatar: Avatar(initials: initials(e.firstName, e.lastName)),
+            title: e.name,
+            meta: [
+              '${e.team} · ${e.employmentLabel} · ${weeklyHoursWithShare(e.weeklyHours, appState.tenantProfile.fullTimeWeeklyHours)}/Woche',
+            ],
+            actions: [
+              OutlinedButton.icon(
+                onPressed: appState.can('mitarbeitende.bearbeiten')
+                    ? () => showEmployeeDialog(context, existing: e)
+                    : null,
+                icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
+                label: const Text('Bearbeiten'),
+              ),
+              FilledButton.icon(
+                onPressed: appState.can('dienstplan.bearbeiten')
+                    ? () => context.go(
+                        Uri(
+                          path: '/schedule',
+                          queryParameters: {'employee': e.id},
+                        ).toString(),
+                      )
+                    : null,
+                icon: const Icon(Icons.add, size: AppIconSize.md),
+                label: const Text('Einsatz zuweisen'),
+              ),
+              if (canExportPersonnelSheets)
+                ExportButton.fetch(
+                  label: 'Personalbogen exportieren',
+                  fetch: () => appState.personnelSheetPdf(e.id),
+                ),
+              if (appState.can('datenschutz.verwalten') ||
+                  canSeePersonnelSheetLog)
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: 'Datenschutz',
+                  onSelected: (value) => value == 'sheetLog'
+                      ? context.push(personnelSheetLogPath(e.id))
+                      : personData(value),
+                  itemBuilder: (_) => [
+                    if (canSeePersonnelSheetLog)
+                      const PopupMenuItem(
+                        value: 'sheetLog',
+                        child: Text('Personalbogen-Exporte ansehen'),
                       ),
-                      Avatar(initials: initials(e.firstName, e.lastName)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              e.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              '${e.team} · ${e.employmentLabel} · ${weeklyHoursWithShare(e.weeklyHours, appState.tenantProfile.fullTimeWeeklyHours)}/Woche',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (wide) ...[
-                        OutlinedButton.icon(
-                          onPressed: appState.can('mitarbeitende.bearbeiten')
-                              ? () => showEmployeeDialog(context, existing: e)
-                              : null,
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: AppIconSize.sm,
-                          ),
-                          label: const Text('Bearbeiten'),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        FilledButton.icon(
-                          onPressed: appState.can('dienstplan.bearbeiten')
-                              ? () => context.go(
-                                  Uri(
-                                    path: '/schedule',
-                                    queryParameters: {'employee': e.id},
-                                  ).toString(),
-                                )
-                              : null,
-                          icon: const Icon(Icons.add, size: AppIconSize.md),
-                          label: const Text('Einsatz zuweisen'),
-                        ),
-                        if (canExportPersonnelSheets) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          ExportButton.fetch(
-                            label: 'Personalbogen exportieren',
-                            fetch: () => appState.personnelSheetPdf(e.id),
-                          ),
-                        ],
-                        if (appState.can('datenschutz.verwalten') ||
-                            canSeePersonnelSheetLog)
-                          PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert),
-                            tooltip: 'Datenschutz',
-                            onSelected: (value) => value == 'sheetLog'
-                                ? context.push(personnelSheetLogPath(e.id))
-                                : personData(value),
-                            itemBuilder: (_) => [
-                              if (canSeePersonnelSheetLog)
-                                const PopupMenuItem(
-                                  value: 'sheetLog',
-                                  child: Text('Personalbogen-Exporte ansehen'),
-                                ),
-                              if (appState.can('datenschutz.verwalten'))
-                                ...personDataMenuItems,
-                            ],
-                          ),
-                      ] else
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert),
-                          onSelected: (value) {
-                            if (value == 'edit') {
-                              showEmployeeDialog(context, existing: e);
-                            } else if (value == 'sheet') {
-                              saveExport(
-                                context,
-                                () => appState.personnelSheetPdf(e.id),
-                              );
-                            } else if (value == 'sheetLog') {
-                              context.push(personnelSheetLogPath(e.id));
-                            } else if (value != 'plan') {
-                              personData(value);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              enabled: appState.can('mitarbeitende.bearbeiten'),
-                              child: const Text('Bearbeiten'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'plan',
-                              child: Text('Einsatz zuweisen'),
-                            ),
-                            if (canExportPersonnelSheets)
-                              const PopupMenuItem(
-                                value: 'sheet',
-                                child: Text('Personalbogen exportieren'),
-                              ),
-                            if (canSeePersonnelSheetLog)
-                              const PopupMenuItem(
-                                value: 'sheetLog',
-                                child: Text('Personalbogen-Exporte ansehen'),
-                              ),
-                            if (appState.can('datenschutz.verwalten'))
-                              ...personDataMenuItems,
-                          ],
-                        ),
-                    ],
+                    if (appState.can('datenschutz.verwalten'))
+                      ...personDataMenuItems,
+                  ],
+                ),
+            ],
+            compactActions: [
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    showEmployeeDialog(context, existing: e);
+                  } else if (value == 'sheet') {
+                    saveExport(context, () => appState.personnelSheetPdf(e.id));
+                  } else if (value == 'sheetLog') {
+                    context.push(personnelSheetLogPath(e.id));
+                  } else if (value != 'plan') {
+                    personData(value);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    enabled: appState.can('mitarbeitende.bearbeiten'),
+                    child: const Text('Bearbeiten'),
                   ),
-                );
-              },
-            ),
+                  const PopupMenuItem(
+                    value: 'plan',
+                    child: Text('Einsatz zuweisen'),
+                  ),
+                  if (canExportPersonnelSheets)
+                    const PopupMenuItem(
+                      value: 'sheet',
+                      child: Text('Personalbogen exportieren'),
+                    ),
+                  if (canSeePersonnelSheetLog)
+                    const PopupMenuItem(
+                      value: 'sheetLog',
+                      child: Text('Personalbogen-Exporte ansehen'),
+                    ),
+                  if (appState.can('datenschutz.verwalten'))
+                    ...personDataMenuItems,
+                ],
+              ),
+            ],
           ),
           Expanded(
             child: HistoryTabs(
