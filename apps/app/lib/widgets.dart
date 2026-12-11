@@ -1062,52 +1062,100 @@ Future<bool> confirmAction(
     ) ??
     false;
 
-/// An amber hint with an optional action, which sits under the text so that
-/// it fits on a narrow screen.
+/// How serious a [WarningNotice] is; it picks the colours.
+enum NoticeTone {
+  warning,
+  danger,
+  info,
+  success;
+
+  /// Icon and text colour in [palette].
+  Color color(NahbarPalette palette) => switch (this) {
+    warning => palette.amber,
+    danger => palette.rose,
+    info => palette.blue,
+    success => palette.green,
+  };
+
+  /// Background in [palette].
+  Color soft(NahbarPalette palette) => switch (this) {
+    warning => palette.amberSoft,
+    danger => palette.roseSoft,
+    info => palette.blueSoft,
+    success => palette.greenSoft,
+  };
+}
+
+/// A tinted hint with an icon. [tone] sets the colours (amber by default),
+/// [title] a bold line above [text], [child] extra content below it. [action]
+/// and [actions] sit under the text so that they fit on a narrow screen.
 class WarningNotice extends StatelessWidget {
   const WarningNotice(
     this.text, {
     super.key,
     this.icon = Icons.warning_amber_outlined,
+    this.tone = NoticeTone.warning,
+    this.title,
+    this.child,
     this.action,
+    this.actions = const [],
   });
   final String text;
   final IconData icon;
+  final NoticeTone tone;
+  final String? title;
+  final Widget? child;
   final Widget? action;
+  final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 10,
-    ),
-    decoration: BoxDecoration(
-      color: NahbarColors.amberSoft,
-      borderRadius: AppRadius.md,
-    ),
-    child: Row(
-      children: [
-        Icon(icon, size: AppIconSize.md, color: NahbarColors.amber),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: NahbarColors.amber,
-                ),
-              ),
-              if (action case final button?) button,
-            ],
+  Widget build(BuildContext context) {
+    final palette = context.colors;
+    final color = tone.color(palette);
+    final style = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: color,
+    );
+    final buttons = [?action, ...actions];
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: tone.soft(palette),
+        borderRadius: AppRadius.md,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: AppIconSize.md, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title case final title?)
+                  Text(
+                    title,
+                    style: style.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                Text(text, style: style),
+                ?child,
+                if (buttons.isNotEmpty)
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: buttons,
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// Reloads through [onRefresh] when a vertical scroll view in [child] is

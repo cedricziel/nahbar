@@ -1247,60 +1247,13 @@ class _ConflictBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = conflicts.length;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: NahbarColors.amberSoft,
-        borderRadius: AppRadius.lg,
-        border: Border.all(color: NahbarColors.amber.withValues(alpha: 0.25)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final message = Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                size: 19,
-                color: NahbarColors.amber,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${count == 1 ? '1 Konflikt' : '$count Konflikte'} in dieser Woche: '
-                  '${conflicts.map((c) => c.title).join(', ')}. Vertretungen prüfen.',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF6B3A08),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          );
-          final action = TextButton(
-            onPressed: () => _showConflicts(context, conflicts, monday),
-            child: const Text('Konflikte ansehen'),
-          );
-          if (constraints.maxWidth < 620) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                message,
-                Align(alignment: Alignment.centerLeft, child: action),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: message),
-              action,
-            ],
-          );
-        },
+    return WarningNotice(
+      '${count == 1 ? '1 Konflikt' : '$count Konflikte'} in dieser Woche: '
+      '${conflicts.map((c) => c.title).join(', ')}. Vertretungen prüfen.',
+      icon: Icons.warning_amber_rounded,
+      action: TextButton(
+        onPressed: () => _showConflicts(context, conflicts, monday),
+        child: const Text('Konflikte ansehen'),
       ),
     );
   }
@@ -1594,35 +1547,13 @@ class _SubstituteBanner extends StatelessWidget {
     if (open.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: NahbarColors.roseSoft,
-          borderRadius: AppRadius.lg,
-        ),
+      child: WarningNotice(
+        'Vertretung nötig: ${einsaetze(open.length)} nach einem Austritt',
+        icon: Icons.person_off_outlined,
+        tone: NoticeTone.danger,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.person_off_outlined,
-                  size: AppIconSize.md,
-                  color: NahbarColors.rose,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Vertretung nötig: ${einsaetze(open.length)} nach einem Austritt',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: NahbarColors.rose,
-                    ),
-                  ),
-                ),
-              ],
-            ),
             for (final slot in open)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -1705,8 +1636,7 @@ class _PublishBanner extends StatelessWidget {
       (a) => a.publishState == 'published',
     );
     final String text;
-    final Color color;
-    final Color soft;
+    final NoticeTone tone;
     final IconData icon;
     final reminder = appState.planReminder;
     final overdue = reminder.contains('überfällig');
@@ -1716,44 +1646,22 @@ class _PublishBanner extends StatelessWidget {
       text =
           '${reminder.isEmpty ? '${einsaetze(drafts)} noch nicht veröffentlicht' : reminder}'
           '${changed > 0 ? ' · $changed geändert' : ''}';
-      color = overdue ? NahbarColors.rose : NahbarColors.amber;
-      soft = overdue ? NahbarColors.roseSoft : NahbarColors.amberSoft;
+      tone = overdue ? NoticeTone.danger : NoticeTone.warning;
       icon = Icons.edit_note;
     } else if (changed > 0) {
       text = '${einsaetze(changed)} geändert – bitte erneut veröffentlichen';
-      color = NahbarColors.blue;
-      soft = NahbarColors.blue.withValues(alpha: 0.1);
+      tone = NoticeTone.info;
       icon = Icons.sync_problem_outlined;
     } else if (anyPublished) {
       text = 'Woche veröffentlicht';
-      color = NahbarColors.green;
-      soft = NahbarColors.greenSoft;
+      tone = NoticeTone.success;
       icon = Icons.check_circle_outline;
     } else {
       return const SizedBox.shrink();
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: soft, borderRadius: AppRadius.lg),
-        child: Row(
-          children: [
-            Icon(icon, size: AppIconSize.md, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: WarningNotice(text, icon: icon, tone: tone),
     );
   }
 }

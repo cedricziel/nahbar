@@ -141,17 +141,24 @@ const _rules = [
     ['lib/models.dart', 'lib/api_mapping.dart'],
   ),
   _Rule(
+    'tinted notice boxes',
+    r'BoxDecoration\(\s*color: (?:NahbarColors|context\.colors)\.(amber|rose|teal|blue)Soft,\s*borderRadius',
+    'WarningNotice with a NoticeTone from widgets.dart',
+    14,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    12,
+    11,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    715,
+    698,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -165,14 +172,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    265,
+    262,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    28,
+    27,
     [],
   ),
   _Rule(
@@ -200,7 +207,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    88,
+    87,
     [],
   ),
 ];
