@@ -130,6 +130,12 @@ void main() {
         expect(find.text('RE-54').hitTestable(), findsOneWidget);
         expect(find.text('RE-01'), findsNothing);
 
+        // The page header is only built near the viewport, so go back up.
+        tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView))
+            .controller!
+            .jumpTo(0);
+        await tester.pumpAndSettle();
         await _tap(tester, find.text('Listen-CSV'));
         final lines = csvLines(saved.single);
         expect(lines, hasLength(55));
