@@ -482,7 +482,8 @@ class _ClientDialogState extends State<ClientDialog>
             onChanged: (value) => setState(() => endDate = value),
           ),
         // A client that exists keeps its demand on the client page.
-        if (!editing) ...careDemand.fields(() => setState(() {}), fieldError),
+        if (!editing)
+          ...careDemand.fields(context, () => setState(() {}), fieldError),
         if (appState.can('klienten.bearbeiten')) ...[
           const Text('Vertretung', style: AppText.h3),
           SwitchListTile.adaptive(

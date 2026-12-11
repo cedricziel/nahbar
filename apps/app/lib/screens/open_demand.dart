@@ -109,7 +109,7 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
               error: _error,
               onRetry: _load,
             ),
-      empty: const EmptyState(
+      empty: EmptyState(
         icon: Icons.task_alt_outlined,
         title: 'Alle Kunden mit Bedarf sind eingeplant.',
         message: 'Wähle eine andere Woche oder setze einen Filter zurück.',
@@ -240,7 +240,7 @@ final _columns = [
     id: 'slot',
     label: 'Einsatz',
     flex: 2,
-    cell: (_, row) => Wrap(
+    cell: (context, row) => Wrap(
       spacing: AppSpacing.xs,
       runSpacing: AppSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -250,7 +250,7 @@ final _columns = [
           StatusChip(
             '${row.unassignedSeries} '
             '${row.unassignedSeries == 1 ? 'Serie' : 'Serien'} ohne Einsatz',
-            NahbarColors.amber,
+            context.colors.amber,
           ),
       ],
     ),
@@ -292,8 +292,8 @@ final _columns = [
   NahbarTableColumn<OpenDemand>(
     id: 'duration',
     label: 'Dauer',
-    cell: (_, row) => row.demand.minutes == null
-        ? const StatusChip('Dauer fehlt', NahbarColors.amber)
+    cell: (context, row) => row.demand.minutes == null
+        ? StatusChip('Dauer fehlt', context.colors.amber)
         : Text('${row.demand.minutes} Min.'),
     compare: (a, b) => (a.demand.minutes ?? 0).compareTo(b.demand.minutes ?? 0),
   ),
@@ -336,7 +336,7 @@ final _columns = [
     id: 'missing',
     label: 'Fehlend',
     flex: 2,
-    cell: (_, row) => Text(_missing(row), style: AppText.label),
+    cell: (context, row) => Text(_missing(row), style: context.labelText),
     compare: (a, b) => (a.missingMinutes ?? 0).compareTo(b.missingMinutes ?? 0),
   ),
 ];

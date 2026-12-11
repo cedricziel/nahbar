@@ -119,7 +119,7 @@ class _TerminePageState extends State<TerminePage> {
                 label: 'Heute',
                 value: '${todayVisits.length}',
                 icon: Icons.today_outlined,
-                color: NahbarColors.teal,
+                color: context.colors.teal,
                 footnote:
                     '${todayVisits.where((v) => v.status == 'completed').length} abgeschlossen',
               ),
@@ -127,7 +127,7 @@ class _TerminePageState extends State<TerminePage> {
                 label: 'Diese Woche',
                 value: '${live ? weekVisits.length : slots.length}',
                 icon: Icons.event_note_outlined,
-                color: NahbarColors.blue,
+                color: context.colors.blue,
                 footnote:
                     '${live ? weekVisits.where((v) => v.start.weekday <= 5).length : slots.where((a) => a.weekday <= 5).length} Termine von Montag bis Freitag',
               ),
@@ -136,7 +136,7 @@ class _TerminePageState extends State<TerminePage> {
                 value:
                     '${todayVisits.where((v) => v.status == 'in_progress').length}',
                 icon: Icons.play_circle_outline,
-                color: NahbarColors.amber,
+                color: context.colors.amber,
                 footnote: 'Check-in erfasst',
               ),
               KpiCard(
@@ -144,7 +144,7 @@ class _TerminePageState extends State<TerminePage> {
                 value:
                     '${todayVisits.where((v) => v.status != 'completed').length}',
                 icon: Icons.draw_outlined,
-                color: NahbarColors.rose,
+                color: context.colors.rose,
                 footnote: 'Unterschrift ausstehend',
               ),
             ],
@@ -154,7 +154,7 @@ class _TerminePageState extends State<TerminePage> {
             title: 'Woche',
             subtitle:
                 '${dateShort(days.first)} – ${dateShort(days.last)} ${days.last.year}',
-            action: const StatusChip('KW 48', NahbarColors.teal),
+            action: StatusChip('KW 48', context.colors.teal),
             child: Row(
               children: [
                 for (final d in days)
@@ -167,10 +167,10 @@ class _TerminePageState extends State<TerminePage> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: _weekday == d.weekday
-                              ? NahbarColors.teal
+                              ? context.colors.teal
                               : d.weekday == DateTime.now().weekday
-                              ? NahbarColors.tealSoft
-                              : NahbarColors.paper,
+                              ? context.colors.tealSoft
+                              : context.colors.paper,
                           borderRadius: AppRadius.lg,
                         ),
                         child: Column(
@@ -189,8 +189,10 @@ class _TerminePageState extends State<TerminePage> {
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
                                 color: _weekday == d.weekday
-                                    ? Colors.white70
-                                    : NahbarColors.muted,
+                                    ? context.colors.onAccent.withValues(
+                                        alpha: 0.7,
+                                      )
+                                    : context.colors.muted,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -200,8 +202,8 @@ class _TerminePageState extends State<TerminePage> {
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: _weekday == d.weekday
-                                    ? Colors.white
-                                    : NahbarColors.ink,
+                                    ? context.colors.onAccent
+                                    : context.colors.ink,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -210,8 +212,10 @@ class _TerminePageState extends State<TerminePage> {
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: _weekday == d.weekday
-                                    ? Colors.white60
-                                    : NahbarColors.muted,
+                                    ? context.colors.onAccent.withValues(
+                                        alpha: 0.6,
+                                      )
+                                    : context.colors.muted,
                               ),
                             ),
                           ],
@@ -247,11 +251,11 @@ class _TerminePageState extends State<TerminePage> {
                     if (showVisits
                         ? selectedVisits.isEmpty
                         : selectedAssignments.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(AppSpacing.xl),
                         child: Text(
                           'Keine Termine an diesem Tag.',
-                          style: AppText.small,
+                          style: context.smallText,
                         ),
                       ),
                   ],
@@ -335,9 +339,9 @@ class _TerminePageState extends State<TerminePage> {
                   onChanged: (v) => time = v,
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Text(
+                Text(
                   'Konfliktprüfung: keine Überschneidung, Qualifikation vorhanden, Budget im Rahmen.',
-                  style: TextStyle(fontSize: 11, color: NahbarColors.green),
+                  style: TextStyle(fontSize: 11, color: context.colors.green),
                 ),
               ],
             ),
@@ -436,8 +440,8 @@ class _AppointmentRow extends StatelessWidget {
         '${timeDe(visit.end)}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -486,7 +490,7 @@ class _AppointmentRow extends StatelessWidget {
                             '${visit.serviceName} · ${visit.employeeName}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.small,
+                            style: context.smallText,
                           ),
                         ],
                       ),
@@ -498,7 +502,7 @@ class _AppointmentRow extends StatelessWidget {
                   visit.address,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.small,
+                  style: context.smallText,
                 ),
               ],
             );
@@ -519,9 +523,9 @@ class _AppointmentRow extends StatelessWidget {
                     ),
                     Text(
                       hours(visit.end.difference(visit.start).inMinutes / 60),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: NahbarColors.muted,
+                        color: context.colors.muted,
                       ),
                     ),
                   ],
@@ -550,7 +554,7 @@ class _AppointmentRow extends StatelessWidget {
                       '${visit.serviceName} · ${visit.employeeName} · ${visit.address}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.small,
+                      style: context.smallText,
                     ),
                   ],
                 ),
@@ -560,10 +564,10 @@ class _AppointmentRow extends StatelessWidget {
               IconButton(
                 tooltip: 'Einsatz öffnen',
                 onPressed: () => context.push('/visits/${visit.id}'),
-                icon: const Icon(
+                icon: Icon(
                   Icons.chevron_right,
                   size: AppIconSize.md,
-                  color: NahbarColors.muted,
+                  color: context.colors.muted,
                 ),
                 visualDensity: VisualDensity.compact,
               ),
@@ -583,8 +587,8 @@ class _AssignmentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: NahbarColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Row(
         children: [
@@ -618,11 +622,11 @@ class _AssignmentRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(assignment.serviceName, style: AppText.small),
+                Text(assignment.serviceName, style: context.smallText),
               ],
             ),
           ),
-          StatusChip('Geplant', NahbarColors.blue),
+          StatusChip('Geplant', context.colors.blue),
         ],
       ),
     );
@@ -645,7 +649,7 @@ class _NextRow extends StatelessWidget {
             height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: NahbarColors.tealSoft,
+              color: context.colors.tealSoft,
               borderRadius: AppRadius.md,
             ),
             child: Column(
@@ -653,18 +657,18 @@ class _NextRow extends StatelessWidget {
               children: [
                 Text(
                   ['MO', 'DI', 'MI', 'DO', 'FR'][assignment.weekday - 1],
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 8.5,
                     fontWeight: FontWeight.w700,
-                    color: NahbarColors.teal,
+                    color: context.colors.teal,
                   ),
                 ),
                 Text(
                   '${date.day}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: NahbarColors.teal,
+                    color: context.colors.teal,
                   ),
                 ),
               ],
@@ -684,10 +688,7 @@ class _NextRow extends StatelessWidget {
                 ),
                 Text(
                   '${assignment.start} · ${assignment.serviceName}',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: NahbarColors.muted,
-                  ),
+                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
                 ),
               ],
             ),

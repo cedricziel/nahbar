@@ -31,8 +31,11 @@ class UtilizationChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final employees = limit == null ? rows : rows.take(limit!).toList();
     if (employees.isEmpty) {
-      return const Center(
-        child: Text('Keine Stunden in diesem Zeitraum.', style: AppText.small),
+      return Center(
+        child: Text(
+          'Keine Stunden in diesem Zeitraum.',
+          style: context.smallText,
+        ),
       );
     }
     return BarChart(
@@ -44,7 +47,7 @@ class UtilizationChart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: _axisStep,
           getDrawingHorizontalLine: (_) =>
-              const FlLine(color: NahbarColors.border, strokeWidth: 1),
+              FlLine(color: context.colors.border, strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
@@ -55,8 +58,10 @@ class UtilizationChart extends StatelessWidget {
               showTitles: true,
               reservedSize: 34,
               interval: _axisStep,
-              getTitlesWidget: (value, _) =>
-                  Text('${value.toInt()}', style: AppText.chartAxis),
+              getTitlesWidget: (value, _) => Text(
+                '${value.toInt()}',
+                style: AppText.chartAxis.copyWith(color: context.colors.muted),
+              ),
             ),
           ),
           bottomTitles: AxisTitles(
@@ -72,7 +77,9 @@ class UtilizationChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     employees[i].firstName,
-                    style: AppText.chartAxisLabel,
+                    style: AppText.chartAxisLabel.copyWith(
+                      color: context.colors.muted,
+                    ),
                   ),
                 );
               },
@@ -81,7 +88,7 @@ class UtilizationChart extends StatelessWidget {
         ),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => NahbarColors.tealDark,
+            getTooltipColor: (_) => context.colors.sidebar,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final e = employees[groupIndex];
               final detail = showPlan
@@ -89,9 +96,16 @@ class UtilizationChart extends StatelessWidget {
                   : hours(rod.toY);
               return BarTooltipItem(
                 '${e.name}\n',
-                AppText.tooltipTitle,
+                AppText.tooltipTitle.copyWith(
+                  color: context.colors.onSidebarStrong,
+                ),
                 children: [
-                  TextSpan(text: detail, style: AppText.tooltipDetail),
+                  TextSpan(
+                    text: detail,
+                    style: AppText.tooltipDetail.copyWith(
+                      color: context.colors.onSidebar,
+                    ),
+                  ),
                 ],
               );
             },
@@ -106,17 +120,17 @@ class UtilizationChart extends StatelessWidget {
                 BarChartRodData(
                   toY: employees[i].plannedHours,
                   width: _barWidth,
-                  color: NahbarColors.teal.withValues(alpha: 0.22),
+                  color: context.colors.teal.withValues(alpha: 0.22),
                   borderRadius: _barRadius,
                 ),
                 BarChartRodData(
                   toY: employees[i].actualHours,
                   width: _barWidth,
                   color: employees[i].over
-                      ? NahbarColors.rose
+                      ? context.colors.rose
                       : employees[i].under
-                      ? NahbarColors.amber
-                      : NahbarColors.teal,
+                      ? context.colors.amber
+                      : context.colors.teal,
                   borderRadius: _barRadius,
                 ),
               ],

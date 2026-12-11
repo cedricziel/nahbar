@@ -327,7 +327,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
               ),
               StatusChip.filter(
                 'Nur mit Besonderheit',
-                NahbarColors.teal,
+                context.colors.teal,
                 key: const Key('only-besonderheit'),
                 selected: _only,
                 onSelected: _setOnly,
@@ -443,9 +443,9 @@ class _VisitRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         color: highlighted
-            ? NahbarColors.amberSoft.withValues(alpha: 0.5)
+            ? context.colors.amberSoft.withValues(alpha: 0.5)
             : null,
-        border: const Border(bottom: BorderSide(color: NahbarColors.border)),
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,29 +459,28 @@ class _VisitRow extends StatelessWidget {
               if (visit.deviates)
                 StatusChip(
                   'Abweichung ${deviation > 0 ? '+' : '−'}${deviation.abs()} Min.',
-                  NahbarColors.amber,
+                  context.colors.amber,
                 ),
               if (!visit.finished) ...[
                 StatusChip(
                   visit.status == 'planned' ? 'Geplant' : 'Läuft',
-                  NahbarColors.blue,
+                  context.colors.blue,
                 ),
               ] else if (visit.status != 'completed')
                 StatusChip(
                   visit.status == 'cancelled'
                       ? 'Abgesagt'
                       : 'Nicht stattgefunden',
-                  NahbarColors.rose,
+                  context.colors.rose,
                 ),
               if (visit.hasBesonderheit)
-                const StatusChip('Besonderheit', NahbarColors.teal),
-              if (visit.reviewed)
-                const StatusChip('Geprüft', NahbarColors.green),
+                StatusChip('Besonderheit', context.colors.teal),
+              if (visit.reviewed) StatusChip('Geprüft', context.colors.green),
             ],
           ),
           Text(
             '${visit.serviceName} · ${visit.employeeName}',
-            style: AppText.small,
+            style: context.smallText,
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -520,11 +519,14 @@ class _VisitRow extends StatelessWidget {
               ),
             ),
           if (visit.correctionReason.isNotEmpty)
-            Text('Korrigiert: ${visit.correctionReason}', style: AppText.small),
+            Text(
+              'Korrigiert: ${visit.correctionReason}',
+              style: context.smallText,
+            ),
           if (visit.reviewed && visit.reviewedByName.isNotEmpty)
             Text(
               'Freigegeben von ${visit.reviewedByName}',
-              style: AppText.small,
+              style: context.smallText,
             ),
           Wrap(
             spacing: 8,

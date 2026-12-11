@@ -147,10 +147,11 @@ class CareDemandDraft {
   /// The form fields; [changed] rebuilds the form, [errorFor] gives the
   /// message of a field the form marks as wrong.
   List<Widget> fields(
+    BuildContext context,
     VoidCallback changed,
     String? Function(String field) errorFor,
   ) => [
-    ..._rhythmFields(changed, errorFor),
+    ..._rhythmFields(context, changed, errorFor),
     if (appState.serviceTypes.isNotEmpty)
       SearchSelect<ServiceType>(
         key: const Key('care-service-type'),
@@ -170,6 +171,7 @@ class CareDemandDraft {
   ];
 
   List<Widget> _rhythmFields(
+    BuildContext context,
     VoidCallback changed,
     String? Function(String field) errorFor,
   ) => [
@@ -203,7 +205,7 @@ class CareDemandDraft {
         errorText: errorFor('careDemand.visits'),
         keyboard: TextInputType.number,
       ),
-      const Text('Wunschtage (optional)', style: AppText.label),
+      Text('Wunschtage (optional)', style: context.labelText),
       const SizedBox(height: AppSpacing.xs),
       WeekdayChips(
         selected: weekdays,
@@ -217,7 +219,7 @@ class CareDemandDraft {
           padding: const EdgeInsets.only(top: AppSpacing.xs),
           child: Text(
             message,
-            style: AppText.small.copyWith(color: NahbarColors.rose),
+            style: context.smallText.copyWith(color: context.colors.rose),
           ),
         ),
     ],
@@ -344,6 +346,7 @@ class CareSlotDraft {
   ];
 
   List<Widget> fields(
+    BuildContext context,
     VoidCallback changed,
     String? Function(String field) errorFor,
   ) => [
@@ -352,7 +355,7 @@ class CareSlotDraft {
       'Bezeichnung (optional, z. B. „morgens“)',
       errorText: errorFor('careSlot.label'),
     ),
-    ...demand.fields(changed, errorFor),
+    ...demand.fields(context, changed, errorFor),
     const SizedBox(height: AppSpacing.md),
     TimeField(
       key: const Key('care-slot-from'),
@@ -461,6 +464,6 @@ class _CareDemandDialogState extends State<_CareDemandDialog>
     onSave: save,
     error: error,
     history: (entity: 'client', id: widget.client.id),
-    children: draft.fields(() => setState(() {}), fieldError),
+    children: draft.fields(context, () => setState(() {}), fieldError),
   );
 }

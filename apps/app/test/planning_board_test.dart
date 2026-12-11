@@ -345,11 +345,20 @@ void main() {
         StatusChip chip(String id) =>
             tester.widget<StatusChip>(find.byKey(Key('plusminus-$id')));
         expect(chip('p1').label, '−6,0 Std.');
-        expect(chip('p1').color, plusMinusColor(PlusMinusLevel.under));
+        expect(
+          chip('p1').color,
+          plusMinusColor(NahbarPalette.light, PlusMinusLevel.under),
+        );
         expect(chip('s1').label, '+0,5 Std.');
-        expect(chip('s1').color, plusMinusColor(PlusMinusLevel.ok));
+        expect(
+          chip('s1').color,
+          plusMinusColor(NahbarPalette.light, PlusMinusLevel.ok),
+        );
         expect(chip('m1').label, '+6,0 Std.');
-        expect(chip('m1').color, plusMinusColor(PlusMinusLevel.over));
+        expect(
+          chip('m1').color,
+          plusMinusColor(NahbarPalette.light, PlusMinusLevel.over),
+        );
         expect(tester.takeException(), isNull);
       });
 
