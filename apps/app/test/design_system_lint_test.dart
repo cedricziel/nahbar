@@ -181,14 +181,14 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    402,
+    355,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    45,
+    40,
     ['lib/theme.dart'],
   ),
   _Rule(

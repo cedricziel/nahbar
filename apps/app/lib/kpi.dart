@@ -132,9 +132,7 @@ class KpiCard extends StatelessWidget {
       color: warning ? colors.roseSoft : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.xl,
-        side: BorderSide(
-          color: warning ? colors.rose : colors.border,
-        ),
+        side: BorderSide(color: warning ? colors.rose : colors.border),
       ),
       child: InkWell(
         onTap: onTap,
