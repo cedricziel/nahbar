@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'buttons.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -228,10 +229,10 @@ class _TypedDateFieldState extends State<_TypedDateField> {
         labelText: field.label,
         hintText: 'TT.MM.JJJJ',
         errorText: problem ?? field.errorText,
-        suffixIcon: IconButton(
+        suffixIcon: AppIconButton(
           tooltip: 'Kalender öffnen',
           onPressed: field.onChanged == null ? null : _openCalendar,
-          icon: Icon(field.icon),
+          icon: field.icon,
         ),
       ),
     );
@@ -300,9 +301,10 @@ Widget _germanPicker(BuildContext context, Widget? child) =>
 
 Widget _timePicker(BuildContext context, Widget? child) {
   // The keyboard dialog has a fixed height. Keep the German actions on one row.
-  final actionStyle = TextButton.styleFrom(
-    minimumSize: const Size(48, 40),
-    padding: const EdgeInsets.symmetric(horizontal: 6),
+  final actionStyle = AppButtonStyles.text(
+    AppButtonSize.medium,
+    context.colors,
+    compact: true,
   );
   return _germanPicker(
     context,
@@ -355,25 +357,25 @@ class _PickerField<T> extends StatelessWidget {
         : [?valuePrefix, valueText, ?valueSuffix].join(' ');
     final button = Semantics(
       label: label,
-      child: OutlinedButton.icon(
+      child: AppButton.secondary(
         onPressed: change == null
             ? null
             : () async {
                 final selected = await pick(context);
                 if (context.mounted && selected != null) change(selected);
               },
-        icon: Icon(icon, size: AppIconSize.sm),
-        label: Text(text, textAlign: TextAlign.center),
+        icon: icon,
+        label: text,
       ),
     );
     final field = clearable && value != null
         ? Row(
             children: [
               Expanded(child: button),
-              IconButton(
+              AppIconButton(
                 tooltip: '$label entfernen',
                 onPressed: change == null ? null : () => change(null),
-                icon: const Icon(Icons.clear),
+                icon: Icons.clear,
               ),
             ],
           )

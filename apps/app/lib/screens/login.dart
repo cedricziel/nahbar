@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'form_dialog.dart';
@@ -371,13 +372,11 @@ class _DemoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
+    return AppButton.secondary(
       onPressed: onTap,
-      icon: Icon(icon, size: AppIconSize.sm),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      ),
+      icon: icon,
+      label: label,
+      size: ButtonSize.small,
     );
   }
 }
@@ -498,12 +497,10 @@ class _BrandPanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    TextButton(
+                    AppButton.tertiary(
+                      label: 'Öffnen',
                       onPressed: onField,
-                      style: TextButton.styleFrom(
-                        foregroundColor: context.colors.onSidebarStrong,
-                      ),
-                      child: const Text('Öffnen'),
+                      tone: ButtonTone.onDark,
                     ),
                   ],
                 ),

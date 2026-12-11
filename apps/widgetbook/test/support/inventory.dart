@@ -7,6 +7,8 @@ const inventoryPath = '../../.claude/skills/ui-components/SKILL.md';
 /// Companion types of the inventory that have no picture of their own, each
 /// with the component whose use cases show it.
 const shownBy = {
+  'ButtonSize': 'AppButton',
+  'ButtonTone': 'AppButton',
   'NahbarTableColumn': 'NahbarTable',
   'TimelineRow': 'DayTimeline',
   'TimelineBar': 'DayTimeline',

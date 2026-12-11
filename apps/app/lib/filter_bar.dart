@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
 import 'models.dart';
 import 'search_select.dart';
 import 'theme.dart';
@@ -26,10 +27,11 @@ class MonthStepper extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
+        AppIconButton(
           key: Key('$keyPrefix-prev'),
           tooltip: 'Vorheriger Monat',
-          icon: const Icon(Icons.chevron_left),
+          icon: Icons.chevron_left,
+          size: ButtonSize.small,
           onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
         ),
         Flexible(
@@ -39,10 +41,11 @@ class MonthStepper extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        IconButton(
+        AppIconButton(
           key: Key('$keyPrefix-next'),
           tooltip: 'Nächster Monat',
-          icon: const Icon(Icons.chevron_right),
+          icon: Icons.chevron_right,
+          size: ButtonSize.small,
           onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
         ),
       ],
@@ -78,22 +81,25 @@ class _StepperBar extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
+        AppIconButton(
           key: Key('$keyPrefix-prev'),
           tooltip: previousTooltip,
           onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
+          icon: Icons.chevron_left,
+          size: ButtonSize.small,
         ),
-        TextButton(
+        AppButton.tertiary(
           key: Key('$keyPrefix-today'),
+          label: 'Heute',
           onPressed: onToday,
-          child: const Text('Heute'),
+          size: ButtonSize.small,
         ),
-        IconButton(
+        AppIconButton(
           key: Key('$keyPrefix-next'),
           tooltip: nextTooltip,
           onPressed: onNext,
-          icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
+          icon: Icons.chevron_right,
+          size: ButtonSize.small,
         ),
         if (label case final text?)
           Flexible(

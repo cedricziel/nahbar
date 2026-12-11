@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../roles_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -205,18 +206,18 @@ class _RoleTile extends StatelessWidget {
                   ),
                 ]
               : [
-                  OutlinedButton.icon(
+                  AppButton.secondary(
                     onPressed: onOpen,
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Bearbeiten'),
+                    icon: Icons.edit_outlined,
+                    label: 'Bearbeiten',
+                    size: ButtonSize.small,
                   ),
-                  TextButton.icon(
+                  AppButton.tertiary(
                     onPressed: onDelete,
-                    style: TextButton.styleFrom(
-                      foregroundColor: NahbarColors.rose,
-                    ),
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Löschen'),
+                    icon: Icons.delete_outline,
+                    label: 'Löschen',
+                    size: ButtonSize.small,
+                    tone: ButtonTone.destructive,
                   ),
                 ],
         ),

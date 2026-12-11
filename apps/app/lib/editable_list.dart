@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -304,15 +305,15 @@ class _EditableListState extends State<EditableList> {
             runSpacing: AppSpacing.sm,
             children: [
               if (dirty)
-                const Text('Ungespeicherte Änderungen', style: AppText.small),
+                Text('Ungespeicherte Änderungen', style: context.smallText),
               if (widget.onDiscard != null)
-                TextButton(
+                AppButton.tertiary(
+                  label: 'Verwerfen',
                   onPressed: dirty && !widget.saving ? widget.onDiscard : null,
-                  child: const Text('Verwerfen'),
                 ),
-              FilledButton(
+              AppButton.primary(
+                label: widget.saving ? 'Wird gespeichert …' : 'Speichern',
                 onPressed: dirty && !widget.saving ? widget.onSave : null,
-                child: Text(widget.saving ? 'Wird gespeichert …' : 'Speichern'),
               ),
             ],
           ),
@@ -536,19 +537,21 @@ class _AddRow extends StatelessWidget {
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.sm,
               ),
-              suffixIcon: IconButton(
+              suffixIcon: AppIconButton(
+                icon: Icons.add,
                 tooltip: 'Hinzufügen',
                 onPressed: onSubmit,
-                icon: const Icon(Icons.add, size: AppIconSize.lg),
+                size: ButtonSize.small,
               ),
             ),
           )
         : Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: AppButton.tertiary(
+              label: '$hint hinzufügen',
+              icon: Icons.add,
               onPressed: onOpen,
-              icon: const Icon(Icons.add, size: AppIconSize.md),
-              label: Text('$hint hinzufügen'),
+              size: ButtonSize.small,
             ),
           ),
   );
