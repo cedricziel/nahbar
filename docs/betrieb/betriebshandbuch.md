@@ -178,7 +178,7 @@ Die App führt Migration und Seed als einmalige Dienste vor der API aus. `/healt
 
 ### Seed
 
-Der Dienst `seed` läuft bei jedem Start, tut aber nur etwas, wenn `SEED_DEMO=true` gesetzt ist (Standard in Compose: `false`; im Log steht dann `demo seeding is off`). Mit `true` legt er drei Demo-Mandanten an (120 Kunden, 36 Mitarbeitende), alle Benutzer mit dem öffentlichen Passwort `demo1234`. Er prüft nur, ob der Mandant mit dem Slug `nahbar-duesseldorf` existiert. Fehlt er, legt er alle drei wieder an.
+Der Dienst `seed` läuft bei jedem Start, tut aber nur etwas, wenn `SEED_DEMO=true` gesetzt ist (Standard in Compose: `false`; im Log steht dann `demo seeding is off`). Mit `true` legt er drei Demo-Mandanten an (120 Kunden, 36 Mitarbeitende), alle Benutzer mit dem öffentlichen Passwort `demo1234`. Er prüft nur, ob der Mandant mit dem Slug `nahbar-duesseldorf` existiert. Fehlt er, legt er alle drei wieder an. Existiert er, ergänzt `seed` nur, was älteren Demo-Daten fehlt: Bankdaten, Versichertennummern, die Anfahrtspauschale an der Einzelbetreuung, Kundenzugänge und die Planungsdaten (Touren bis zum Soll, offener Bedarf, ein Haushalt mit abweichender Anfahrtspauschale, Besonderheiten). Die Planungsdaten legt er je Mandant an, solange der Demo-Kunde Nr. 35 noch keinen Bedarfseinsatz hat; danach überschreibt er Änderungen daran nicht.
 
 Folgen für den Echtbetrieb:
 

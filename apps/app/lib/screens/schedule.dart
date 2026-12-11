@@ -1011,6 +1011,9 @@ class _DayCell extends StatelessWidget {
           !date.isBefore(absence.start) &&
           !date.isAfter(absence.end),
     );
+    // The row is a fixed 114 px: the absence badge and the "+N" line leave room
+    // for one visit block only.
+    final shown = absent && assignments.length > 2 ? 1 : 2;
     return DragTarget<Assignment>(
       onWillAcceptWithDetails: (details) =>
           details.data.partnerEmployeeId != employee.id &&
@@ -1049,7 +1052,7 @@ class _DayCell extends StatelessWidget {
                   ),
                 ),
               ),
-            for (final a in assignments.take(2))
+            for (final a in assignments.take(shown))
               _Draggable(
                 slot: a,
                 child: InkWell(
@@ -1125,9 +1128,9 @@ class _DayCell extends StatelessWidget {
                   ),
                 ),
               ),
-            if (assignments.length > 2)
+            if (assignments.length > shown)
               Text(
-                '+${assignments.length - 2}',
+                '+${assignments.length - shown}',
                 style: const TextStyle(fontSize: 9, color: NahbarColors.muted),
               ),
           ],
