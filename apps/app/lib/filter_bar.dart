@@ -41,13 +41,13 @@ class MonthStepper extends StatelessWidget {
       (min == null || _index(m) >= _index(min!)) &&
       (max == null || _index(m) <= _index(max!));
 
-  void _step(int months) =>
-      onChanged(DateTime(month.year, month.month + months));
+  DateTime _shifted(int months) => DateTime(month.year, month.month + months);
+
+  VoidCallback? _stepTo(DateTime target) =>
+      enabled && _allows(target) ? () => onChanged(target) : null;
 
   @override
   Widget build(BuildContext context) {
-    final previous = DateTime(month.year, month.month - 1);
-    final next = DateTime(month.year, month.month + 1);
     final now = DateTime.now();
     final current = DateTime(now.year, now.month);
     return Row(
@@ -56,7 +56,7 @@ class MonthStepper extends StatelessWidget {
         IconButton(
           key: Key('$keyPrefix-prev'),
           tooltip: 'Vorheriger Monat',
-          onPressed: enabled && _allows(previous) ? () => _step(-1) : null,
+          onPressed: _stepTo(_shifted(-1)),
           icon: const Icon(Icons.chevron_left, size: AppIconSize.lg),
         ),
         if (showLabel)
@@ -70,15 +70,13 @@ class MonthStepper extends StatelessWidget {
         IconButton(
           key: Key('$keyPrefix-next'),
           tooltip: 'Nächster Monat',
-          onPressed: enabled && _allows(next) ? () => _step(1) : null,
+          onPressed: _stepTo(_shifted(1)),
           icon: const Icon(Icons.chevron_right, size: AppIconSize.lg),
         ),
         if (showToday)
           TextButton(
             key: Key('$keyPrefix-today'),
-            onPressed: enabled && _allows(current)
-                ? () => onChanged(current)
-                : null,
+            onPressed: _stepTo(current),
             child: const Text('Heute'),
           ),
       ],
