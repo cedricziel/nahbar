@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'trip_correction.dart';
@@ -605,52 +606,53 @@ class _StatementActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final busy = state.saving(statement.id);
     return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (statement.status == 'submitted' &&
             state.can('fahrtkostenabrechnungen.freigeben')) ...[
-          OutlinedButton(
-            onPressed: busy ? null : () => _reject(context),
-            child: const Text('Ablehnen'),
+          AppButton.secondary(
+            label: 'Ablehnen',
+            onPressed: () => _reject(context),
+            size: ButtonSize.small,
+            tone: ButtonTone.destructive,
+            busy: busy,
           ),
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () => runApiAction(
-                    context,
-                    () => state.approveStatement(statement.id),
-                  ),
-            child: const Text('Genehmigen'),
+          AppButton.primary(
+            label: 'Genehmigen',
+            onPressed: () => runApiAction(
+              context,
+              () => state.approveStatement(statement.id),
+            ),
+            size: ButtonSize.small,
+            busy: busy,
           ),
         ],
         if (statement.status == 'approved')
           for (final format in const ['pdf', 'csv'])
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: () => runApiAction(
                 context,
                 () => state.download(
                   '/travel-statements/${statement.id}/export.$format',
                 ),
               ),
-              icon: Icon(
-                format == 'pdf'
-                    ? Icons.picture_as_pdf_outlined
-                    : Icons.table_chart_outlined,
-                size: AppIconSize.sm,
-              ),
-              label: Text(format.toUpperCase()),
+              icon: format == 'pdf'
+                  ? Icons.picture_as_pdf_outlined
+                  : Icons.table_chart_outlined,
+              label: format.toUpperCase(),
+              size: ButtonSize.small,
             ),
         if (statement.status == 'draft' || statement.status == 'rejected')
-          FilledButton(
-            onPressed: busy
-                ? null
-                : () => runApiAction(
-                    context,
-                    () => state.submitStatement(statement.id),
-                  ),
-            child: const Text('Einreichen'),
+          AppButton.primary(
+            label: 'Einreichen',
+            onPressed: () => runApiAction(
+              context,
+              () => state.submitStatement(statement.id),
+            ),
+            size: ButtonSize.small,
+            busy: busy,
           ),
         if (statement.status == 'rejected' && statement.note.isNotEmpty)
           Text('Abgelehnt: ${statement.note}', style: AppText.small),
@@ -785,9 +787,10 @@ class _MobileTripList extends StatelessWidget {
                           : NahbarColors.amber,
                     ),
                     if (state.can('fahrten.korrigieren'))
-                      TextButton(
+                      AppButton.tertiary(
+                        label: 'Korrigieren',
                         onPressed: () => _correct(context, t, state),
-                        child: const Text('Korrigieren'),
+                        size: ButtonSize.small,
                       ),
                   ],
                 ),

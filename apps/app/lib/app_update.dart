@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
 import 'theme.dart';
 
 /// Returns an identifier of the build the server currently serves, or null
@@ -110,12 +111,10 @@ class _AppUpdateScopeState extends State<AppUpdateScope>
                       style: TextStyle(color: context.colors.onAccent),
                     ),
                   ),
-                  TextButton(
+                  AppButton.tertiary(
+                    label: 'Neu laden',
                     onPressed: widget.onReload,
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.colors.onAccent,
-                    ),
-                    child: const Text('Neu laden'),
+                    tone: ButtonTone.onDark,
                   ),
                 ],
               ),

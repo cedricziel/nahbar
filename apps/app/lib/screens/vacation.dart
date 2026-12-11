@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../filter_bar.dart';
 import '../legend.dart';
 import '../models.dart';
@@ -130,13 +131,11 @@ class _VacationPageState extends State<VacationPage> {
           ),
           actions: [
             if (decide) ...[
-              OutlinedButton(
+              AppButton.secondary(
                 key: const Key('planner-reject'),
+                label: 'Ablehnen',
                 onPressed: () => run(() => appState.rejectAbsence(a.id)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: NahbarColors.rose,
-                ),
-                child: const Text('Ablehnen'),
+                tone: ButtonTone.destructive,
               ),
               FilledButton(
                 key: const Key('planner-approve'),
@@ -145,13 +144,11 @@ class _VacationPageState extends State<VacationPage> {
               ),
             ],
             if (cancel)
-              TextButton(
+              AppButton.tertiary(
                 key: ValueKey('cancel-${a.id}'),
+                label: a.status == 'requested' ? 'Zurückziehen' : 'Stornieren',
                 onPressed: () => run(() => appState.cancelAbsence(a.id)),
-                style: TextButton.styleFrom(foregroundColor: NahbarColors.rose),
-                child: Text(
-                  a.status == 'requested' ? 'Zurückziehen' : 'Stornieren',
-                ),
+                tone: ButtonTone.destructive,
               ),
             TextButton(
               onPressed: () => Navigator.pop(dialog),
@@ -469,37 +466,25 @@ class _RequestRow extends StatelessWidget {
                     'abwesenheiten.freigeben',
                     absence.employeeId,
                   )) ...[
-                OutlinedButton(
-                  onPressed: appState.saving(absence.id)
-                      ? null
-                      : () => runApiAction(
-                          context,
-                          () => appState.rejectAbsence(absence.id),
-                        ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: NahbarColors.rose,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
+                AppButton.secondary(
+                  label: 'Ablehnen',
+                  onPressed: () => runApiAction(
+                    context,
+                    () => appState.rejectAbsence(absence.id),
                   ),
-                  child: const Text('Ablehnen'),
+                  size: ButtonSize.small,
+                  tone: ButtonTone.destructive,
+                  busy: appState.saving(absence.id),
                 ),
-                const SizedBox(width: 6),
-                FilledButton(
-                  onPressed: appState.saving(absence.id)
-                      ? null
-                      : () => runApiAction(
-                          context,
-                          () => appState.approveAbsence(absence.id),
-                        ),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
+                const SizedBox(width: AppSpacing.xs),
+                AppButton.primary(
+                  label: 'Genehmigen',
+                  onPressed: () => runApiAction(
+                    context,
+                    () => appState.approveAbsence(absence.id),
                   ),
-                  child: const Text('Genehmigen'),
+                  size: ButtonSize.small,
+                  busy: appState.saving(absence.id),
                 ),
               ] else ...[
                 _absenceStatusChip(absence),
@@ -684,14 +669,14 @@ class _CancelButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final withdraw = absence.status == 'requested';
-    return TextButton(
+    return AppButton.tertiary(
       key: ValueKey('cancel-${absence.id}'),
-      onPressed: appState.saving(absence.id)
-          ? null
-          : () =>
-                runApiAction(context, () => appState.cancelAbsence(absence.id)),
-      style: TextButton.styleFrom(foregroundColor: NahbarColors.rose),
-      child: Text(withdraw ? 'Zurückziehen' : 'Stornieren'),
+      label: withdraw ? 'Zurückziehen' : 'Stornieren',
+      onPressed: () =>
+          runApiAction(context, () => appState.cancelAbsence(absence.id)),
+      size: ButtonSize.small,
+      tone: ButtonTone.destructive,
+      busy: appState.saving(absence.id),
     );
   }
 }
@@ -1238,31 +1223,21 @@ class _MobileAbsenceList extends StatelessWidget {
                   Wrap(
                     spacing: 8,
                     children: [
-                      OutlinedButton(
+                      AppButton.secondary(
+                        label: 'Ablehnen',
                         onPressed: () => runApiAction(
                           context,
                           () => appState.rejectAbsence(a.id),
                         ),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                        child: const Text('Ablehnen'),
+                        size: ButtonSize.small,
                       ),
-                      FilledButton(
+                      AppButton.primary(
+                        label: 'Genehmigen',
                         onPressed: () => runApiAction(
                           context,
                           () => appState.approveAbsence(a.id),
                         ),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                        child: const Text('Genehmigen'),
+                        size: ButtonSize.small,
                       ),
                     ],
                   ),

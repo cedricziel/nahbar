@@ -301,10 +301,7 @@ Widget _germanPicker(BuildContext context, Widget? child) =>
 
 Widget _timePicker(BuildContext context, Widget? child) {
   // The keyboard dialog has a fixed height. Keep the German actions on one row.
-  final actionStyle = TextButton.styleFrom(
-    minimumSize: const Size(48, 40),
-    padding: const EdgeInsets.symmetric(horizontal: 6),
-  );
+  final actionStyle = AppButtonStyles.text(AppButtonSize.medium, compact: true);
   return _germanPicker(
     context,
     TimePickerTheme(

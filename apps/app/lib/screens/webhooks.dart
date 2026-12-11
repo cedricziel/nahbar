@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../webhooks_model.dart';
@@ -674,13 +675,11 @@ class _SettingsCard extends StatelessWidget {
               icon: const Icon(Icons.autorenew, size: 16),
               label: const Text('Geheimnis rotieren'),
             ),
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: onDelete,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: NahbarColors.rose,
-              ),
-              icon: const Icon(Icons.delete_outline, size: 16),
-              label: const Text('Löschen'),
+              icon: Icons.delete_outline,
+              label: 'Löschen',
+              tone: ButtonTone.destructive,
             ),
           ],
         ),

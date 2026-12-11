@@ -495,6 +495,9 @@ class AppButtonMetrics {
   final double iconSize;
   final double glyphSize;
 
+  /// Floor of a compact text button, which fits a fixed-height dialog row.
+  static const compactMinWidth = 48.0;
+
   /// A button never gets narrower than this, whatever its label.
   static const minWidth = 64.0;
 
