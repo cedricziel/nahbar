@@ -5,6 +5,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../changes_model.dart';
 import '../filter_bar.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'access_log.dart';
@@ -129,10 +130,10 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
                 ? 'Wer wann was aufgerufen hat – auch abgelehnte Anfragen'
                 : 'Wer wann was geändert hat – Vorgänge mit den Datenänderungen darunter',
             actions: [
-              TextButton.icon(
+              AppButton.tertiary(
                 onPressed: () => context.go('/settings'),
-                icon: const Icon(Icons.arrow_back, size: 16),
-                label: const Text('Einstellungen'),
+                icon: Icons.arrow_back,
+                label: 'Einstellungen',
               ),
             ],
           ),
@@ -201,10 +202,7 @@ class _ChangeLogPageState extends State<ChangeLogPage> {
       else if (_next != null)
         Align(
           alignment: Alignment.center,
-          child: OutlinedButton(
-            onPressed: _more,
-            child: const Text('Mehr laden'),
-          ),
+          child: AppButton.secondary(onPressed: _more, label: 'Mehr laden'),
         ),
     ];
   }
@@ -274,9 +272,10 @@ class _Filters extends StatelessWidget {
           onChanged: (value) => onChanged(filter.copyWith(channel: value)),
         ),
         if (!filter.isEmpty)
-          TextButton(
+          AppButton.tertiary(
             onPressed: () => onChanged(const ChangeFilter()),
-            child: const Text('Filter zurücksetzen'),
+            label: 'Filter zurücksetzen',
+            size: ButtonSize.small,
           ),
       ],
     );

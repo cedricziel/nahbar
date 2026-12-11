@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../employee_document_model.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -69,12 +70,10 @@ class _DocumentIntervalsCardState extends State<DocumentIntervalsCard> {
                         : '${interval.label} · Vorgabe',
                   ),
                   trailing: _canEdit
-                      ? IconButton(
+                      ? AppIconButton(
                           tooltip: 'Prüfabstand ändern',
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: AppIconSize.md,
-                          ),
+                          icon: Icons.edit_outlined,
+                          size: ButtonSize.small,
                           onPressed: () => _edit(interval),
                         )
                       : null,
@@ -152,14 +151,12 @@ class _IntervalDialogState extends State<_IntervalDialog>
       if (widget.interval.custom)
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
+          child: AppButton.tertiary(
             onPressed: saving ? null : reset,
-            child: Text(
-              widget.interval.defaultMonths == null
-                  ? 'Auf Vorgabe zurücksetzen (kein Prüfabstand)'
-                  : 'Auf Vorgabe zurücksetzen '
-                        '(${widget.interval.defaultMonths} Monate)',
-            ),
+            label: widget.interval.defaultMonths == null
+                ? 'Auf Vorgabe zurücksetzen (kein Prüfabstand)'
+                : 'Auf Vorgabe zurücksetzen '
+                      '(${widget.interval.defaultMonths} Monate)',
           ),
         ),
     ],

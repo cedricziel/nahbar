@@ -129,7 +129,7 @@ const _rules = [
     'raw circular progress indicators',
     r'\bCircularProgressIndicator\s*\(',
     'LoadingState from widgets.dart (busy buttons: AppButton)',
-    2,
+    1,
     ['lib/widgets.dart', 'lib/buttons.dart'],
   ),
   _Rule(
