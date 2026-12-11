@@ -89,4 +89,23 @@ func TestDemoPeriodsStartOnTheFirstOfTheMonth(t *testing.T) {
 			t.Fatalf("after the repair: %d invoices, %d statements and %d agreements off the month; want none", i, s, a)
 		}
 	}
+
+	// A partial period a planner billed on the last day of a month is no seed row.
+	var id string
+	if err := tx.QueryRow(ctx, `
+		UPDATE invoices SET period_start=date '2026-11-30', period_end=date '2026-11-30'
+		WHERE id = (SELECT i.id FROM invoices i JOIN tenants t ON t.id=i.tenant_id WHERE t.slug = ANY($1) LIMIT 1)
+		RETURNING id::text`, demoSlugs()).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := backfillMonthStarts(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	var start, end string
+	if err := tx.QueryRow(ctx, `SELECT period_start::text, period_end::text FROM invoices WHERE id=$1`, id).Scan(&start, &end); err != nil {
+		t.Fatal(err)
+	}
+	if start != "2026-11-30" || end != "2026-11-30" {
+		t.Fatalf("partial invoice period moved to %s..%s, want 2026-11-30..2026-11-30", start, end)
+	}
 }
