@@ -4,7 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// Create ([existing] null) or edit a service type of the Leistungskatalog.
 /// A changed price takes effect on the chosen date; earlier visits keep theirs.

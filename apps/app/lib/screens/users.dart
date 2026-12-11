@@ -7,7 +7,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 import 'roles.dart' show beyondOwnRights;
 
 const roleLabels = {

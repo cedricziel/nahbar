@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:signature/signature.dart';
 
-import '../theme.dart';
+import 'theme.dart';
 
 /// Asks for a signature and answers it as a PNG data URL, or null when the
 /// dialog is dismissed.
@@ -13,22 +13,35 @@ Future<String?> showSignatureDialog(
   required String message,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _SignatureDialog(title: title, message: message),
+  builder: (_) => SignatureDialog(title: title, message: message),
 );
 
-class _SignatureDialog extends StatefulWidget {
-  const _SignatureDialog({required this.title, required this.message});
+/// The dialog [showSignatureDialog] opens. The pad stays light with dark ink
+/// in both themes: the signature is embedded in the light proof documents.
+/// [initialStroke] pre-draws a line, for the widgetbook catalog.
+class SignatureDialog extends StatefulWidget {
+  const SignatureDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    this.initialStroke = const [],
+  });
   final String title;
   final String message;
+  final List<Offset> initialStroke;
 
   @override
-  State<_SignatureDialog> createState() => _SignatureDialogState();
+  State<SignatureDialog> createState() => _SignatureDialogState();
 }
 
-class _SignatureDialogState extends State<_SignatureDialog> {
-  final _pad = SignatureController(
+class _SignatureDialogState extends State<SignatureDialog> {
+  late final _pad = SignatureController(
     penStrokeWidth: 3,
     penColor: SignaturePalette.ink,
+    points: [
+      for (final (i, offset) in widget.initialStroke.indexed)
+        Point(offset, i == 0 ? PointType.tap : PointType.move, 1),
+    ],
   );
   bool _encoding = false;
 

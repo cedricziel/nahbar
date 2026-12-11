@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_state.dart';
 import 'date_time_fields.dart';
 import 'models.dart';
-import 'screens/form_dialog.dart';
+import 'form_dialog.dart';
 import 'theme.dart';
 
 /// Whether [invoice] can carry a Mahnsperre: it is issued and owes something.

@@ -5,7 +5,7 @@ import '../models.dart';
 import '../personnel_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// Whether the employee page shows the section „Personalangaben“: the API
 /// sends the record only to callers with `personalakte.lesen`.

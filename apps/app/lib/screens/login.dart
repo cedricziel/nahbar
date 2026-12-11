@@ -6,7 +6,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.demo = const bool.fromEnvironment('DEMO')});

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../api_client.dart';
-import '../app_state.dart';
-import '../theme.dart';
-import 'history.dart';
+import 'api_client.dart';
+import 'app_state.dart';
+import 'theme.dart';
+import 'screens/history.dart';
 
 /// Runs [action] and returns the API error instead of throwing, so a dialog
 /// can mark the fields the server rejected.

@@ -4,7 +4,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'signature_dialog.dart';
+import '../signature_dialog.dart';
 
 /// One card per approved travel statement of the signed-in employee that still
 /// waits for the signature: period, all trips, rate, kilometres and amount,

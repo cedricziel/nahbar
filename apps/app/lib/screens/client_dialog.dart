@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'care_demand_dialog.dart';
 import 'client_intake_fields.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// Create ([existing] null) or edit a client: master data, contacts, payer,
 /// assignment of benefits (Abtretung) and an own monthly Entlastungsbetrag.

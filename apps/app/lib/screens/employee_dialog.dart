@@ -5,7 +5,7 @@ import '../models.dart';
 import '../series_rhythm_fields.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// Create ([existing] null) or edit an employee: honorary and minijob flags
 /// (the employment type follows from them and the weekly hours), weekly hours

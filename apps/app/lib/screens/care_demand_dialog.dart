@@ -8,7 +8,7 @@ import '../search_select.dart';
 import '../series_pattern.dart';
 import '../series_rhythm_fields.dart';
 import '../theme.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 const careMinutesMessage =
     'Die Dauer je Besuch muss zwischen $minCareMinutes und '

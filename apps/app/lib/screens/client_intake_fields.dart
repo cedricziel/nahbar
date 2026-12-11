@@ -4,7 +4,7 @@ import '../app_state.dart';
 import '../client_intake_model.dart';
 import '../search_select.dart';
 import '../theme.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The fields of the section "Erstgespräch" in the client dialog: what the
 /// edited [ClientIntake] holds while it is typed. Choices come from the

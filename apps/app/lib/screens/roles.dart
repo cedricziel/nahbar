@@ -6,7 +6,7 @@ import '../app_state.dart';
 import '../roles_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// German text for a 403 on granting or editing roles.
 const beyondOwnRights =
