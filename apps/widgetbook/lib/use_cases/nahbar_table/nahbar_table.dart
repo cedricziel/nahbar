@@ -27,15 +27,22 @@ List<String> _summary(List<Client> rows) => [
 String _hoursTotal(List<Client> rows, double Function(Client) pick) =>
     hours(rows.fold(0.0, (sum, c) => sum + pick(c)));
 
+const _hint =
+    'Wünscht Besuche vormittags, nur mit der Stammkraft und mit Rücksicht '
+    'auf den Hund im Haus';
+
 List<NahbarTableColumn<Client>> _columns({
   bool grouped = false,
   bool totals = false,
+  bool actions = false,
+  bool longTexts = false,
 }) => [
   NahbarTableColumn(
     id: 'name',
     label: 'Name',
     compare: (a, b) => a.lastName.compareTo(b.lastName),
-    cell: (_, client) => Text(client.name),
+    emphasis: true,
+    cell: (_, client) => EllipsisText(client.name),
     summary: totals ? (rows) => '${rows.length} Klienten' : null,
     flex: 2,
   ),
@@ -44,8 +51,16 @@ List<NahbarTableColumn<Client>> _columns({
     label: 'Ort',
     compare: (a, b) => a.city.compareTo(b.city),
     filterValue: (client) => client.city,
-    cell: (_, client) => Text(client.city),
+    cell: (_, client) => EllipsisText(client.city),
   ),
+  if (longTexts)
+    NahbarTableColumn(
+      id: 'hint',
+      label: 'Hinweis zur Betreuung',
+      shortLabel: 'Hinweis',
+      width: 150,
+      cell: (_, client) => const EllipsisText(_hint),
+    ),
   NahbarTableColumn(
     id: 'level',
     label: 'Pflegegrad',
@@ -58,20 +73,40 @@ List<NahbarTableColumn<Client>> _columns({
     id: 'planned',
     label: 'Soll',
     group: grouped ? 'Stunden' : null,
-    alignment: Alignment.centerRight,
+    numeric: true,
     compare: (a, b) => a.plannedHours.compareTo(b.plannedHours),
     summary: totals ? (rows) => _hoursTotal(rows, (c) => c.plannedHours) : null,
-    cell: (_, client) => Text(hours(client.plannedHours)),
+    cell: (_, client) => EllipsisText(hours(client.plannedHours)),
   ),
   NahbarTableColumn(
     id: 'actual',
     label: 'Ist',
     group: grouped ? 'Stunden' : null,
-    alignment: Alignment.centerRight,
+    numeric: true,
     compare: (a, b) => a.actualHours.compareTo(b.actualHours),
     summary: totals ? (rows) => _hoursTotal(rows, (c) => c.actualHours) : null,
-    cell: (_, client) => Text(hours(client.actualHours)),
+    cell: (_, client) => EllipsisText(hours(client.actualHours)),
   ),
+  if (actions)
+    NahbarTableColumn.actions(
+      width: 96,
+      cell: (context, client) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Bearbeiten',
+            onPressed: tapped(context, 'Bearbeiten ${client.name}'),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+          if (client.careLevel >= 3)
+            IconButton(
+              tooltip: 'Dokumente',
+              onPressed: tapped(context, 'Dokumente ${client.name}'),
+              icon: const Icon(Icons.folder_outlined),
+            ),
+        ],
+      ),
+    ),
 ];
 
 /// Enough rows to scroll: the summary row stays at the bottom of the card.
@@ -95,6 +130,8 @@ Widget _table(
   List<Client>? rows,
   bool grouped = false,
   bool totals = false,
+  bool actions = false,
+  bool longTexts = false,
   bool loading = false,
   LoadError? error,
   Map<String, String> initialFilters = const {},
@@ -103,7 +140,12 @@ Widget _table(
 }) => NahbarTable<Client>(
   title: 'Klienten',
   subtitle: 'Stand 07.12.2026',
-  columns: _columns(grouped: grouped, totals: totals),
+  columns: _columns(
+    grouped: grouped,
+    totals: totals,
+    actions: actions,
+    longTexts: longTexts,
+  ),
   rows: rows ?? demoClients(),
   summary: _summary,
   empty: _empty,
@@ -133,6 +175,26 @@ WidgetbookComponent nahbarTable() => component('NahbarTable', [
   useCase(
     'lange Liste',
     (context) => _table(context, rows: _longList(), totals: true),
+    scroll: false,
+  ),
+  useCase(
+    'Zahlenspalten',
+    (context) => _table(
+      context,
+      totals: true,
+      initialSort: 'planned',
+      initialAscending: false,
+    ),
+    scroll: false,
+  ),
+  useCase(
+    'Aktionen',
+    (context) => _table(context, actions: true),
+    scroll: false,
+  ),
+  useCase(
+    'lange Texte',
+    (context) => _table(context, longTexts: true),
     scroll: false,
   ),
   useCase(

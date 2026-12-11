@@ -27,6 +27,13 @@ WidgetbookComponent statusChip() => component('StatusChip', [
   ),
   useCase('zweite Kraft fehlt', (_) => const StatusChip.partnerMissing()),
   useCase('ungeplant', (_) => const StatusChip.unplanned()),
+  useCase(
+    'lang',
+    (_) => capped(
+      const StatusChip('Befristung endet 31.12.2027', NahbarColors.amber),
+      maxWidth: 120,
+    ),
+  ),
   useCase('Filter', (_) => const _FilterChips()),
 ]);
 
