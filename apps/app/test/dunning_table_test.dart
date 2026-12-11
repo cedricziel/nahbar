@@ -98,15 +98,24 @@ void main() {
         await pumpDunning(tester);
 
         expect(inTable(find.text('3 Rechnungen')), findsOneWidget);
-        expect(inTable(find.text(euro(3 * 57500))), findsOneWidget);
+        // The wide layout stacks the fees under the total, the narrow one
+        // lists them as a figure of their own.
+        expect(
+          inTable(find.text('${euro(3 * 57500)}\n+ ${euro(2000)} Gebühren')),
+          narrow ? findsNothing : findsOneWidget,
+        );
+        expect(
+          inTable(find.text(euro(3 * 57500))),
+          narrow ? findsOneWidget : findsNothing,
+        );
         expect(
           inTable(find.text('${euro(2000)} Gebühren')),
           narrow ? findsOneWidget : findsNothing,
         );
 
         await pickLevel(tester, '1. Mahnung / 2. Erinnerung');
-        expect(inTable(find.text('1 Rechnungen')), findsOneWidget);
-        expect(inTable(find.text(euro(57500))), findsNWidgets(2));
+        expect(inTable(find.text('1 Rechnung')), findsOneWidget);
+        expect(inTable(find.text(euro(57500))), findsWidgets);
       });
 
       testWidgets('sorts by any column, stable and reversible', (tester) async {

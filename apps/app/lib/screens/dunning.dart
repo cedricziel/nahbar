@@ -6,6 +6,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
 import '../theme.dart';
@@ -323,7 +324,8 @@ Future<void> _startRun(BuildContext context) async {
   }
 }
 
-String _countText(List<DunningItem> rows) => '${rows.length} Rechnungen';
+String _countText(List<DunningItem> rows) =>
+    rows.length == 1 ? '1 Rechnung' : '${rows.length} Rechnungen';
 
 int _totalCents(List<DunningItem> rows) =>
     rows.fold(0, (sum, i) => sum + i.totalCents);
@@ -397,7 +399,11 @@ final _columns = <NahbarTableColumn<DunningItem>>[
   NahbarTableColumn(
     id: 'amount',
     label: 'Betrag',
-    summary: (rows) => euro(_totalCents(rows)),
+    summary: (rows) {
+      final fees = _feesCents(rows);
+      final total = euro(_totalCents(rows));
+      return fees == 0 ? total : '$total\n+ ${euro(fees)} Gebühren';
+    },
     compare: (a, b) => a.totalCents.compareTo(b.totalCents),
     cell: (context, i) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,10 +438,10 @@ final _columns = <NahbarTableColumn<DunningItem>>[
     cell: (context, i) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextButton(
+        AppButton.tertiary(
+          label: i.actionLabel,
+          size: ButtonSize.small,
           onPressed: _canEscalate(i) ? () => _showReminder(context, i) : null,
-          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-          child: Text(i.actionLabel, style: AppText.small),
         ),
         DunningLetterButton(item: i),
       ],
@@ -456,10 +462,10 @@ class DunningLetterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = state ?? appState;
     if (!app.connected || item.level < 1) return const SizedBox.shrink();
-    return IconButton(
+    return AppIconButton(
       tooltip: 'Mahnschreiben als PDF',
-      visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+      icon: Icons.picture_as_pdf_outlined,
+      size: ButtonSize.small,
       onPressed: () => runApiAction(
         context,
         () => app.download(
