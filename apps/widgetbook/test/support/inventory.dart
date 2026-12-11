@@ -16,6 +16,9 @@ const shownBy = {
   'LegendEntry': 'Legend',
   'DropBar': 'PlanningBoard',
   'ViewSegment': 'ViewSwitch',
+  'textField': 'FormDialog',
+  'dropdownField': 'FormDialog',
+  'SignatureDialog': 'showSignatureDialog',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.
