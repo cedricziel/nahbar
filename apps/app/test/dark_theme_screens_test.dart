@@ -61,10 +61,7 @@ Widget _components() => Builder(
               value: '−312,00 €',
               icon: Icons.warning_amber_outlined,
               color: colors.rose,
-              delta: const KpiDelta(
-                text: '+4,5 h',
-                direction: KpiDirection.up,
-              ),
+              delta: const KpiDelta(text: '+4,5 h', direction: KpiDirection.up),
               footnote: 'Das Budget reicht nicht.',
               warning: true,
             ),

@@ -11,7 +11,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../year_planner.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The two views of the vacation page.
 enum VacationView {

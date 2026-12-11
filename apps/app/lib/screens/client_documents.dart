@@ -7,7 +7,7 @@ import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// A file the user picked to upload.
 typedef PickedDocument = ({String name, Uint8List bytes});

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models.dart';
 import 'search_select.dart';
-import 'screens/form_dialog.dart';
+import 'form_dialog.dart';
 import 'series_pattern.dart';
 import 'theme.dart';
 import 'widgets.dart';

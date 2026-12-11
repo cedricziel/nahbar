@@ -519,6 +519,7 @@ const compactWidth = 600.0;
 /// Width of the available area from which a layout shows its wide variant,
 /// e.g. four statistics per row instead of three.
 const wideWidth = 900.0;
+
 /// Width of an `InfoRow` label on a wide layout.
 const infoLabelWidth = 150.0;
 

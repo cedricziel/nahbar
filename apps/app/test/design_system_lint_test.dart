@@ -53,7 +53,7 @@ const _rules = [
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    2,
+    1,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
@@ -80,12 +80,12 @@ const _rules = [
   _Rule(
     'raw dropdowns',
     r'\bDropdownButton(?:FormField)?<',
-    'dropdownField() from screens/form_dialog.dart for up to five fixed '
+    'dropdownField() from form_dialog.dart for up to five fixed '
         'options, SearchSelect for more or data-driven ones, FilterDropdown for '
         'a filter; the budget is the compact scope picker in a role\'s '
         'permission list',
     1,
-    ['lib/filter_bar.dart', 'lib/screens/form_dialog.dart'],
+    ['lib/filter_bar.dart', 'lib/form_dialog.dart'],
   ),
   _Rule(
     'segmented buttons',
@@ -101,7 +101,7 @@ const _rules = [
     'MonthStepper, WeekStepper, WeekPairStepper or DayStepper from '
         'filter_bar.dart; the budget is the year stepper of the vacation '
         'planner and the week buttons of the field app',
-    2,
+    1,
     ['lib/filter_bar.dart'],
   ),
   _Rule(
@@ -130,7 +130,7 @@ const _rules = [
     r'\bCircularProgressIndicator\s*\(',
     'LoadingState from widgets.dart (busy buttons: AppButton)',
     2,
-    ['lib/widgets.dart'],
+    ['lib/widgets.dart', 'lib/buttons.dart'],
   ),
   _Rule(
     'direct file saves',
@@ -200,28 +200,28 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    255,
+    246,
     ['lib/buttons.dart'],
   ),
   _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    7,
+    4,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    354,
+    349,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    40,
+    36,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -250,14 +250,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    256,
+    247,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    24,
+    22,
     [],
   ),
   _Rule(
@@ -265,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    67,
+    65,
     [],
   ),
   _Rule(
@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    80,
+    78,
     [],
   ),
 ];
