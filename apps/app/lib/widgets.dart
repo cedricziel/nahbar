@@ -147,7 +147,12 @@ class PageHeader extends StatelessWidget {
             Expanded(child: heading),
             if (actions.isNotEmpty) ...[
               const SizedBox(width: AppSpacing.lg),
-              actionRow,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 2 / 3,
+                ),
+                child: actionRow,
+              ),
             ],
           ],
         );
