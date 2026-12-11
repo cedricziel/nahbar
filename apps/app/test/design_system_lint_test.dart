@@ -99,6 +99,13 @@ const _rules = [
     ['lib/widgets.dart'],
   ),
   _Rule(
+    'raw circular progress indicators',
+    r'\bCircularProgressIndicator\s*\(',
+    'LoadingState from widgets.dart (busy buttons: AppButton)',
+    2,
+    ['lib/widgets.dart'],
+  ),
+  _Rule(
     'direct file saves',
     r'\bsaveFile\s*\(',
     'ExportButton from widgets.dart',

@@ -805,6 +805,57 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// A load in progress: a centred spinner with an optional short [label], for a
+/// page or a section that has nothing to show yet. [LoadingState.inline] is
+/// the small spinner for a thumbnail or a row. Both announce [semanticsLabel]
+/// to screen readers.
+class LoadingState extends StatelessWidget {
+  const LoadingState({super.key, this.label, this.semanticsLabel = 'Lädt …'})
+    : inline = false;
+
+  const LoadingState.inline({super.key, this.semanticsLabel = 'Lädt …'})
+    : label = null,
+      inline = true;
+
+  final String? label;
+  final String semanticsLabel;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label;
+    final spinner = inline
+        ? const SizedBox.square(
+            dimension: AppSpacing.xl,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const CircularProgressIndicator();
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: inline
+            ? spinner
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      spinner,
+                      if (text != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Text(text, style: AppText.small),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 /// A failed load: what went wrong, the API's message if there is one, and a
 /// button to try again.
 class LoadError extends StatelessWidget {

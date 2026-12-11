@@ -47,6 +47,7 @@ and consolidate any copy into the shared implementation.
 | `DashedBox`                                        | `widgets.dart`       | Dashed outline around a child while `dashed`; marks a visit that is not binding yet (unplanned) |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
 | `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action; `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
+| `LoadingState`                                     | `widgets.dart`       | A page or section that is loading: centred spinner, optional `label`, announced to screen readers. `LoadingState.inline` is the small spinner for a thumbnail or row. Never a bare `CircularProgressIndicator`; a busy button uses `AppButton` |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states                                   |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver; `ExportButton.fetch` takes a file the server builds (PDF, CSV) and `saveExport` does the same from a menu entry |
@@ -146,7 +147,7 @@ A table is done when it has the following features.
   The page-level filter widgets and the column filters must compose.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
-- **All four states.** Loading (skeleton or spinner), empty (`EmptyState`),
+- **All four states.** Loading (`LoadingState`), empty (`EmptyState`),
   error (`LoadError`), and the data state. On narrow screens the table renders
   the same columns as `MobileCard` entries. The summary and export remain
   available.

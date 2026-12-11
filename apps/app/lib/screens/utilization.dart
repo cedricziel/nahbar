@@ -411,7 +411,7 @@ class _DrilldownDialog extends StatelessWidget {
                       style: AppText.small,
                     )
                   else if (detail == null)
-                    const Center(child: CircularProgressIndicator())
+                    const LoadingState()
                   else
                     Flexible(child: _DetailLists(detail: detail)),
                   Align(
