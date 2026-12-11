@@ -74,14 +74,14 @@ const openDemandSlotsSQL = `
 // that ends before it starts, as an exit leaves it, runs never. A double
 // staffing is the series of one staffing pair, which count together as one
 // planned series with as many carers as the pair has series in the week.
-const openDemandSeriesSQL = `
+var openDemandSeriesSQL = `
 	SELECT a.client_id::text, COALESCE(a.staffing_pair_id, a.id)::text, a.staffing_pair_id IS NOT NULL,
 	       extract(epoch FROM a.end_time - a.start_time)::int / 60,
 	       a.pattern, COALESCE(cardinality(a.weekdays), 0), a.interval_weeks, COALESCE(a.daily_kind, ''), COALESCE(a.interval_days, 0),
 	       a.care_slot_id::text, to_char(a.start_time, 'HH24:MI')
 	FROM assignments a
 	WHERE a.tenant_id=$1 AND a.active
-	  AND a.valid_from <= $2::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= GREATEST($2::date, a.valid_from))
+	  AND ` + seriesRunsBetweenSQL("a", "$2::date", "$2::date + 6") + `
 	  AND ($3 = '' OR a.client_id::text = $3)`
 
 // plannedSeries is what a series, or the series of a staffing pair, plans per
