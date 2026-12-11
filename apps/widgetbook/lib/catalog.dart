@@ -77,6 +77,7 @@ final List<WidgetbookNode> catalog = [
   home('filter_bar.dart', [
     monthStepper(),
     weekStepper(),
+    dayStepper(),
     weekPairStepper(),
     utilizationViewSwitch(),
     filterDropdown(),

@@ -62,6 +62,7 @@ and consolidate any copy into the shared implementation.
 | `SollIstTable` / `SollIstRow`                      | `day_review_table.dart` | The visits of a day as plan against actual on `NahbarTable`: carer filter, deviation highlighted past 30 minutes, Besonderheit column, summary of Soll, Ist, km, deviation and visits with Besonderheit, CSV export of the filtered rows |
 | `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
+| `DayStepper`                                      | `filter_bar.dart`    | Day navigation with „Heute“, the date as its label; the day review uses it. `WeekStepper`, `WeekPairStepper` and `DayStepper` share one private button bar |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
 | `WeekPairStepper`                                 | `filter_bar.dart`    | Navigation by pairs of an odd and the following calendar week with „Heute“; the two-week utilization uses it |
 | `UtilizationViewSwitch`                           | `filter_bar.dart`    | Segmented switch „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
