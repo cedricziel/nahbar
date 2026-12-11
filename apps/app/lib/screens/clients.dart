@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../care_slot_list.dart';
 import '../budget_account_view.dart';
 import '../budget_adjustments.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
@@ -79,30 +80,24 @@ class _ClientsPageState extends State<ClientsPage> {
               '${rows.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
           actions: [
             if (appState.connected && appState.can('klienten.bearbeiten')) ...[
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => showArchiveDialog(context, PersonKind.client),
-                icon: const Icon(
-                  Icons.inventory_2_outlined,
-                  size: AppIconSize.sm,
-                ),
-                label: const Text('Archiv'),
+                icon: Icons.inventory_2_outlined,
+                label: 'Archiv',
               ),
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => showImportWizard(context, ImportKind.clients),
-                icon: const Icon(
-                  Icons.upload_file_outlined,
-                  size: AppIconSize.sm,
-                ),
-                label: const Text('Import'),
+                icon: Icons.upload_file_outlined,
+                label: 'Import',
               ),
             ],
             if (export != null) export,
-            FilledButton.icon(
+            AppButton.primary(
               onPressed: appState.can('klienten.bearbeiten')
                   ? () => showClientDialog(context)
                   : null,
-              icon: const Icon(Icons.add, size: AppIconSize.md),
-              label: const Text('Neuer Kunde'),
+              icon: Icons.add,
+              label: 'Neuer Kunde',
             ),
           ],
         ),
@@ -352,13 +347,13 @@ Future<void> downloadClientServiceProof(
           onChanged: (m) => setState(() => selected = m ?? selected),
         ),
         actions: [
-          TextButton(
+          AppButton.tertiary(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Abbrechen'),
+            label: 'Abbrechen',
           ),
-          FilledButton(
+          AppButton.primary(
             onPressed: () => Navigator.pop(dialogContext, selected),
-            child: const Text('Herunterladen'),
+            label: 'Herunterladen',
           ),
         ],
       ),
@@ -425,19 +420,19 @@ class ClientDetailPage extends StatelessWidget {
               ),
             ],
             actions: [
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: appState.can('klienten.bearbeiten')
                     ? () => showClientDialog(context, existing: client)
                     : null,
-                icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
-                label: const Text('Bearbeiten'),
+                icon: Icons.edit_outlined,
+                label: 'Bearbeiten',
               ),
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: () => downloadClientServiceProof(context, client.id),
-                icon: const Icon(Icons.draw_outlined, size: AppIconSize.sm),
-                label: const Text('Leistungsnachweis'),
+                icon: Icons.draw_outlined,
+                label: 'Leistungsnachweis',
               ),
-              FilledButton.icon(
+              AppButton.primary(
                 onPressed: appState.can('dienstplan.bearbeiten')
                     ? () => context.go(
                         Uri(
@@ -446,8 +441,8 @@ class ClientDetailPage extends StatelessWidget {
                         ).toString(),
                       )
                     : null,
-                icon: const Icon(Icons.add, size: AppIconSize.md),
-                label: const Text('Einsatz planen'),
+                icon: Icons.add,
+                label: 'Einsatz planen',
               ),
               if (appState.can('datenschutz.verwalten'))
                 PopupMenuButton<String>(
@@ -596,14 +591,12 @@ class ClientDetailPage extends StatelessWidget {
                               if (mayOpen(appState.access, '/budgets'))
                                 Align(
                                   alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
+                                  child: AppButton.tertiary(
                                     onPressed: () => context.go(
                                       '/budgets?client=${client.id}',
                                     ),
-                                    icon: const Icon(
-                                      Icons.account_balance_wallet_outlined,
-                                    ),
-                                    label: const Text('Budgetsteuerung öffnen'),
+                                    icon: Icons.account_balance_wallet_outlined,
+                                    label: 'Budgetsteuerung öffnen',
                                   ),
                                 ),
                               if (appState.connected)
@@ -659,14 +652,14 @@ class ClientDetailPage extends StatelessWidget {
                     SectionCard(
                       title: 'Letzte Einsätze',
                       subtitle: 'Aus dem aktuellen Monat',
-                      action: TextButton(
+                      action: AppButton.tertiary(
                         onPressed: () => context.go(
                           Uri(
                             path: '/termine',
                             queryParameters: {'client': client.id},
                           ).toString(),
                         ),
-                        child: const Text('Alle anzeigen'),
+                        label: 'Alle anzeigen',
                       ),
                       child: Column(
                         children: [
