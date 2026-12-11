@@ -36,7 +36,9 @@ void main() {
         await _pump(tester, width, const EmployeesPage());
         await searchAndSelect(tester, _field('Team'), 'Team Nord');
         await searchAndSelect(tester, _field('Beschäftigung'), 'Vollzeit');
-        final summary = find.text('Gesamt: 54 Personen');
+        final summary = find.text(
+          width < 600 ? 'Gesamt: 54 Personen' : '54 Personen',
+        );
         expect(summary, findsOneWidget);
         final bottom = tester.getBottomLeft(summary);
 
@@ -77,7 +79,10 @@ void main() {
         addTearDown(() => appState = original);
         await _pump(tester, width, const EmployeesPage());
         await _reveal(tester, find.byType(EmptyState));
-        expect(find.text('Gesamt: 0 Personen'), findsOneWidget);
+        expect(
+          find.text(width < 600 ? 'Gesamt: 0 Personen' : '0 Personen'),
+          findsOneWidget,
+        );
         expect(
           tester
               .widget<ExportButton>(find.widgetWithText(ExportButton, 'Export'))
@@ -115,9 +120,14 @@ void main() {
         await searchAndSelect(tester, _field('Team'), 'Nord');
         await _reveal(tester, _field('Kostenträger'), step: 210);
         await searchAndSelect(tester, _field('Kostenträger'), 'Pflegekasse A');
-        final summary = find.text('Gesamt: 54 Belege');
+        final summary = find.text(
+          width < 600 ? 'Gesamt: 54 Belege' : '54 Belege',
+        );
         expect(summary, findsOneWidget);
-        expect(find.text('Summe: ${euro(148500)}'), findsOneWidget);
+        expect(
+          find.text(width < 600 ? 'Summe: ${euro(148500)}' : euro(148500)),
+          findsOneWidget,
+        );
         final bottom = tester.getBottomLeft(summary);
 
         final sort = find.byKey(const Key('sort-amount'));
@@ -172,7 +182,10 @@ void main() {
         fail = false;
         await _tap(tester, find.text('Erneut versuchen'));
         await _reveal(tester, find.byType(EmptyState));
-        expect(find.text('Gesamt: 0 Belege'), findsOneWidget);
+        expect(
+          find.text(width < 600 ? 'Gesamt: 0 Belege' : '0 Belege'),
+          findsOneWidget,
+        );
         expect(
           tester.widget<ExportButton>(find.byType(ExportButton)).file,
           isNull,

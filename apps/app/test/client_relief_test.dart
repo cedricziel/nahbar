@@ -112,7 +112,8 @@ void main() {
       appState.clients[1] = _relieved(appState.clients[1], inUse: true);
       await _pump(tester, width, const ClientsPage());
       final total = appState.clients.length;
-      expect(find.text('Gesamt: $total Kunden'), findsOneWidget);
+      String count(int n) => width < 600 ? 'Gesamt: $n Kunden' : kunden(n);
+      expect(find.text(count(total)), findsOneWidget);
 
       await tester.tap(
         find.byWidgetPredicate(
@@ -123,7 +124,7 @@ void main() {
       await tester.tap(find.text('Nicht genutzt').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Gesamt: 1 Kunden'), findsOneWidget);
+      expect(find.text(count(1)), findsOneWidget);
       expect(find.text('Entlastungsbetrag: Nicht genutzt'), findsOneWidget);
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
@@ -134,7 +135,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Entlastungsbetrag zurücksetzen'));
       await tester.pumpAndSettle();
-      expect(find.text('Gesamt: $total Kunden'), findsOneWidget);
+      expect(find.text(count(total)), findsOneWidget);
     });
   }
 

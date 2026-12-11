@@ -119,9 +119,7 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
         WeekStepper(
           week: monday,
           onChanged: _setWeek,
-          label:
-              'KW ${isoWeekNumber(monday)} · ${dateShort(monday)} – '
-              '${dateShort(sunday)} ${sunday.year}',
+          label: 'KW ${isoWeekNumber(monday)} · ${dateRangeDe(monday, sunday)}',
         ),
       ],
       summary: _summary,
@@ -147,19 +145,28 @@ class _OpenDemandPageState extends State<OpenDemandPage> {
   }
 }
 
-List<String> _summary(List<OpenDemand> rows) {
-  final minutes = rows
-      .map((row) => row.missingMinutes)
-      .whereType<double>()
-      .fold<double>(0, (sum, value) => sum + value);
-  final unknown = rows.where((row) => !row.durationKnown).length;
+double _missingMinutes(List<OpenDemand> rows) => rows
+    .map((row) => row.missingMinutes)
+    .whereType<double>()
+    .fold<double>(0, (sum, value) => sum + value);
+
+int _unknownDurations(List<OpenDemand> rows) =>
+    rows.where((row) => !row.durationKnown).length;
+
+/// The clients behind [rows], with the number of Einsätze when a client has
+/// more than one.
+String _clientCount(List<OpenDemand> rows) {
   final clients = rows.map((row) => row.clientId).toSet().length;
+  return clients == rows.length
+      ? '$clients Kunden'
+      : '$clients Kunden · ${rows.length} Einsätze';
+}
+
+List<String> _summary(List<OpenDemand> rows) {
+  final unknown = _unknownDurations(rows);
   return [
-    if (clients == rows.length)
-      'Gesamt: $clients Kunden'
-    else
-      'Gesamt: $clients Kunden · ${rows.length} Einsätze',
-    'Fehlend: ${amountDe(minutes)} Minuten je Woche',
+    'Gesamt: ${_clientCount(rows)}',
+    'Fehlend: ${amountDe(_missingMinutes(rows))} Minuten je Woche',
     if (unknown > 0)
       'Dauer fehlt bei $unknown ${unknown == 1 ? 'Kunde' : 'Kunden'}',
   ];
@@ -222,6 +229,7 @@ final _columns = [
     label: 'Kunde',
     flex: 3,
     emphasis: true,
+    summary: _clientCount,
     cell: (_, row) => EllipsisText(row.clientName),
     compare: (a, b) =>
         a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
@@ -292,6 +300,10 @@ final _columns = [
     id: 'duration',
     label: 'Dauer',
     numeric: true,
+    summary: (rows) {
+      final unknown = _unknownDurations(rows);
+      return unknown == 0 ? null : '$unknown ohne Dauer';
+    },
     cell: (context, row) => row.demand.minutes == null
         ? StatusChip('Dauer fehlt', context.colors.amber)
         : EllipsisText('${row.demand.minutes} Min.'),
@@ -342,6 +354,7 @@ final _columns = [
     label: 'Fehlend',
     flex: 2,
     numeric: true,
+    summary: (rows) => '${amountDe(_missingMinutes(rows))} Min.',
     cell: (_, row) => EllipsisText(_missing(row)),
     compare: (a, b) => (a.missingMinutes ?? 0).compareTo(b.missingMinutes ?? 0),
   ),

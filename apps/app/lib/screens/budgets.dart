@@ -38,6 +38,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
       label: 'Kunde',
       flex: 3,
       emphasis: true,
+      summary: (rows) => kunden(rows.length),
       compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       cell: (context, c) => Row(
         children: [
@@ -95,6 +96,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
       id: 'available',
       label: 'Verfügbar',
       numeric: true,
+      summary: (rows) =>
+          euro(rows.fold(0, (sum, c) => sum + c.account.availableCents)),
       compare: (a, b) =>
           a.account.availableCents.compareTo(b.account.availableCents),
       cell: (context, c) => EllipsisText(
@@ -132,6 +135,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
       label: 'Prognose Jahresende',
       shortLabel: 'Prognose',
       numeric: true,
+      summary: (rows) => euroSigned(_forecastRest(rows)),
       compare: (a, b) => _restOf(a).compareTo(_restOf(b)),
       filterValue: (c) => switch (c.account.forecast) {
         null => 'none',
@@ -154,6 +158,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'exhaustedOn',
       label: 'ausgeschöpft am',
+      summary: (rows) => '${_shortForecasts(rows)} reichen nicht',
       compare: (a, b) => _exhaustedOf(a).compareTo(_exhaustedOf(b)),
       cell: (context, c) =>
           EllipsisText(switch (c.account.forecast?.exhaustedOn) {
@@ -382,19 +387,23 @@ class _BudgetsPageState extends State<BudgetsPage> {
     },
   );
 
-  List<String> _summary(List<Client> rows) {
-    final forecasts = [
-      for (final c in rows)
-        if (c.account.forecast case final f?) f,
-    ];
-    final short = forecasts.where((f) => f.falls).length;
-    return [
-      kunden(rows.length),
-      'Verfügbar: ${euro(rows.fold<int>(0, (s, c) => s + c.account.availableCents))}',
-      'Prognose Jahresende: ${euroSigned(forecasts.fold<int>(0, (s, f) => s + f.restCents))}',
-      '$short reichen nicht bis Jahresende',
-    ];
-  }
+  static Iterable<BudgetForecast> _forecasts(List<Client> rows) => [
+    for (final c in rows)
+      if (c.account.forecast case final f?) f,
+  ];
+
+  static int _forecastRest(List<Client> rows) =>
+      _forecasts(rows).fold(0, (sum, f) => sum + f.restCents);
+
+  static int _shortForecasts(List<Client> rows) =>
+      _forecasts(rows).where((f) => f.falls).length;
+
+  List<String> _summary(List<Client> rows) => [
+    kunden(rows.length),
+    'Verfügbar: ${euro(rows.fold<int>(0, (s, c) => s + c.account.availableCents))}',
+    'Prognose Jahresende: ${euroSigned(_forecastRest(rows))}',
+    '${_shortForecasts(rows)} reichen nicht bis Jahresende',
+  ];
 
   void _showRelease(BuildContext context) {
     final clients = _state.clients.where((c) => c.status == 'active').toList();

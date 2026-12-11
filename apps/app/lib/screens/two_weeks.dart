@@ -267,6 +267,7 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       label: label,
       group: group,
       numeric: true,
+      summary: (rows) => hours(pick(_weekSum(rows, of))),
       cell: (context, row) => _WeekCell(
         key: Key('$id-$suffix-${row.employeeId}'),
         text: hours(pick(of(row))),
@@ -287,6 +288,7 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       label: 'Mitarbeiter:in',
       flex: 3,
       emphasis: true,
+      summary: _forceCount,
       cell: (_, row) => EllipsisText(row.name),
       compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     ),
@@ -314,6 +316,8 @@ List<NahbarTableColumn<TwoWeeksRow>> _columns(
       id: 'distribution',
       label: 'Verteilung',
       flex: 2,
+      summary: (rows) =>
+          '${rows.where((r) => r.uneven).length} ungleich verteilt',
       cell: (context, row) => row.uneven
           ? StatusChip(
               'Ungleich verteilt',
@@ -350,14 +354,21 @@ String _weekSummary(String label, WeekHours sum) =>
     '$label: Soll ${hours(sum.target)} · Plan ${hours(sum.planned)} · '
     'Ist ${hours(sum.actual)}';
 
+/// The hours of one week summed over [rows] and rounded like the cells.
+WeekHours _weekSum(
+  List<TwoWeeksRow> rows,
+  WeekHours Function(TwoWeeksRow) of,
+) => rows.fold(WeekHours.zero, (sum, r) => sum + of(r)).rounded;
+
+String _forceCount(List<TwoWeeksRow> rows) =>
+    '${rows.length} ${rows.length == 1 ? 'Kraft' : 'Kräfte'}';
+
 List<String> _summary(List<TwoWeeksRow> rows, DateTime weekA, DateTime weekB) {
-  final a = rows.fold(WeekHours.zero, (sum, r) => sum + r.a).rounded;
-  final b = rows.fold(WeekHours.zero, (sum, r) => sum + r.b).rounded;
   final uneven = rows.where((r) => r.uneven).length;
   return [
-    '${rows.length} ${rows.length == 1 ? 'Kraft' : 'Kräfte'}',
-    _weekSummary('Woche A', a),
-    _weekSummary('Woche B', b),
+    _forceCount(rows),
+    _weekSummary('Woche A', _weekSum(rows, (r) => r.a)),
+    _weekSummary('Woche B', _weekSum(rows, (r) => r.b)),
     '$uneven ungleich verteilt',
   ];
 }

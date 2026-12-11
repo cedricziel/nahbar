@@ -13,6 +13,7 @@ import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
+import 'support/table_summary.dart';
 
 Map<String, dynamic> _hours(num target, num planned, num actual) => {
   'targetHours': target,
@@ -185,6 +186,37 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+typedef _Hours = (String target, String planned, String actual);
+
+/// The summary of the table: a list on a narrow layout, the totals under the
+/// columns on a wide one.
+void _expectSummary(
+  WidgetTester tester,
+  double width, {
+  required String forces,
+  required _Hours a,
+  required _Hours b,
+  required String uneven,
+}) {
+  String flat(String week, _Hours h) =>
+      '$week: Soll ${h.$1} · Plan ${h.$2} · Ist ${h.$3}';
+  expectSummaryRow(
+    tester,
+    wide: width > 900,
+    flat: [forces, flat('Woche A', a), flat('Woche B', b), uneven],
+    columns: {
+      'name': forces,
+      'a-target': a.$1,
+      'a-planned': a.$2,
+      'a-actual': a.$3,
+      'b-target': b.$1,
+      'b-planned': b.$2,
+      'b-actual': b.$3,
+      'distribution': uneven,
+    },
+  );
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
@@ -271,16 +303,14 @@ void main() {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env, width);
 
-        expect(text('3 Kräfte'), findsOne);
-        expect(
-          text('Woche A: Soll 60,0 h · Plan 20,0 h · Ist 2,0 h'),
-          findsOne,
+        _expectSummary(
+          tester,
+          width,
+          forces: '3 Kräfte',
+          a: ('60,0 h', '20,0 h', '2,0 h'),
+          b: ('60,0 h', '15,0 h', '0,0 h'),
+          uneven: '1 ungleich verteilt',
         );
-        expect(
-          text('Woche B: Soll 60,0 h · Plan 15,0 h · Ist 0,0 h'),
-          findsOne,
-        );
-        expect(text('1 ungleich verteilt'), findsOne);
       });
 
       // Story: zwei-wochen-planer: Summenzeile über den Filter
@@ -296,13 +326,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(env.requests.last.queryParameters['team'], 'Team A');
-        expect(text('2 Kräfte'), findsOne);
-        expect(
-          text('Woche A: Soll 40,0 h · Plan 10,0 h · Ist 0,0 h'),
-          findsOne,
+        _expectSummary(
+          tester,
+          width,
+          forces: '2 Kräfte',
+          a: ('40,0 h', '10,0 h', '0,0 h'),
+          b: ('40,0 h', '7,0 h', '0,0 h'),
+          uneven: '1 ungleich verteilt',
         );
-        expect(text('Woche B: Soll 40,0 h · Plan 7,0 h · Ist 0,0 h'), findsOne);
-        expect(text('1 ungleich verteilt'), findsOne);
 
         await tester.tap(find.text('Export'));
         await tester.pumpAndSettle();
@@ -329,7 +360,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(text('1 Kraft'), findsOne);
-        expect(text('Woche A: Soll 20,0 h · Plan 7,0 h · Ist 0,0 h'), findsOne);
+        expectSummaryRow(
+          tester,
+          wide: width > 900,
+          flat: ['Woche A: Soll 20,0 h · Plan 7,0 h · Ist 0,0 h'],
+          columns: {'a-planned': '7,0 h'},
+        );
         expect(text('1 ungleich verteilt'), findsOne);
         await tester.tap(find.text('Export'));
         await tester.pumpAndSettle();
