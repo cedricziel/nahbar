@@ -104,7 +104,7 @@ class SettingsPage extends StatelessWidget {
       initialIndex: selected,
       key: ValueKey((section, tabs.length)),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: context.pagePadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -309,7 +309,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
     final timeline = _view == DayReviewView.timeline;
     final rows = review == null ? const <TimelineRow>[] : _timelineRows(review);
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -351,7 +351,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
               onRetry: _load,
             )
           else if (review == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (timeline ? rows.isEmpty : review.visits.isEmpty)
             EmptyState(
               icon: Icons.event_available_outlined,

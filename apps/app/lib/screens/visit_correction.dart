@@ -5,7 +5,7 @@ import '../models.dart';
 import '../visit_review_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// Why [start] to [end] cannot be saved as actual times, or null when it can.
 /// The API checks the same rules, plus a limit of 24 hours.

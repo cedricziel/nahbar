@@ -494,16 +494,14 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     final header = widget.headerBuilder?.call(context, rows, button);
     final controls = _controls(header == null ? button : null);
     final empty = switch (widget) {
-      NahbarTable(loading: true) => const Center(
-        child: CircularProgressIndicator(),
-      ),
+      NahbarTable(loading: true) => const LoadingState(),
       NahbarTable(error: final error?) => error,
       _ => widget.empty,
     };
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
-        final padding = compact ? AppSpacing.lg : AppSpacing.xl;
+        final padding = context.pageGutter;
         final summary = ready
             ? _SummaryRow(child: _summaryContent(rows, compact: compact))
             : null;

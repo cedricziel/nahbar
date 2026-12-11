@@ -5,7 +5,7 @@ import '../client_addon_price_model.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The longest note the API keeps.
 const maxAddonPriceNote = 500;

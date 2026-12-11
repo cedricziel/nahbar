@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../api_client.dart';
-import '../app_state.dart';
-import '../buttons.dart';
-import '../theme.dart';
-import 'history.dart';
+import 'api_client.dart';
+import 'app_state.dart';
+import 'buttons.dart';
+import 'screens/history.dart';
+import 'theme.dart';
 
 /// Runs [action] and returns the API error instead of throwing, so a dialog
 /// can mark the fields the server rejected.
@@ -98,7 +98,7 @@ class _FormDialogState extends State<FormDialog> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       message,
-                      style: const TextStyle(color: NahbarColors.rose),
+                      style: TextStyle(color: context.colors.rose),
                     ),
                   ),
               ],
@@ -151,13 +151,18 @@ Widget textField(
   decoration: InputDecoration(labelText: label, errorText: errorText),
 );
 
+/// A form field for a small fixed set of [options] (up to five); a null
+/// [onChanged] makes it read-only. Longer or data-driven lists use
+/// [SearchSelect].
 Widget dropdownField<T>({
+  Key? key,
   required String label,
   required T? value,
   required Map<T, String> options,
-  required ValueChanged<T?> onChanged,
+  required ValueChanged<T?>? onChanged,
   String? errorText,
 }) => DropdownButtonFormField<T>(
+  key: key,
   initialValue: value,
   isExpanded: true,
   decoration: InputDecoration(labelText: label, errorText: errorText),

@@ -14,6 +14,15 @@ WidgetbookComponent infoRow() => component('InfoRow', [
     ),
   ),
   useCase(
+    'gestapelt',
+    (_) => InfoRow(
+      label: 'Kostenträger',
+      value: '${annaBerger.payer} · Abtretungserklärung liegt vor',
+      icon: Icons.account_balance_outlined,
+      stacked: true,
+    ),
+  ),
+  useCase(
     'mit Symbol',
     (_) => InfoRow(
       label: 'Telefon',

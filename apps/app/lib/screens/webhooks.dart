@@ -581,7 +581,7 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
             child: _Loaded(
               future: _hook,
               builder: (hook) => ListView(
-                padding: const EdgeInsets.all(16),
+                padding: context.pagePadding,
                 children: [
                   _SettingsCard(
                     hook: hook,

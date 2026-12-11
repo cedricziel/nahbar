@@ -1,142 +1,320 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
+import 'legend.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'utilization_model.dart';
 
-/// Plan (light) and Ist (dark) hours of each carer as paired bars on a 0–120
-/// axis. The Ist bar turns amber when the carer is under- and rose when
-/// over-utilized. A tap shows the carer's name and hours; [showPlan] adds the
-/// planned hours to the tooltip. [limit] keeps only the first carers. With no
-/// [rows] it shows a short note.
+/// What the bars of a [UtilizationChart] show.
+enum UtilizationMode {
+  /// Soll and Ist hours of each carer as paired bars.
+  hours,
+
+  /// One bar per carer with Ist as a share of Soll, a 100 % line and the
+  /// shaded target corridor of 70–100 %.
+  percent,
+}
+
+/// Utilization of the carers as bars, the most noteworthy carer first: by
+/// distance from Soll in [UtilizationMode.hours], by distance from the target
+/// corridor in [UtilizationMode.percent]. The Ist bar is amber below and rose
+/// above Soll; a legend and the axis unit explain the marks.
+///
+/// The axis ends at the next round step above the highest bar, so no bar
+/// leaves the plot. [limit] keeps only the first carers and adds a note
+/// „8 von N“; with [onShowAll] it links to the rest. The widget sizes itself:
+/// the plot is [height] tall, legend and note come below. With no [rows] it
+/// shows a short note.
 class UtilizationChart extends StatelessWidget {
   const UtilizationChart({
     super.key,
     required this.rows,
-    this.showPlan = false,
+    this.mode = UtilizationMode.hours,
     this.limit,
+    this.onShowAll,
+    this.height = 230,
   });
 
   final List<UtilizationRow> rows;
-  final bool showPlan;
+  final UtilizationMode mode;
   final int? limit;
 
-  static const _axisMax = 120.0;
-  static const _axisStep = 30.0;
-  static const _barWidth = 11.0;
+  /// Opens the full list; shown next to the cut-off note.
+  final VoidCallback? onShowAll;
+
+  /// Height of the plot without legend and note.
+  final double height;
+
+  static const _percentAxisMin = 120.0;
+  static const _hoursBarWidth = 11.0;
+  static const _percentBarWidth = 18.0;
   static const _barRadius = BorderRadius.vertical(top: Radius.circular(5));
+  static const _axisReserved = 48.0;
+
+  bool get _percent => mode == UtilizationMode.percent;
 
   @override
   Widget build(BuildContext context) {
-    final employees = limit == null ? rows : rows.take(limit!).toList();
-    if (employees.isEmpty) {
-      return Center(
-        child: Text(
-          'Keine Stunden in diesem Zeitraum.',
-          style: context.smallText,
+    final colors = context.colors;
+    final sorted = [...rows]..sort(_byAttention);
+    final shown = limit == null ? sorted : sorted.take(limit!).toList();
+    if (shown.isEmpty) {
+      return SizedBox(
+        height: height,
+        child: Center(
+          child: Text(
+            'Keine Stunden in diesem Zeitraum.',
+            style: context.smallText,
+          ),
         ),
       );
     }
-    return BarChart(
-      BarChartData(
-        maxY: _axisMax,
-        minY: 0,
-        alignment: BarChartAlignment.spaceAround,
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          horizontalInterval: _axisStep,
-          getDrawingHorizontalLine: (_) =>
-              FlLine(color: context.colors.border, strokeWidth: 1),
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 34,
-              interval: _axisStep,
-              getTitlesWidget: (value, _) => Text(
-                '${value.toInt()}',
-                style: AppText.chartAxis.copyWith(color: context.colors.muted),
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(height: height, child: _plot(colors, shown)),
+        const SizedBox(height: AppSpacing.md),
+        Legend(entries: _legend(colors)),
+        if (shown.length < rows.length) _cutOff(context, shown.length),
+      ],
+    );
+  }
+
+  int _byAttention(UtilizationRow a, UtilizationRow b) {
+    final byDistance = _attention(b).compareTo(_attention(a));
+    return byDistance != 0 ? byDistance : a.name.compareTo(b.name);
+  }
+
+  double _attention(UtilizationRow r) {
+    if (!_percent) return (r.actualHours - r.targetHours).abs();
+    final p = r.utilization;
+    if (p < underUtilizedBelow) return underUtilizedBelow - p;
+    if (p > overUtilizedAbove) return p - overUtilizedAbove;
+    return 0;
+  }
+
+  static Color _statusColor(NahbarPalette colors, UtilizationRow r) => r.over
+      ? colors.rose
+      : r.under
+      ? colors.amber
+      : colors.teal;
+
+  List<LegendEntry> _legend(NahbarPalette colors) => _percent
+      ? [
+          LegendEntry.swatch(colors.teal, 'im Zielkorridor'),
+          LegendEntry.swatch(
+            colors.amber,
+            'unter ${percent(underUtilizedBelow)}',
           ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 28,
-              getTitlesWidget: (value, _) {
-                final i = value.toInt();
-                if (i < 0 || i >= employees.length) {
-                  return const SizedBox.shrink();
-                }
-                return Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    employees[i].firstName,
-                    style: AppText.chartAxisLabel.copyWith(
-                      color: context.colors.muted,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => context.colors.sidebar,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final e = employees[groupIndex];
-              final detail = showPlan
-                  ? '${hours(rod.toY)} Ist · ${hours(e.plannedHours)} Plan'
-                  : hours(rod.toY);
-              return BarTooltipItem(
-                '${e.name}\n',
-                AppText.tooltipTitle.copyWith(
-                  color: context.colors.onSidebarStrong,
-                ),
-                children: [
-                  TextSpan(
-                    text: detail,
-                    style: AppText.tooltipDetail.copyWith(
-                      color: context.colors.onSidebar,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        barGroups: [
-          for (var i = 0; i < employees.length; i++)
-            BarChartGroupData(
-              x: i,
-              barsSpace: AppSpacing.xs,
-              barRods: [
-                BarChartRodData(
-                  toY: employees[i].plannedHours,
-                  width: _barWidth,
-                  color: context.colors.teal.withValues(alpha: 0.22),
-                  borderRadius: _barRadius,
-                ),
-                BarChartRodData(
-                  toY: employees[i].actualHours,
-                  width: _barWidth,
-                  color: employees[i].over
-                      ? context.colors.rose
-                      : employees[i].under
-                      ? context.colors.amber
-                      : context.colors.teal,
-                  borderRadius: _barRadius,
+          LegendEntry.swatch(colors.rose, 'über ${percent(overUtilizedAbove)}'),
+          LegendEntry.swatch(colors.tealSoft, 'Zielkorridor'),
+        ]
+      : [
+          LegendEntry.swatch(colors.tealMuted, 'Soll'),
+          LegendEntry.swatch(colors.teal, 'Ist'),
+          LegendEntry.swatch(colors.amber, 'unter Soll'),
+          LegendEntry.swatch(colors.rose, 'über Soll'),
+        ];
+
+  Widget _cutOff(BuildContext context, int shown) {
+    final note = Text('$shown von ${rows.length}', style: context.smallText);
+    final showAll = onShowAll;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: showAll == null
+          ? note
+          : Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.xs,
+              children: [
+                note,
+                Text('·', style: context.smallText),
+                AppButton.tertiary(
+                  label: 'Alle anzeigen',
+                  onPressed: showAll,
+                  size: ButtonSize.small,
                 ),
               ],
             ),
-        ],
+    );
+  }
+
+  Widget _plot(NahbarPalette colors, List<UtilizationRow> employees) {
+    final axis = _Axis.of(
+      employees.fold<double>(
+        _percent ? _percentAxisMin : 0,
+        (top, e) => math.max(
+          top,
+          _percent ? e.utilization : math.max(e.targetHours, e.actualHours),
+        ),
+      ),
+      maxIntervals: _percent ? 6 : 5,
+    );
+    return ClipRect(
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: BarChart(
+          BarChartData(
+            maxY: axis.max,
+            minY: 0,
+            alignment: BarChartAlignment.spaceAround,
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              horizontalInterval: axis.step,
+              getDrawingHorizontalLine: (_) =>
+                  FlLine(color: colors.border, strokeWidth: 1),
+            ),
+            borderData: FlBorderData(show: false),
+            rangeAnnotations: RangeAnnotations(
+              horizontalRangeAnnotations: [
+                if (_percent)
+                  HorizontalRangeAnnotation(
+                    y1: underUtilizedBelow,
+                    y2: overUtilizedAbove,
+                    color: colors.tealSoft,
+                  ),
+              ],
+            ),
+            extraLinesData: ExtraLinesData(
+              horizontalLines: [
+                if (_percent)
+                  HorizontalLine(
+                    y: overUtilizedAbove,
+                    color: colors.teal,
+                    strokeWidth: 1,
+                    dashArray: const [4, 4],
+                  ),
+              ],
+            ),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: _axisReserved,
+                  interval: axis.step,
+                  getTitlesWidget: (value, _) => Text(
+                    _percent ? percent(value) : '${value.toInt()} h',
+                    style: AppText.chartAxis.copyWith(color: colors.muted),
+                  ),
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 28,
+                  getTitlesWidget: (value, meta) {
+                    final i = value.toInt();
+                    if (i < 0 || i >= employees.length) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SizedBox(
+                        width: meta.parentAxisSize / employees.length,
+                        child: Text(
+                          employees[i].firstName,
+                          style: AppText.chartAxisLabel.copyWith(
+                            color: colors.muted,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            barTouchData: BarTouchData(
+              touchTooltipData: BarTouchTooltipData(
+                getTooltipColor: (_) => colors.tooltip,
+                fitInsideHorizontally: true,
+                fitInsideVertically: true,
+                getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                    _tooltip(colors, employees[groupIndex]),
+              ),
+            ),
+            barGroups: [
+              for (var i = 0; i < employees.length; i++)
+                BarChartGroupData(
+                  x: i,
+                  barsSpace: AppSpacing.xs,
+                  barRods: _percent
+                      ? [
+                          BarChartRodData(
+                            toY: employees[i].utilization,
+                            width: _percentBarWidth,
+                            color: _statusColor(colors, employees[i]),
+                            borderRadius: _barRadius,
+                          ),
+                        ]
+                      : [
+                          BarChartRodData(
+                            toY: employees[i].targetHours,
+                            width: _hoursBarWidth,
+                            color: colors.tealMuted,
+                            borderRadius: _barRadius,
+                          ),
+                          BarChartRodData(
+                            toY: employees[i].actualHours,
+                            width: _hoursBarWidth,
+                            color: _statusColor(colors, employees[i]),
+                            borderRadius: _barRadius,
+                          ),
+                        ],
+                ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  BarTooltipItem _tooltip(NahbarPalette colors, UtilizationRow e) {
+    final hoursLine =
+        '${hours(e.actualHours)} Ist · ${hours(e.targetHours)} Soll';
+    final title = AppText.tooltipTitle.copyWith(color: colors.onTooltip);
+    return BarTooltipItem(
+      '${e.name}\n',
+      title,
+      children: [
+        if (_percent)
+          TextSpan(text: '${percent(e.utilization)}\n', style: title),
+        TextSpan(
+          text: hoursLine,
+          style: AppText.tooltipDetail.copyWith(color: colors.onTooltipMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// A value axis from 0 to [max] with grid lines every [step].
+class _Axis {
+  const _Axis(this.max, this.step);
+
+  final double max;
+  final double step;
+
+  static const _steps = [1.0, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.5];
+
+  /// The finest round step that reaches [top] in at most [maxIntervals]
+  /// intervals; [max] is [top] rounded up to a whole step.
+  factory _Axis.of(double top, {required int maxIntervals}) {
+    for (var scale = 10.0; ; scale *= 10) {
+      for (final factor in _steps) {
+        final step = factor * scale;
+        final intervals = math.max(1, (top / step).ceil());
+        if (intervals <= maxIntervals) return _Axis(intervals * step, step);
+      }
+    }
   }
 }

@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'client_documents.dart'
     show DocumentPicker, PickedDocument, pickDocumentFile;
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 
 /// The documents of [employee] (Führerschein, Führungszeugnis, Nachweise),
 /// newest first within each kind. Whoever has `personalakte.bearbeiten` files

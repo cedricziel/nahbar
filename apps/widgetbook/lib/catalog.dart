@@ -11,9 +11,12 @@ import 'use_cases/editable_list/editable_list.dart';
 import 'use_cases/filter_bar/filter_bar.dart';
 import 'use_cases/kpi/kpi_card.dart';
 import 'use_cases/kpi/kpi_grid.dart';
+import 'use_cases/form_dialog/form_dialog.dart';
+import 'use_cases/filter_bar/month_stepper.dart';
 import 'use_cases/nahbar_table/nahbar_table.dart';
 import 'use_cases/planning_board/planning_board.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
+import 'use_cases/signature_dialog/signature_dialog.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
 import 'use_cases/utilization_chart/utilization_chart.dart';
@@ -42,6 +45,7 @@ import 'use_cases/widgets/soft_progress.dart';
 import 'use_cases/widgets/status_chip.dart';
 import 'use_cases/widgets/suggestion_details.dart';
 import 'use_cases/widgets/swipe_switcher.dart';
+import 'use_cases/widgets/loading_state.dart';
 import 'use_cases/widgets/warning_notice.dart';
 import 'use_cases/year_planner/year_planner.dart';
 
@@ -55,6 +59,7 @@ final List<WidgetbookNode> catalog = [
     careLevelChip(),
     invoiceStatusChip(),
     emptyState(),
+    loadingState(),
     loadError(),
     warningNotice(),
     appearanceSwitch(),
@@ -89,9 +94,12 @@ final List<WidgetbookNode> catalog = [
     weekPairStepper(),
     viewSwitch(),
     utilizationViewSwitch(),
+    filterPanel(),
     filterDropdown(),
     filterSearchSelect(),
   ]),
+  home('form_dialog.dart', [formDialog()]),
+  home('signature_dialog.dart', [showSignatureDialogComponent()]),
   home('care_slot_list.dart', [careSlotList()]),
   home('editable_list.dart', [editableList()]),
   home('day_timeline.dart', [dayTimeline()]),

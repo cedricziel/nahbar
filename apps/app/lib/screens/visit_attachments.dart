@@ -67,10 +67,7 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
     future: _loaded,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(child: CircularProgressIndicator()),
-        );
+        return const LoadingState();
       }
       if (snapshot.error case final error?) {
         return Text(
@@ -163,7 +160,7 @@ class _VisitAttachmentListState extends State<VisitAttachmentList> {
                   ),
                   null => const Padding(
                     padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
+                    child: LoadingState.inline(),
                   ),
                 },
               ),

@@ -8,7 +8,7 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/catalog_dialogs.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/employee_dialog.dart';
-import 'package:nahbar/screens/form_dialog.dart';
+import 'package:nahbar/form_dialog.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/me.dart';

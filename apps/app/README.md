@@ -41,7 +41,7 @@ Run the tests from `apps/app` with `flutter test`.
 - `ExportButton`: saves the CSV of a list as the screen shows it.
 - `NahbarMark`, `NahbarGlyph`: logo mark and the two-people heart glyph.
 
-### `lib/screens/form_dialog.dart`
+### `lib/form_dialog.dart`
 
 - `FormDialog`: frame for edit dialogs (scrolls, stacks fields, save button).
 - `SaveFlow`: mixin for the dialog state; holds local problems, the server

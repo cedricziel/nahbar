@@ -53,14 +53,14 @@ const _rules = [
     'screen-local stat or chip classes',
     r'^class _?\w*(Chip|Stat|Kpi|Empty)\b',
     'a shared component from widgets.dart',
-    3,
+    1,
     ['lib/widgets.dart', 'lib/theme.dart'],
   ),
   _Rule(
     'screen-local filter widgets',
     r'^class _?\w*Filter\w* extends (StatelessWidget|StatefulWidget)',
     'MonthStepper, FilterDropdown or FilterSearchSelect from filter_bar.dart',
-    3,
+    2,
     ['lib/filter_bar.dart', 'lib/widgets.dart'],
   ),
   _Rule(
@@ -78,11 +78,30 @@ const _rules = [
     ['lib/utilization_chart.dart'],
   ),
   _Rule(
+    'raw dropdowns',
+    r'\bDropdownButton(?:FormField)?<',
+    'dropdownField() from form_dialog.dart for up to five fixed '
+        'options, SearchSelect for more or data-driven ones, FilterDropdown for '
+        'a filter; the budget is the compact scope picker in a role\'s '
+        'permission list',
+    1,
+    ['lib/filter_bar.dart', 'lib/form_dialog.dart'],
+  ),
+  _Rule(
     'segmented buttons',
     r'\bSegmentedButton<',
     'ViewSwitch from filter_bar.dart for views of a page; the budget is the '
         'form inputs (a choice inside a dialog or form)',
     11,
+    ['lib/filter_bar.dart'],
+  ),
+  _Rule(
+    'hand-rolled steppers',
+    r'\bIcons\.chevron_left\b',
+    'MonthStepper, WeekStepper, WeekPairStepper or DayStepper from '
+        'filter_bar.dart; the budget is the year stepper of the vacation '
+        'planner and the week buttons of the field app',
+    1,
     ['lib/filter_bar.dart'],
   ),
   _Rule(
@@ -105,6 +124,13 @@ const _rules = [
     'SoftProgress from widgets.dart',
     0,
     ['lib/widgets.dart'],
+  ),
+  _Rule(
+    'raw circular progress indicators',
+    r'\bCircularProgressIndicator\s*\(',
+    'LoadingState from widgets.dart (busy buttons: AppButton)',
+    2,
+    ['lib/widgets.dart', 'lib/buttons.dart'],
   ),
   _Rule(
     'direct file saves',
@@ -174,42 +200,64 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    255,
+    246,
     ['lib/buttons.dart'],
   ),
   _Rule(
     'colour literals',
     r'Color\(0x',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    7,
+    4,
     ['lib/theme.dart'],
   ),
   _Rule(
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    354,
+    349,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    40,
+    36,
     ['lib/theme.dart'],
+  ),
+  _Rule(
+    'bare button text styles',
+    r'\btextStyle:\s*(?:const\s+)?TextStyle\(',
+    'textTheme.labelLarge?.copyWith(...): a button replaces its text style, so '
+        'a bare TextStyle drops the family and renders in the platform font',
+    0,
+    [],
+  ),
+  _Rule(
+    'hand-set page gutters',
+    r'\b(?:SingleChildScrollView|ListView)\(\s*padding:\s*(?:const\s+)?'
+        r'EdgeInsets\.all\(\s*(?:24|16|AppSpacing\.(?:xl|lg))\s*\)',
+    'context.pagePadding from theme.dart, so every office page shares one '
+        'gutter (the field app, sign-in and customer views have their own)',
+    0,
+    [
+      'lib/screens/field.dart',
+      'lib/screens/sync_conflicts.dart',
+      'lib/screens/password.dart',
+      'lib/screens/client_home.dart',
+    ],
   ),
   _Rule(
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    256,
+    247,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    27,
+    22,
     [],
   ),
   _Rule(
@@ -217,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    79,
+    65,
     [],
   ),
   _Rule(
@@ -237,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    80,
+    78,
     [],
   ),
 ];

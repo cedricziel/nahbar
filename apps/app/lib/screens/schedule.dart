@@ -15,7 +15,7 @@ import '../schedule_filter.dart';
 import '../series_rhythm_fields.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'form_dialog.dart';
+import '../form_dialog.dart';
 import 'history.dart';
 import 'import_wizard.dart';
 import 'open_demand.dart';
@@ -188,7 +188,7 @@ class _SchedulePageState extends State<SchedulePage> {
     final weekNumber = isoWeekNumber(monday);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -255,7 +255,7 @@ class _SchedulePageState extends State<SchedulePage> {
           _PublishBanner(),
           _SubstituteBanner(monday: monday),
           _UnplannedHint(onTap: _jumpToUnplanned),
-          _FilterBar(filter: _filter, staff: staff, onChanged: _setFilter),
+          _filterPanel(filter: _filter, staff: staff, onChanged: _setFilter),
           if (saving) const SoftProgress.loading(),
           if (conflicts.isNotEmpty)
             _ConflictBanner(conflicts: conflicts, monday: monday),
@@ -1405,136 +1405,84 @@ class _StateDot extends StatelessWidget {
   }
 }
 
-/// Collapsible filter controls above the week view.
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({
-    required this.filter,
-    required this.staff,
-    required this.onChanged,
-  });
+/// The filter controls above the week view.
+Widget _filterPanel({
+  required ScheduleFilter filter,
+  required List<Employee> staff,
+  required ValueChanged<ScheduleFilter> onChanged,
+}) {
+  final teams = {
+    for (final e in staff)
+      if (e.team.isNotEmpty) e.team,
+  }.toList()..sort();
+  // Clients with a slot in the loaded week stay selectable even when paused.
+  final scheduled = {for (final a in appState.assignments) a.clientId};
+  final clients = appState.clients.where(
+    (c) => c.status == 'active' || scheduled.contains(c.id),
+  );
+  final services = {
+    for (final s in appState.serviceTypes)
+      if (s.active) s.name,
+  }.toList()..sort();
 
-  final ScheduleFilter filter;
-  final List<Employee> staff;
-  final ValueChanged<ScheduleFilter> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final teams = {
-      for (final e in staff)
-        if (e.team.isNotEmpty) e.team,
-    }.toList()..sort();
-    // Clients with a slot in the loaded week stay selectable even when paused.
-    final scheduled = {for (final a in appState.assignments) a.clientId};
-    final clients = appState.clients.where(
-      (c) => c.status == 'active' || scheduled.contains(c.id),
-    );
-    final services = {
-      for (final s in appState.serviceTypes)
-        if (s.active) s.name,
-    }.toList()..sort();
-    Widget field(String key, String label, List<(String, String)> options) {
-      // A bookmarked value that no longer exists stays visible and removable.
-      final current = filter[key];
-      if (current != null && !options.any((o) => o.$1 == current)) {
-        options = [...options, (current, 'Nicht verfügbar')];
-      }
-      if (key != 'status') {
-        return SizedBox(
-          width: 210,
-          child: SearchSelect<String>(
-            label: label,
-            value: current,
-            options: {for (final (value, text) in options) value: text},
-            clearLabel: key == 'team' ? 'Alle Teams' : 'Alle',
-            onChanged: (value) => onChanged(filter.set(key, value)),
-          ),
-        );
-      }
-      return SizedBox(
-        width: 210,
-        child: DropdownButtonFormField<String?>(
-          key: ValueKey('filter-$key-${filter[key]}'),
-          isExpanded: true,
-          initialValue: current,
-          decoration: InputDecoration(labelText: label, isDense: true),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Alle')),
-            for (final (value, text) in options)
-              DropdownMenuItem(
-                value: value,
-                child: Text(text, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (value) => onChanged(filter.set(key, value)),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colors.paper,
-          borderRadius: AppRadius.lg,
-          border: Border.all(color: context.colors.border),
-        ),
-        child: ExpansionTile(
-          shape: const Border(),
-          collapsedShape: const Border(),
-          leading: const Icon(Icons.filter_list, size: AppIconSize.md),
-          title: const Text('Filter'),
-          subtitle: filter.isActive
-              ? Text(
-                  '${filter.count} aktiv',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: context.colors.teal,
-                  ),
-                )
-              : null,
-          initiallyExpanded: filter.isActive,
-          childrenPadding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.lg,
-            AppSpacing.md,
-          ),
-          expandedAlignment: Alignment.centerLeft,
-          children: [
-            Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.md,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                field('team', 'Team', [for (final t in teams) (t, t)]),
-                field('employee', 'Mitarbeiter:in', [
-                  for (final e in staff) (e.id, e.name),
-                ]),
-                field('client', 'Kunde', [
-                  for (final c in clients) (c.id, c.name),
-                ]),
-                field('service', 'Leistung', [
-                  for (final s in services) (s, s),
-                ]),
-                field('status', 'Status', const [
-                  ('draft', 'Entwurf'),
-                  ('published', 'Veröffentlicht'),
-                  ('changed', 'Geändert'),
-                ]),
-                if (filter.isActive)
-                  TextButton(
-                    onPressed: () => onChanged(const ScheduleFilter()),
-                    child: const Text('Zurücksetzen'),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+  Map<String, String> optionsFor(String key, Map<String, String> options) {
+    // A bookmarked value that no longer exists stays visible and removable.
+    final current = filter[key];
+    if (current == null || options.containsKey(current)) return options;
+    return {...options, current: 'Nicht verfügbar'};
   }
+
+  // The shared filter widgets report „Alle“ as an empty value.
+  void setValue(String key, String value) =>
+      onChanged(filter.set(key, value.isEmpty ? null : value));
+
+  Widget searchSelect(
+    String key,
+    String label,
+    Map<String, String> options, {
+    String clearLabel = 'Alle',
+  }) => FilterSearchSelect(
+    width: _filterWidth,
+    label: label,
+    value: filter[key] ?? '',
+    options: optionsFor(key, options),
+    clearLabel: clearLabel,
+    onChanged: (value) => setValue(key, value),
+  );
+
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: FilterPanel(
+      activeCount: filter.count,
+      onReset: () => onChanged(const ScheduleFilter()),
+      children: [
+        searchSelect('team', 'Team', {
+          for (final t in teams) t: t,
+        }, clearLabel: 'Alle Teams'),
+        searchSelect('employee', 'Mitarbeiter:in', {
+          for (final e in staff) e.id: e.name,
+        }),
+        searchSelect('client', 'Kunde', {
+          for (final c in clients) c.id: c.name,
+        }),
+        searchSelect('service', 'Leistung', {for (final s in services) s: s}),
+        FilterDropdown(
+          width: _filterWidth,
+          label: 'Status',
+          value: filter['status'] ?? '',
+          options: optionsFor('status', const {
+            'draft': 'Entwurf',
+            'published': 'Veröffentlicht',
+            'changed': 'Geändert',
+          }),
+          onChanged: (value) => setValue('status', value),
+        ),
+      ],
+    ),
+  );
 }
+
+const _filterWidth = 210.0;
 
 /// Lists the week's visits whose employee has left by then, each with a
 /// shortcut to assign a substitute.
@@ -2027,19 +1975,13 @@ void showMoveDialog(
               ),
               const SizedBox(height: 10),
               if (!live || scope == MoveScope.visit) ...[
-                DropdownButtonFormField<int>(
-                  isExpanded: true,
-                  initialValue: weekday,
-                  decoration: const InputDecoration(labelText: 'Wochentag'),
-                  items: [
+                SearchSelect<int>(
+                  label: 'Wochentag',
+                  value: weekday,
+                  options: {
                     for (var i = 1; i <= (live ? 7 : 5); i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(
-                          '${weekdayNames[i - 1]}, ${dateShort(DateTime(monday.year, monday.month, monday.day + i - 1))}',
-                        ),
-                      ),
-                  ],
+                      i: '${weekdayNames[i - 1]}, ${dateShort(DateTime(monday.year, monday.month, monday.day + i - 1))}',
+                  },
                   onChanged: saving
                       ? null
                       : (v) => setDialogState(() => weekday = v ?? weekday),

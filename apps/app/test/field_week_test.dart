@@ -173,6 +173,30 @@ void main() {
       });
     }
 
+    for (final size in const [Size(320, 900), Size(1280, 900)]) {
+      testWidgets('steps weeks with the shared stepper and returns with '
+          '"Heute" at ${size.width} px', (tester) async {
+        appState.openDemo();
+        appState.visits.clear();
+
+        await openWeekTab(tester, size);
+        expect(find.text('Diese Woche'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('week-next')));
+        await tester.pumpAndSettle();
+        expect(find.text('Nächste Woche'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('week-today')));
+        await tester.pumpAndSettle();
+        expect(find.text('Diese Woche'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('week-prev')));
+        await tester.pumpAndSettle();
+        expect(find.text('Letzte Woche'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('demo mode shows the demo visits instead of static text', (
       tester,
     ) async {

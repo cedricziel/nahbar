@@ -107,7 +107,7 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
   Widget build(BuildContext context) {
     final overview = _overview;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -134,7 +134,7 @@ class _MonthReleasePageState extends State<MonthReleasePage> {
               onRetry: _load,
             )
           else if (overview == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (overview.visitCount == 0)
             const EmptyState(
               icon: Icons.event_available_outlined,

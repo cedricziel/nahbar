@@ -34,28 +34,31 @@ and consolidate any copy into the shared implementation.
 
 | Component                                          | Home                 | What it is for                                               |
 | -------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
-| `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
-| `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
+| `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it. `PageHeader.detail(back:, avatar:, title:, meta:, chips:, actions:, compactActions:)` is the header of a detail page (client, employee, invoice): the actions wrap below the title when they do not fit beside it, meta lines ellipsize with a tooltip, and below `detailHeaderWideWidth` the `compactActions` menu replaces the actions The top bar never repeats the title |
+| `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content. The action sits beside the heading and wraps below it only under 480 px |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
 | `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
 | `KpiGrid`                                          | `kpi.dart`           | Statistics in rows of equal height: four columns from `wideWidth`, three from `compactWidth`, else two (fewer when a card would get narrower than `KpiGrid.minCardWidth`); compact cards below `compactWidth`; a short last row keeps the column width |
-| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“, `StatusChip.unplanned` for „Ungeplant – Feiertag“ |
+| `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“, `StatusChip.unplanned` for „Ungeplant – Feiertag“, `StatusChip.proof(status)` for the state of a service proof (open, signed, released); the client view uses it |
 | `QuickPickChips` / `QuickPick`                    | `widgets.dart`       | Tappable suggestions under a text field; a tap hands the pick to `onPick`, `QuickPick.appendTo(current)` adds its text behind a comma. The field of the carer's Besonderheit uses it |
 | `VisitBesonderheiten`                              | `screens/visit_besonderheiten.dart` | Read-only block with the office's and the carer's Besonderheit of a visit, each with author and time; the schedule's visit dialog uses it |
 | `DashedBox`                                        | `widgets.dart`       | Dashed outline around a child while `dashed`; marks a visit that is not binding yet (unplanned) |
 | `SoftProgress`                                     | `widgets.dart`       | Percentage or indeterminate `SoftProgress.loading`. Set `height: 2` for compact refresh indicators |
 | `AppearanceSwitch`                                 | `widgets.dart`       | System, Hell or Dunkel for the signed-in person; applies at once and is kept on this device only. Hidden until `darkThemeReleased`. Lives in the account menu, the field profile and the menu of the client view |
-| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action; `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
+| `Avatar`, `InfoRow`, `EntryCard`                   | `widgets.dart`       | Small repeated blocks; `InfoRow.trailing` holds a row action and is centred on the row; the label sits beside the value (`infoLabelWidth`) and stacks above it below `infoStackWidth` (`stacked` overrides); `Avatar.photo` takes the picture's bytes (`AppState.clientPhoto` caches one future per photo version) and keeps the initials while it loads, when it fails and when there is none |
+| `LoadingState`                                     | `widgets.dart`       | A page or section that is loading: centred spinner, optional `label`, announced to screen readers. `LoadingState.inline` is the small spinner for a thumbnail or row. Never a bare `CircularProgressIndicator`; a busy button uses `AppButton` |
 | `EmptyState`, `LoadError`, `WarningNotice`         | `widgets.dart`       | The three non-happy states; `WarningNotice` is the tinted hint box: `tone` (`NoticeTone.warning`, `danger`, `info`, `success`) sets the colours, `title`, `child` (extra content) and `action`/`actions` (under the text) are its variants. Schedule banners and other tinted boxes use it |
 | `PullToRefresh`, `SwipeSwitcher`                   | `widgets.dart`       | Gesture wrappers                                             |
 | `ExportButton`                                     | `widgets.dart`       | File export built on tap. Supply `save` when the caller provides the file saver; `ExportButton.fetch` takes a file the server builds (PDF, CSV) and `saveExport` does the same from a menu entry |
 | `AppButton` / `AppIconButton` / `ButtonSize` / `ButtonTone` | `buttons.dart` | Every button: `AppButton.primary` (filled), `.secondary` (outlined), `.tertiary` (text) with `label`, `onPressed`, optional `icon`, `size`, `tone`, `busy` (spinner, disabled) and `expand` (full width); `AppIconButton` (`.filled`) with a required `tooltip`. See *Buttons* below |
+| `FormDialog`, `textField`, `dropdownField`         | `form_dialog.dart`   | Frame of the master-data dialogs: scrolls, stacks its `children`, keeps the buttons reachable at 320 px, blocks dismissal while `saving`, shows `error` above the buttons; with `history` and the right role a Daten/Verlauf switch shows the record's change log. `textField` and `dropdownField` are the plain fields inside it (`errorText` marks a field); `SaveFlow` holds validation and save state, `tryApi` turns an `ApiError` into a value, `parseDecimal`, `parseCents` and `decimalText` read and write German amounts |
+| `showSignatureDialog`, `SignatureDialog`           | `signature_dialog.dart` | Signature pad in a dialog; answers a PNG data URL or null. The pad stays light with dark ink in both themes because the signature goes into light proof documents |
 | `confirmAction`, `runApiAction`                    | `widgets.dart`       | Confirmation and async action with error handling            |
 | `showNotice`                                       | `widgets.dart`       | Success, error or info feedback, with optional undo, custom action or warnings |
-| `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five options                 |
+| `SearchSelect<T>`                                  | `search_select.dart` | Searchable select for more than five or data-driven options; up to five fixed options in a form use the `dropdownField` helper of `form_dialog.dart` (null `onChanged` makes it read-only), a filter `FilterDropdown`. A raw `DropdownButton` is counted by the lint |
 | `MultiSearchSelect`                               | `search_select.dart` | Several values from a long list: a `SearchSelect` adds, chips remove; a chosen value the list no longer offers stays chosen. The client dialog uses it for tasks, health notes and preferred or excluded carers |
 | `DateField`                                        | `date_time_fields.dart` | Bounded date selection with calendar and keyboard entry. Set `clearable` for an optional value; `DateField.typed` takes the date as typed text (`12011936`, `3.7.1941`) with the calendar one tap away, for dates far in the past such as a birth date |
 | `TimeField`                                        | `date_time_fields.dart` | 24-hour time selection with dial and keyboard entry. Set `clearable` for an optional value |
@@ -64,7 +67,7 @@ and consolidate any copy into the shared implementation.
 | `SeriesRhythmFields`                               | `series_rhythm_fields.dart` | Rhythm of a series: weekly or 14-day with a Monday start week |
 | `DayTimeline` / `TimelineRow` / `TimelineBar`      | `day_timeline.dart`  | Soll and Ist of one day per carer on a shared hour axis (working day, planned visits, visits as they happened); bars carry marks (open, called off, deviating, reviewed, Besonderheit with its texts as tooltip) and a tap callback |
 | `SollIstTable` / `SollIstRow`                      | `day_review_table.dart` | The visits of a day as plan against actual on `NahbarTable`: carer filter, deviation highlighted past 30 minutes, Besonderheit column, summary of Soll, Ist, km, deviation and visits with Besonderheit, CSV export of the filtered rows |
-| `MonthStepper`                                    | `filter_bar.dart`    | Month navigation for list pages                              |
+| `MonthStepper`                                    | `filter_bar.dart`    | Month navigation: chevrons around the month's name (`showLabel: false` where the page shows it already), optional `min`/`max`, `showToday` for „Heute“, `enabled`; the list pages, travel, the invoice dialog and the vacation calendar use it. Steps of years stay with the vacation planner |
 | `WeekStepper`                                     | `filter_bar.dart`    | Week navigation (Mondays) with „Heute“ and an optional label; the schedule and the open demand use it |
 | `DayStepper`                                      | `filter_bar.dart`    | Day navigation with „Heute“, the date as its label; the day review uses it. `WeekStepper`, `WeekPairStepper` and `DayStepper` share one private button bar |
 | `SuggestionDetails`                               | `widgets.dart`       | One ranked carer with reasons and soft warnings; the substitute dialog and the care demand planning use it as `SearchSelect.optionBuilder` |
@@ -73,9 +76,10 @@ and consolidate any copy into the shared implementation.
 | `UtilizationViewSwitch`                           | `filter_bar.dart`    | `ViewSwitch` „Monat \| Zwei Wochen \| Planungstafel“ at the top of the three utilization views |
 | `PlanningBoard` / `PlanningBoardList` / `DemandCard` / `DropBar` / `MoveBar` / `SuggestionPanel` / `SuggestionBadge` / `PlusMinusCell` | `planning_board.dart` | The planning board: one row per carer with Soll, Ist and the plus and minus hours as a traffic light (`plusMinusColor`; the API decides the level), the tour of every day of week A and B, blocked days named; `PlanningBoardList` is its list mode below 1280 px, one card per carer and week; `DemandCard` shows an open Einsatz and offers „Einplanen“ unless it can be dragged (drag, tap or Enter picks it up, a cell takes it); `DropBar` confirms a drop with rhythm, start (`TimeField`), first day and the warnings or conflicts of the probe, and refuses a conflict; `SuggestionPanel` lists the best five cells of a picked card (numbered like the `SuggestionBadge` on the board, reasons through `SuggestionDetails`) and offers „Einplanen“ on the card in list mode; `MoveBar` asks „Ab wann?“ before an entry of a series moves to another cell (a single visit opens the schedule instead) |
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
-| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
-| `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
-| `UtilizationChart`                                | `utilization_chart.dart` | Plan (light) and Ist (dark) hours per carer as paired bars on a 0–120 axis, Ist amber when under- and rose when over-utilized; `showPlan` adds the plan to the tooltip, `limit` keeps the first carers, no rows shows a short note. The dashboard and the monthly utilization use it |
+| `FilterPanel`                                      | `filter_bar.dart`    | Collapsible „Filter“ card with „N aktiv“ and „Zurücksetzen“ around its filter controls, open while one is set; the week schedule uses it |
+| `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values; `width` overrides the default 168 px |
+| `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list; `width` overrides the default 168 px |
+| `UtilizationChart`                                | `utilization_chart.dart` | Utilization per carer as bars, the most noteworthy first (by distance from Soll, in percent from the 70–100 % corridor). `mode: UtilizationMode.hours` (default) pairs a Soll bar (`colors.tealMuted`, ≥ 3:1 on the surface in both themes) with an Ist bar; `UtilizationMode.percent` draws Ist ÷ Soll as one bar with a 100 % line and the shaded corridor and puts the hours into the tooltip. Ist is amber below and rose above Soll. The axis ends at a round step above the highest bar, ticks carry their unit, the chart is clipped, a `Legend` names the colours and the widget sizes itself (`height` is the plot). `limit` keeps the first carers and adds „8 von N“, with `onShowAll` also „Alle anzeigen“; no rows shows a short note. The dashboard (percent) and the monthly utilization (hours) use it |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
@@ -85,8 +89,7 @@ and dark theme), never `NahbarColors.rose`, `Colors.white` or `Color(0x…)` in 
 screen. The lint counts all three forms and the budgets only shrink. Need a
 colour no role covers (for example a new chart series)? Add a role to both
 palettes and keep `test/theme_contrast_test.dart` green. Documents and the
-signature pad stay light in both themes (`SignaturePalette`). `filter_bar.dart` is the home of filter controls. The local
-`_FilterBar` in `schedule.dart` is a known leftover; new screens use the shared
+signature pad stay light in both themes (`SignaturePalette`). `filter_bar.dart` is the home of filter controls; screens use the shared
 filter widgets. Never hand-roll a colour, font size, breakpoint or date format:
 `apps/app/test/design_system_lint_test.dart` counts those and its budgets may
 only shrink. When a new hand-rolled pattern appears more than once, add a lint
@@ -120,6 +123,24 @@ corner radii (`AppRadius`), and explicit icon sizes (`AppIconSize`). Let icons
 inherit their size where the theme already sets it. When touching a widget,
 replace its matching literals with tokens of the same value. Keep existing
 off-scale values until a visual change calls for adjusting them.
+
+**Page gutter.** Every office page insets its content by `context.pagePadding`
+(`PageInsets` in `theme.dart`): 24 px, 16 px below `compactWidth` (600). Hand it
+to the page's outer `SingleChildScrollView`/`ListView`, never write `24`, `16` or
+`AppSpacing.xl` there. `NahbarTable` reads the same `context.pageGutter`, so a
+table page lines up with every other page. The lint rule „hand-set page
+gutters“ fails on the literal form.
+
+**One title.** `PageHeader` is the only place a page's title appears. The top bar
+(`AdminShell`) carries global controls and a muted breadcrumb
+(`NavEntry.breadcrumb`, „Abrechnung › Rechnungen“); do not add the page title,
+a subtitle or a page-local heading row to it. A page that has no `PageHeader`
+(the assistant, detail pages) brings its own heading.
+
+**Button text.** A button's `textStyle` replaces the default instead of merging
+into it, so derive it from the theme (`textTheme.labelLarge?.copyWith(…)`), never
+a bare `TextStyle(…)`; it would render in the platform font. The lint rule „bare
+button text styles“ has a budget of zero.
 
 The design-system lint counts numeric literals in `EdgeInsets.all`,
 `BorderRadius.circular`, and the `size` argument of `Icon` across `lib/`.
@@ -157,7 +178,7 @@ A table is done when it has the following features.
   The page-level filter widgets and the column filters must compose.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
-- **All four states.** Loading (skeleton or spinner), empty (`EmptyState`),
+- **All four states.** Loading (`LoadingState`), empty (`EmptyState`),
   error (`LoadError`), and the data state. On narrow screens the table renders
   the same columns as `MobileCard` entries. The summary and export remain
   available.
@@ -276,3 +297,4 @@ in tests keep working.
 - [ ] Are loading, empty and error states covered?
 - [ ] 320 px and 1280 px tests exist and pass?
 - [ ] Did the design-system budgets stay the same or shrink?
+- [ ] Does the page pad with `context.pagePadding` and show its title only in `PageHeader`?

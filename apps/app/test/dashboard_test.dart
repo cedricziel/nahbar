@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,9 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dashboard.dart';
+import 'package:nahbar/theme.dart';
+import 'package:nahbar/utilization_model.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
@@ -47,12 +51,41 @@ Map<String, dynamic> _summary(
   'calculatedAt': '2027-02-20T10:00:00Z',
 };
 
+Map<String, dynamic> _carer(
+  String id,
+  String name,
+  double target,
+  double actual,
+) {
+  final percent = actual / target * 100;
+  return {
+    'employeeId': id,
+    'name': name,
+    'team': 'Team A',
+    'employmentType': 'part_time',
+    'targetHours': target,
+    'plannedHours': target,
+    'actualHours': actual,
+    'utilization': percent,
+    'status': utilizationStatus(actual, target),
+  };
+}
+
+/// Ten carers: one at 150 h, one at 40 h, the rest around their Soll.
+List<Map<String, dynamic>> _team() => [
+  _carer('e1', 'Anna Weiss', 140, 150),
+  _carer('e2', 'Bernd Braun', 140, 40),
+  for (var i = 3; i <= 10; i++)
+    _carer('e$i', 'Person$i Muster', 120, 100.0 + i),
+];
+
 Future<({AppState state, List<RequestOptions> requests})> _connect({
   String role = 'office',
   FileSaver? saver,
   List<String> locations = const [],
   List<Map<String, dynamic>> visits = const [],
   bool empty = false,
+  List<Map<String, dynamic>>? utilization,
 }) async {
   final requests = <RequestOptions>[];
   final dio = Dio();
@@ -75,19 +108,14 @@ Future<({AppState state, List<RequestOptions> requests})> _connect({
           '/dashboard' => _summary(team, locations, empty: empty),
           '/visits' => {'items': visits},
           '/utilization' => {
-            'items': [
-              {
-                'employeeId': 'e1',
-                'name': 'Anna Weiss',
-                'team': 'Team A',
-                'employmentType': 'part_time',
-                'targetHours': 100.0,
-                'plannedHours': 60.0,
-                'actualHours': 60.0,
-                'utilization': 60.0,
-                'status': 'unterausgelastet',
-              },
-            ],
+            'items':
+                utilization ??
+                [
+                  {
+                    ..._carer('e1', 'Anna Weiss', 100, 60),
+                    'plannedHours': 60.0,
+                  },
+                ],
             'teams': ['Team A', 'Team B'],
           },
           _ => {'items': []},
@@ -130,7 +158,9 @@ Future<GoRouter> _pump(
     ],
   );
   addTearDown(router.dispose);
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpWidget(
+    MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+  );
   await tester.pumpAndSettle();
   return router;
 }
@@ -150,8 +180,8 @@ void main() {
       );
       final glyph = find.descendant(of: icon, matching: find.byType(RichText));
 
-      void expectDashboardGeometry() {
-        expect(tester.getTopLeft(tile).dx, 24);
+      void expectDashboardGeometry(double inset) {
+        expect(tester.getTopLeft(tile).dx, inset);
         expect(
           tester
               .widget<InkWell>(
@@ -164,12 +194,12 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      expectDashboardGeometry();
+      expectDashboardGeometry(AppSpacing.lg);
 
       tester.view.physicalSize = const Size(1280, 2600);
       await tester.pumpAndSettle();
 
-      expectDashboardGeometry();
+      expectDashboardGeometry(AppSpacing.xl);
     },
   );
 
@@ -280,6 +310,78 @@ void main() {
       await _pump(tester, env.state, 1280);
 
       expect(find.byKey(const Key('first-steps')), findsNothing);
+    });
+  });
+
+  group('the utilization card', () {
+    for (final width in [390.0, 1100.0, 1280.0]) {
+      testWidgets(
+        'stays inside its card and names the cut at ${width.toInt()} px',
+        (tester) async {
+          final env = (await tester.runAsync(
+            () => _connect(utilization: _team()),
+          ))!;
+          await _pump(tester, env.state, width);
+
+          final card = tester.getRect(
+            find.ancestor(
+              of: find.text('Auslastung im Team'),
+              matching: find.byType(SectionCard),
+            ),
+          );
+          final subtitle = tester.getRect(
+            find.text('Ist-Stunden im Verhältnis zum Monats-Soll'),
+          );
+          final chart = tester.getRect(find.byType(BarChart));
+          expect(chart.top, greaterThan(subtitle.bottom));
+          expect(chart.bottom, lessThan(card.bottom));
+          expect(
+            tester.widget<BarChart>(find.byType(BarChart)).data.maxY,
+            greaterThanOrEqualTo(150 / 140 * 100),
+          );
+          expect(find.text('8 von 10'), findsOneWidget);
+          expect(find.text('Alle anzeigen'), findsOneWidget);
+          expect(find.text('im Zielkorridor'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('keeps the month chip on the title row of a wide card', (
+      tester,
+    ) async {
+      final env = (await tester.runAsync(
+        () => _connect(utilization: _team()),
+      ))!;
+      await _pump(tester, env.state, 1100);
+
+      final subtitle = tester.getRect(
+        find.text('Ist-Stunden im Verhältnis zum Monats-Soll'),
+      );
+      final chip = tester.getRect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Auslastung im Team'),
+            matching: find.byType(SectionCard),
+          ),
+          matching: find.text('Februar 2027'),
+        ),
+      );
+      expect(chip.top, lessThan(subtitle.bottom));
+    });
+
+    testWidgets('„Alle anzeigen“ opens the utilization of the month', (
+      tester,
+    ) async {
+      final env = (await tester.runAsync(
+        () => _connect(utilization: _team()),
+      ))!;
+      await _pump(tester, env.state, 1280);
+
+      await tester.ensureVisible(find.text('Alle anzeigen'));
+      await tester.tap(find.text('Alle anzeigen'));
+      await tester.pumpAndSettle();
+      expect(find.text('ZIEL /utilization?month=2027-02'), findsOneWidget);
     });
   });
 

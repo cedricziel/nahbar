@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models.dart';
 import 'search_select.dart';
+import 'form_dialog.dart';
 import 'series_pattern.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -37,15 +38,14 @@ class SeriesRhythmFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: value.pattern,
-          decoration: const InputDecoration(labelText: 'Muster'),
-          items: const [
-            DropdownMenuItem(value: 'weekly', child: Text('Wöchentlich')),
-            DropdownMenuItem(value: 'daily', child: Text('Täglich')),
-            DropdownMenuItem(value: 'monthly', child: Text('Monatlich')),
-          ],
+        dropdownField<String>(
+          label: 'Muster',
+          value: value.pattern,
+          options: const {
+            'weekly': 'Wöchentlich',
+            'daily': 'Täglich',
+            'monthly': 'Monatlich',
+          },
           onChanged: onChanged == null
               ? null
               : (pattern) => _change(
@@ -199,14 +199,10 @@ class DailyPatternFields extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: value.dailyKind,
-        decoration: const InputDecoration(labelText: 'Tage'),
-        items: [
-          for (final kind in _kinds.entries)
-            DropdownMenuItem(value: kind.key, child: Text(kind.value)),
-        ],
+      dropdownField<String>(
+        label: 'Tage',
+        value: value.dailyKind,
+        options: _kinds,
         onChanged: onChanged == null
             ? null
             : (kind) => onChanged!(
@@ -259,30 +255,24 @@ class MonthlyPatternFields extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      DropdownButtonFormField<int>(
-        isExpanded: true,
-        initialValue: value.monthOrdinal,
-        decoration: const InputDecoration(labelText: 'Position im Monat'),
-        items: [
+      dropdownField<int>(
+        label: 'Position im Monat',
+        value: value.monthOrdinal,
+        options: {
           for (final ordinal in _ordinals.entries)
-            DropdownMenuItem(
-              value: ordinal.key,
-              child: Text('Am ${ordinal.value}'),
-            ),
-        ],
+            ordinal.key: 'Am ${ordinal.value}',
+        },
         onChanged: onChanged == null
             ? null
             : (ordinal) => onChanged!(value.copyWith(monthOrdinal: ordinal)),
       ),
       const SizedBox(height: AppSpacing.md),
-      DropdownButtonFormField<int>(
-        isExpanded: true,
-        initialValue: value.monthWeekday,
-        decoration: const InputDecoration(labelText: 'Wochentag'),
-        items: [
-          for (var day = 1; day <= 7; day++)
-            DropdownMenuItem(value: day, child: Text(weekdayNames[day - 1])),
-        ],
+      SearchSelect<int>(
+        label: 'Wochentag',
+        value: value.monthWeekday,
+        options: {
+          for (var day = 1; day <= 7; day++) day: weekdayNames[day - 1],
+        },
         onChanged: onChanged == null
             ? null
             : (day) => onChanged!(value.copyWith(monthWeekday: day)),

@@ -88,7 +88,7 @@ class _ProofsPageState extends State<ProofsPage> {
   Widget build(BuildContext context) {
     final proofs = _proofs;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -105,7 +105,7 @@ class _ProofsPageState extends State<ProofsPage> {
               onRetry: _load,
             )
           else if (proofs == null)
-            const Center(child: CircularProgressIndicator())
+            const LoadingState()
           else if (proofs.isEmpty)
             const EmptyState(
               icon: Icons.task_alt,

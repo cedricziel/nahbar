@@ -68,7 +68,7 @@ class _TerminePageState extends State<TerminePage> {
               : () => _assignmentsCsv(selectedAssignments, selectedDate));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

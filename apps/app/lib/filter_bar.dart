@@ -6,24 +6,51 @@ import 'search_select.dart';
 import 'theme.dart';
 import 'two_weeks_model.dart';
 
-/// Steps through calendar months with previous and next buttons.
+/// Steps through calendar months with previous and next buttons around the
+/// month's name. [month] and the value passed to [onChanged] are the first day
+/// of a month. [min] and [max] (any day of the first and last month allowed)
+/// grey out the step beyond them; [showToday] adds a "Heute" button for the
+/// current month, [showLabel] false drops the name where the page already
+/// shows it, and [enabled] false greys the buttons out while a load runs. The
+/// buttons are keyed `<keyPrefix>-prev`, `<keyPrefix>-next` and
+/// `<keyPrefix>-today`.
 class MonthStepper extends StatelessWidget {
   const MonthStepper({
     super.key,
     required this.month,
     required this.onChanged,
     this.keyPrefix = 'month',
+    this.min,
+    this.max,
+    this.enabled = true,
+    this.showLabel = true,
+    this.showToday = false,
   });
 
-  /// The step buttons are keyed `<keyPrefix>-prev` and `<keyPrefix>-next`.
   final String keyPrefix;
-
-  /// First day of the shown month.
   final DateTime month;
   final ValueChanged<DateTime> onChanged;
+  final DateTime? min;
+  final DateTime? max;
+  final bool enabled;
+  final bool showLabel;
+  final bool showToday;
+
+  static int _index(DateTime d) => d.year * 12 + d.month;
+
+  bool _allows(DateTime m) =>
+      (min == null || _index(m) >= _index(min!)) &&
+      (max == null || _index(m) <= _index(max!));
+
+  DateTime _shifted(int months) => DateTime(month.year, month.month + months);
+
+  VoidCallback? _stepTo(DateTime target) =>
+      enabled && _allows(target) ? () => onChanged(target) : null;
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final current = DateTime(now.year, now.month);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -32,22 +59,30 @@ class MonthStepper extends StatelessWidget {
           tooltip: 'Vorheriger Monat',
           icon: Icons.chevron_left,
           size: ButtonSize.small,
-          onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
+          onPressed: _stepTo(_shifted(-1)),
         ),
-        Flexible(
-          child: Text(
-            monthDe(month),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            overflow: TextOverflow.ellipsis,
+        if (showLabel)
+          Flexible(
+            child: Text(
+              monthDe(month),
+              style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
         AppIconButton(
           key: Key('$keyPrefix-next'),
           tooltip: 'Nächster Monat',
           icon: Icons.chevron_right,
           size: ButtonSize.small,
-          onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
+          onPressed: _stepTo(_shifted(1)),
         ),
+        if (showToday)
+          AppButton.tertiary(
+            key: Key('$keyPrefix-today'),
+            label: 'Heute',
+            onPressed: _stepTo(current),
+            size: ButtonSize.small,
+          ),
       ],
     );
   }
@@ -187,6 +222,9 @@ class DayStepper extends StatelessWidget {
   }
 }
 
+/// The default width of a [FilterDropdown] and a [FilterSearchSelect].
+const filterFieldWidth = 168.0;
+
 /// A labelled drop-down whose first entry, with the empty value, means "all".
 class FilterDropdown extends StatelessWidget {
   const FilterDropdown({
@@ -195,10 +233,12 @@ class FilterDropdown extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.width = filterFieldWidth,
   });
 
   final String label;
   final String value;
+  final double width;
 
   /// Value to display text; the empty value is added as "Alle".
   final Map<String, String> options;
@@ -207,7 +247,7 @@ class FilterDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 168,
+      width: width,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
@@ -251,10 +291,12 @@ class FilterSearchSelect extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.clearLabel = 'Alle',
+    this.width = filterFieldWidth,
   });
 
   final String label;
   final String value;
+  final double width;
   final Map<String, String> options;
   final ValueChanged<String> onChanged;
 
@@ -263,13 +305,78 @@ class FilterSearchSelect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 168,
+    width: width,
     child: SearchSelect<String>(
       label: label,
       value: options.containsKey(value) ? value : null,
       options: options,
       clearLabel: clearLabel,
       onChanged: (v) => onChanged(v ?? ''),
+    ),
+  );
+}
+
+/// The collapsible „Filter“ card above a list or calendar: [children] are its
+/// filter controls, a „N aktiv“ hint under the title shows how many of them
+/// are set ([activeCount]) and „Zurücksetzen“ ([onReset]) clears them. The card
+/// starts open while a filter is active.
+class FilterPanel extends StatelessWidget {
+  const FilterPanel({
+    super.key,
+    required this.activeCount,
+    required this.onReset,
+    required this.children,
+  });
+
+  final int activeCount;
+  final VoidCallback onReset;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: context.colors.paper,
+      borderRadius: AppRadius.lg,
+      border: Border.all(color: context.colors.border),
+    ),
+    child: ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: const Icon(Icons.filter_list, size: AppIconSize.md),
+      title: const Text('Filter'),
+      subtitle: activeCount > 0
+          ? Text(
+              '$activeCount aktiv',
+              style: AppText.filterChip.copyWith(
+                fontWeight: FontWeight.w700,
+                color: context.colors.teal,
+              ),
+            )
+          : null,
+      initiallyExpanded: activeCount > 0,
+      childrenPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      expandedAlignment: Alignment.centerLeft,
+      children: [
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ...children,
+            if (activeCount > 0)
+              AppButton.tertiary(
+                label: 'Zurücksetzen',
+                onPressed: onReset,
+                size: ButtonSize.small,
+              ),
+          ],
+        ),
+      ],
     ),
   );
 }

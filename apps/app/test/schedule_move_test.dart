@@ -537,7 +537,9 @@ void main() {
       await tester.tap(find.text('Bearbeiten/Verschieben'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      final weekday = find.widgetWithText(TextField, 'Wochentag');
+      await tester.showKeyboard(weekday);
+      await tester.enterText(weekday, 'Freitag');
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Freitag').last);
       await tester.pumpAndSettle();

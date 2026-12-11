@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -36,4 +37,38 @@ WidgetbookComponent pageHeader() => component('PageHeader', [
       subtitle: 'Alle Rechnungen eines Monats, nach Kostenträger gruppiert',
     ),
   ),
+  useCase('Detailkopf', (context) => _detail(context)),
+  useCase(
+    'Detailkopf schmal',
+    (context) => SizedBox(width: 360, child: _detail(context)),
+  ),
 ]);
+
+Widget _detail(BuildContext context) => PageHeader.detail(
+  back: tapped(context, 'Zurück'),
+  avatar: const Avatar(initials: 'AB'),
+  title: 'Anna Berger',
+  meta: const ['Aachener Straße 18, 40223 Düsseldorf · 0211 334 8821'],
+  chips: const [StatusChip('Aktiv', NahbarColors.green)],
+  actions: [
+    OutlinedButton(
+      onPressed: tapped(context, 'Bearbeiten'),
+      child: const Text('Bearbeiten'),
+    ),
+    OutlinedButton(
+      onPressed: tapped(context, 'Leistungsnachweis'),
+      child: const Text('Leistungsnachweis'),
+    ),
+    FilledButton(
+      onPressed: tapped(context, 'Einsatz planen'),
+      child: const Text('Einsatz planen'),
+    ),
+  ],
+  compactActions: [
+    IconButton(
+      tooltip: 'Aktionen',
+      onPressed: tapped(context, 'Aktionen'),
+      icon: const Icon(Icons.more_vert),
+    ),
+  ],
+);

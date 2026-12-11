@@ -111,6 +111,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     required this.chartSeries,
     required this.tableStripe,
     required this.tableSummary,
+    required this.tealMuted,
+    required this.tooltip,
+    required this.onTooltip,
+    required this.onTooltipMuted,
   });
 
   /// Page background.
@@ -179,6 +183,16 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
   final Color tableStripe;
   final Color tableSummary;
 
+  /// A reference mark beside a full [teal] one, such as the Soll bar next to
+  /// the Ist bar; at least 3:1 against [surface].
+  final Color tealMuted;
+
+  /// Background of a chart tooltip, with [onTooltip] and [onTooltipMuted] for
+  /// its title and detail lines.
+  final Color tooltip;
+  final Color onTooltip;
+  final Color onTooltipMuted;
+
   static const light = NahbarPalette(
     sand: NahbarColors.sand,
     paper: NahbarColors.paper,
@@ -223,6 +237,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     ],
     tableStripe: NahbarColors.paper,
     tableSummary: NahbarColors.surface,
+    tealMuted: Color(0xFF509C94),
+    tooltip: Color(0xFF0B3B36),
+    onTooltip: Color(0xFFFFFFFF),
+    onTooltipMuted: Color(0xFFB6C4C3),
   );
 
   static const dark = NahbarPalette(
@@ -269,6 +287,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     ],
     tableStripe: Color(0xFF1D2725),
     tableSummary: Color(0xFF232E2B),
+    tealMuted: Color(0xFF358379),
+    tooltip: Color(0xFF2B4A44),
+    onTooltip: Color(0xFFFFFFFF),
+    onTooltipMuted: Color(0xFFC9D6D3),
   );
 
   List<Object> get _values => [
@@ -282,7 +304,8 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     fieldFrame,
     fieldFrameEdge,
     ...brandGradient, chatBubble, amberInk, roseInk, tealInk, scrim, shadow,
-    ...chartSeries, tableStripe, tableSummary,
+    ...chartSeries, tableStripe, tableSummary, tealMuted, tooltip, onTooltip,
+    onTooltipMuted,
   ];
 
   @override
@@ -332,6 +355,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     List<Color>? chartSeries,
     Color? tableStripe,
     Color? tableSummary,
+    Color? tealMuted,
+    Color? tooltip,
+    Color? onTooltip,
+    Color? onTooltipMuted,
   }) => NahbarPalette(
     sand: sand ?? this.sand,
     paper: paper ?? this.paper,
@@ -371,6 +398,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
     chartSeries: chartSeries ?? this.chartSeries,
     tableStripe: tableStripe ?? this.tableStripe,
     tableSummary: tableSummary ?? this.tableSummary,
+    tealMuted: tealMuted ?? this.tealMuted,
+    tooltip: tooltip ?? this.tooltip,
+    onTooltip: onTooltip ?? this.onTooltip,
+    onTooltipMuted: onTooltipMuted ?? this.onTooltipMuted,
   );
 
   @override
@@ -419,6 +450,10 @@ class NahbarPalette extends ThemeExtension<NahbarPalette> {
       chartSeries: mixAll(chartSeries, other.chartSeries),
       tableStripe: mix(tableStripe, other.tableStripe),
       tableSummary: mix(tableSummary, other.tableSummary),
+      tealMuted: mix(tealMuted, other.tealMuted),
+      tooltip: mix(tooltip, other.tooltip),
+      onTooltip: mix(onTooltip, other.onTooltip),
+      onTooltipMuted: mix(onTooltipMuted, other.onTooltipMuted),
     );
   }
 }
@@ -458,6 +493,16 @@ extension NahbarPaletteContext on BuildContext {
   }
 }
 
+extension PageInsets on BuildContext {
+  /// The gutter every office page shares: [AppSpacing.xl] from [compactWidth]
+  /// up, [AppSpacing.lg] below it, so the left edge never jumps between pages.
+  double get pageGutter =>
+      MediaQuery.widthOf(this) < compactWidth ? AppSpacing.lg : AppSpacing.xl;
+
+  /// [pageGutter] on all four sides, the padding of a page's scroll view.
+  EdgeInsets get pagePadding => EdgeInsets.all(pageGutter);
+}
+
 /// Padding and gaps in logical pixels.
 abstract final class AppSpacing {
   static const xs = 4.0;
@@ -474,6 +519,20 @@ const compactWidth = 600.0;
 /// Width of the available area from which a layout shows its wide variant,
 /// e.g. four statistics per row instead of three.
 const wideWidth = 900.0;
+
+/// Width of an `InfoRow` label on a wide layout.
+const infoLabelWidth = 150.0;
+
+/// Row width below which an `InfoRow` stacks its label above the value.
+const infoStackWidth = 440.0;
+
+/// Page width from which a detail header keeps its chips beside the name and
+/// shows every action instead of the compact menu.
+const detailHeaderWideWidth = 760.0;
+
+/// Widest the name and meta lines of a detail header grow before the actions
+/// move below them.
+const detailHeaderTitleMaxWidth = 520.0;
 
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
@@ -567,8 +626,14 @@ abstract final class AppButtonSize {
 /// palette, shared by the theme and by `AppButton`, so a raw Material button
 /// looks like `AppButton.medium`. The colours default to the normal tone.
 abstract final class AppButtonStyles {
-  static TextStyle _label(AppButtonMetrics m) =>
-      TextStyle(fontWeight: FontWeight.w600, fontSize: m.fontSize);
+  /// A button's textStyle replaces the default instead of merging into it,
+  /// so the label names the app's family, or it renders in the platform font.
+  static TextStyle _label(AppButtonMetrics m) => TextStyle(
+    fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
+    fontWeight: FontWeight.w600,
+    fontSize: m.fontSize,
+  );
 
   static EdgeInsets _padding(double horizontal) =>
       EdgeInsets.symmetric(horizontal: horizontal, vertical: AppSpacing.xs);
@@ -653,6 +718,12 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     );
   }
   final typography = Typography.material2021();
+  final textTheme = (dark ? typography.white : typography.black).apply(
+    fontFamily: 'Roboto',
+    fontFamilyFallback: symbolFallbackFonts,
+    bodyColor: palette.ink,
+    displayColor: palette.ink,
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -663,12 +734,7 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     scaffoldBackgroundColor: palette.sand,
     visualDensity: VisualDensity.standard,
     extensions: [palette],
-    textTheme: (dark ? typography.white : typography.black).apply(
-      fontFamily: 'Roboto',
-      fontFamilyFallback: symbolFallbackFonts,
-      bodyColor: palette.ink,
-      displayColor: palette.ink,
-    ),
+    textTheme: textTheme,
     dividerColor: palette.border,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -735,6 +801,18 @@ class AppText {
   );
   static const h3 = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
   static const body = TextStyle(fontSize: 14, height: 1.45);
+
+  /// Name in the header of a detail page.
+  static const detailTitle = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Value of an `InfoRow`.
+  static const infoValue = TextStyle(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w600,
+  );
   static const small = TextStyle(
     fontSize: 12.5,
     color: NahbarColors.muted,
@@ -746,8 +824,7 @@ class AppText {
     color: NahbarColors.muted,
   );
 
-  /// Value labels on the axes of a chart; the caller sets the colour from the
-  /// palette (`muted`).
+  /// Value labels on the axes of a chart.
   static const chartAxis = TextStyle(fontSize: 10);
 
   /// Category labels under the bars of a chart; the caller sets the colour
@@ -757,14 +834,13 @@ class AppText {
     fontWeight: FontWeight.w600,
   );
 
-  /// First line of a chart tooltip; the caller sets `onSidebarStrong`, the
-  /// tooltip sits on the `sidebar` colour in both themes.
+  /// First line of a chart tooltip; colour it with `colors.onTooltip`.
   static const tooltipTitle = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
   );
 
-  /// Detail lines of a chart tooltip; the caller sets `onSidebar`.
+  /// Detail lines of a chart tooltip; colour them with `colors.onTooltipMuted`.
   static const tooltipDetail = TextStyle(fontSize: 11);
 
   /// The number of a [KpiCard].

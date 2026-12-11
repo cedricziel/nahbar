@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'app_state.dart';
 import 'buttons.dart';
+import 'care_proof_model.dart';
 import 'download.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -118,13 +119,39 @@ class PageHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.actions = const [],
-  });
+  }) : back = null,
+       avatar = null,
+       meta = const [],
+       chips = const [],
+       compactActions = null;
+
+  /// The header of a detail page: a back button, an optional [avatar], the
+  /// [title] with its [meta] lines and [chips], and the [actions]. The actions
+  /// wrap below the title when they do not fit beside it; below
+  /// [detailHeaderWideWidth] the [compactActions] (a menu) replace them.
+  const PageHeader.detail({
+    super.key,
+    required this.title,
+    required VoidCallback this.back,
+    this.avatar,
+    this.meta = const [],
+    this.chips = const [],
+    this.actions = const [],
+    this.compactActions,
+  }) : subtitle = '';
+
   final String title;
   final String subtitle;
   final List<Widget> actions;
+  final VoidCallback? back;
+  final Widget? avatar;
+  final List<String> meta;
+  final List<Widget> chips;
+  final List<Widget>? compactActions;
 
   @override
   Widget build(BuildContext context) {
+    if (back != null) return _buildDetail(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final heading = Column(
@@ -164,6 +191,116 @@ class PageHeader extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildDetail(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      color: context.colors.surface,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= detailHeaderWideWidth;
+          final shown = wide ? actions : (compactActions ?? actions);
+          final chipWrap = chips.isEmpty
+              ? null
+              : Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: chips,
+                );
+          final name = Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.detailTitle,
+          );
+          final titleBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (wide && chipWrap != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: name),
+                    const SizedBox(width: AppSpacing.md),
+                    chipWrap,
+                  ],
+                )
+              else
+                name,
+              for (final line in meta)
+                Tooltip(
+                  message: line,
+                  child: Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.smallText,
+                  ),
+                ),
+              if (!wide && chipWrap != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                chipWrap,
+              ],
+            ],
+          );
+          final leading = [
+            IconButton(
+              tooltip: 'Zurück',
+              onPressed: back,
+              icon: const Icon(Icons.arrow_back),
+            ),
+            if (avatar != null) ...[
+              avatar!,
+              const SizedBox(width: AppSpacing.md),
+            ],
+          ];
+          if (!wide) {
+            return Row(
+              children: [
+                ...leading,
+                Expanded(child: titleBlock),
+                ...shown,
+              ],
+            );
+          }
+          final leadingWidth = 48.0 + (avatar == null ? 0 : 44 + AppSpacing.md);
+          final titleWidth = (constraints.maxWidth - leadingWidth)
+              .clamp(0.0, detailHeaderTitleMaxWidth)
+              .toDouble();
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...leading,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: titleWidth),
+                    child: titleBlock,
+                  ),
+                ],
+              ),
+              if (shown.isNotEmpty)
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: shown,
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -268,7 +405,7 @@ class SectionCard extends StatelessWidget {
                   ],
                 );
                 if (action == null) return heading;
-                if (constraints.maxWidth < 720) {
+                if (constraints.maxWidth < 480) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -431,6 +568,24 @@ class StatusChip extends StatelessWidget {
       selected = false,
       onSelected = null;
 
+  /// The state of a service proof: open, signed or released.
+  StatusChip.proof(ProofStatus status, {super.key})
+    : label = status.label,
+      color = null,
+      _role = switch (status) {
+        ProofStatus.open => _amber,
+        ProofStatus.signed => _green,
+        ProofStatus.locked => _blue,
+      },
+      soft = null,
+      _softRole = switch (status) {
+        ProofStatus.open => _amberSoft,
+        ProofStatus.signed => _greenSoft,
+        ProofStatus.locked => _blueSoft,
+      },
+      selected = false,
+      onSelected = null;
+
   static const unplannedLabel = 'Ungeplant – Feiertag';
 
   static const partnerMissingLabel = '2. Kraft fehlt';
@@ -447,7 +602,10 @@ class StatusChip extends StatelessWidget {
 
   static Color _blue(NahbarPalette colors) => colors.blue;
   static Color _amber(NahbarPalette colors) => colors.amber;
+  static Color _green(NahbarPalette colors) => colors.green;
   static Color _amberSoft(NahbarPalette colors) => colors.amberSoft;
+  static Color _greenSoft(NahbarPalette colors) => colors.greenSoft;
+  static Color _blueSoft(NahbarPalette colors) => colors.blueSoft;
 
   final String label;
 
@@ -725,6 +883,7 @@ class InfoRow extends StatelessWidget {
     required this.value,
     this.icon,
     this.trailing,
+    this.stacked,
   });
   final String label;
   final String value;
@@ -733,30 +892,56 @@ class InfoRow extends StatelessWidget {
   /// An action for this row, such as an edit button.
   final Widget? trailing;
 
+  /// Puts the label above the value. Left unset, the row stacks when it is
+  /// narrower than [infoStackWidth].
+  final bool? stacked;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: AppIconSize.sm, color: context.colors.muted),
-            const SizedBox(width: AppSpacing.sm),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack = stacked ?? constraints.maxWidth < infoStackWidth;
+        final texts = stack
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: context.smallText),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(value, style: AppText.infoValue),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: infoLabelWidth,
+                    child: Text(label, style: context.smallText),
+                  ),
+                  Expanded(child: Text(value, style: AppText.infoValue)),
+                ],
+              );
+        final content = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: AppIconSize.sm, color: context.colors.muted),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(child: texts),
           ],
-          SizedBox(width: 150, child: Text(label, style: context.smallText)),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: trailing == null
+              ? content
+              : Row(
+                  children: [
+                    Expanded(child: content),
+                    trailing!,
+                  ],
+                ),
+        );
+      },
     );
   }
 }
@@ -811,6 +996,57 @@ class EmptyState extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A load in progress: a centred spinner with an optional short [label], for a
+/// page or a section that has nothing to show yet. [LoadingState.inline] is
+/// the small spinner for a thumbnail or a row. Both announce [semanticsLabel]
+/// to screen readers.
+class LoadingState extends StatelessWidget {
+  const LoadingState({super.key, this.label, this.semanticsLabel = 'Lädt …'})
+    : inline = false;
+
+  const LoadingState.inline({super.key, this.semanticsLabel = 'Lädt …'})
+    : label = null,
+      inline = true;
+
+  final String? label;
+  final String semanticsLabel;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label;
+    final spinner = inline
+        ? const SizedBox.square(
+            dimension: AppSpacing.xl,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const CircularProgressIndicator();
+    return Semantics(
+      container: true,
+      label: semanticsLabel,
+      child: ExcludeSemantics(
+        child: inline
+            ? spinner
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      spinner,
+                      if (text != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Text(text, style: AppText.small),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }

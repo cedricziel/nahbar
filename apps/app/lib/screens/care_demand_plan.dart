@@ -372,7 +372,7 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
     final open = _open;
     final client = _client;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: context.pagePadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
