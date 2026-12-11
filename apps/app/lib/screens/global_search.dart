@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../buttons.dart';
 import '../palette/palette_panel.dart';
 import '../theme.dart';
 
@@ -54,9 +55,9 @@ class SearchIconButton extends StatelessWidget {
   const SearchIconButton({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    onPressed: () => openPalette(context),
+  Widget build(BuildContext context) => AppIconButton(
+    icon: Icons.search,
     tooltip: 'Suche',
-    icon: const Icon(Icons.search, size: 22),
+    onPressed: () => openPalette(context),
   );
 }

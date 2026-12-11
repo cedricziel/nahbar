@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../notice_model.dart';
 import '../theme.dart';
@@ -69,13 +70,14 @@ class NoticeCard extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
+          AppIconButton(
+            icon: Icons.check,
             tooltip: 'Als gelesen markieren',
             onPressed: appState.saving('notice-${notice.id}')
                 ? null
                 : () =>
                       runApiAction(context, () => appState.readNotice(notice)),
-            icon: const Icon(Icons.check, size: 18),
+            size: ButtonSize.small,
           ),
         ],
       ),

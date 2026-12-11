@@ -144,10 +144,11 @@ class DemandCard extends StatelessWidget {
           ),
           if (card.draggable && onPick == null && onSuggest != null) ...[
             const SizedBox(height: AppSpacing.sm),
-            OutlinedButton(
+            AppButton.secondary(
               key: Key('suggest-${demand.slotId}'),
+              label: 'Einplanen',
               onPressed: onSuggest,
-              child: const Text('Einplanen'),
+              size: ButtonSize.small,
             ),
           ],
           if (!card.draggable && onPlan != null) ...[
@@ -884,15 +885,15 @@ class MoveBar extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              FilledButton(
+              AppButton.primary(
                 key: const Key('move-confirm'),
+                label: saving ? 'Wird verschoben …' : 'Verschieben',
                 onPressed: saving ? null : onConfirm,
-                child: Text(saving ? 'Wird verschoben …' : 'Verschieben'),
               ),
-              OutlinedButton(
+              AppButton.tertiary(
                 key: const Key('move-cancel'),
+                label: 'Abbrechen',
                 onPressed: saving ? null : onCancel,
-                child: const Text('Abbrechen'),
               ),
             ],
           ),
@@ -1005,10 +1006,10 @@ class SuggestionPanel extends StatelessWidget {
             ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(
+            child: AppButton.tertiary(
               key: const Key('suggestions-close'),
+              label: 'Schließen',
               onPressed: onClose,
-              child: const Text('Schließen'),
             ),
           ),
         ],

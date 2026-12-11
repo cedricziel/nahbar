@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../models.dart';
@@ -78,7 +79,8 @@ class _TerminePageState extends State<TerminePage> {
                 '${dateDe(DateTime.now())} · Einsätze, Zeiten und offene Nachweise',
             actions: [
               ExportButton(file: export),
-              FilledButton.icon(
+              AppButton.primary(
+                label: 'Termin anlegen',
                 onPressed:
                     !appState.can('dienstplan.bearbeiten') ||
                         appState.saving('schedule') ||
@@ -96,8 +98,7 @@ class _TerminePageState extends State<TerminePage> {
                           _showNewAppointment(context);
                         }
                       },
-                icon: const Icon(Icons.add, size: AppIconSize.md),
-                label: const Text('Termin anlegen'),
+                icon: Icons.add,
               ),
             ],
           ),
@@ -236,9 +237,9 @@ class _TerminePageState extends State<TerminePage> {
                 subtitle: showVisits
                     ? '${selectedVisits.length} Einsätze · Check-in und Unterschrift'
                     : '${selectedAssignments.length} wiederkehrende Termine',
-                action: TextButton(
+                action: AppButton.tertiary(
+                  label: 'Dienstplan öffnen',
                   onPressed: () => context.go('/schedule'),
-                  child: const Text('Dienstplan öffnen'),
                 ),
                 child: Column(
                   children: [
@@ -346,11 +347,12 @@ class _TerminePageState extends State<TerminePage> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
+              label: 'Abbrechen',
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
             ),
-            FilledButton(
+            AppButton.primary(
+              label: 'Termin speichern',
               onPressed: () {
                 appState.addAssignment(
                   Assignment(
@@ -368,7 +370,6 @@ class _TerminePageState extends State<TerminePage> {
                 Navigator.pop(dialogContext);
                 setState(() {});
               },
-              child: const Text('Termin speichern'),
             ),
           ],
         ),
@@ -560,15 +561,11 @@ class _AppointmentRow extends StatelessWidget {
               ),
               StatusChip(label, color),
               const SizedBox(width: AppSpacing.sm),
-              IconButton(
+              AppIconButton(
                 tooltip: 'Einsatz öffnen',
                 onPressed: () => context.push('/visits/${visit.id}'),
-                icon: Icon(
-                  Icons.chevron_right,
-                  size: AppIconSize.md,
-                  color: context.colors.muted,
-                ),
-                visualDensity: VisualDensity.compact,
+                icon: Icons.chevron_right,
+                size: ButtonSize.small,
               ),
             ],
           );

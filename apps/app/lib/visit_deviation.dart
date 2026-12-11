@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'buttons.dart';
 import 'models.dart';
 
 /// How many whole minutes a visit may run over or under its plan before the
@@ -92,15 +93,16 @@ class _DeviationDialogState extends State<_DeviationDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
+          label: 'Abbrechen',
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
         ),
-        FilledButton(
+        AppButton.primary(
+          label: 'Einsatz beenden',
           onPressed: _comment.text.trim().isEmpty
               ? null
               : () => Navigator.of(context).pop(_comment.text.trim()),
-          child: const Text('Einsatz beenden'),
+          tone: ButtonTone.warning,
         ),
       ],
     );

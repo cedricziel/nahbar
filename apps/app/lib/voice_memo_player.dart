@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'audio_playback.dart';
+import 'buttons.dart';
 import 'download.dart';
 import 'theme.dart';
 
@@ -97,10 +98,11 @@ class _VoiceMemoPlayerState extends State<VoiceMemoPlayer> {
                   padding: EdgeInsets.all(14),
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : IconButton(
+              : AppIconButton(
+                  icon: _playing ? Icons.pause : Icons.play_arrow,
                   tooltip: _playing ? 'Pause' : 'Abspielen',
-                  icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
                   onPressed: _toggle,
+                  size: ButtonSize.large,
                 ),
         ),
         Expanded(

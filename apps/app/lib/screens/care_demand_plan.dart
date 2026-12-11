@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../api_client.dart';
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../buttons.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../open_demand_model.dart';
@@ -384,11 +385,11 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
                       '${open.timeText.isEmpty ? '' : '${open.timeText}, '}'
                       '${open.demand.label}',
             actions: [
-              OutlinedButton.icon(
+              AppButton.secondary(
                 key: const Key('back-to-open-demand'),
+                label: 'Offener Bedarf',
                 onPressed: _back,
-                icon: const Icon(Icons.arrow_back, size: AppIconSize.sm),
-                label: const Text('Offener Bedarf'),
+                icon: Icons.arrow_back,
               ),
             ],
           ),
@@ -680,10 +681,10 @@ class _CareDemandPlanPageState extends State<CareDemandPlanPage> {
           const SizedBox(height: AppSpacing.lg),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(
+            child: AppButton.primary(
               key: const Key('plan-series'),
+              label: _saving ? 'Wird gespeichert …' : 'Einplanen',
               onPressed: ready ? _submit : null,
-              child: Text(_saving ? 'Wird gespeichert …' : 'Einplanen'),
             ),
           ),
         ],
