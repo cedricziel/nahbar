@@ -200,7 +200,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    246,
+    244,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -250,14 +250,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    247,
+    240,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    22,
+    20,
     [],
   ),
   _Rule(
@@ -273,7 +273,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    72,
+    71,
     [],
   ),
   _Rule(
