@@ -6,16 +6,6 @@ import 'package:widgetbook/widgetbook.dart';
 import '../../fixtures.dart';
 import '../../use_case.dart';
 
-WidgetbookComponent monthStepper() => component('MonthStepper', [
-  useCase(
-    'Standard',
-    (_) => Interactive<DateTime>(
-      initial: DateTime(stichtag.year, stichtag.month),
-      builder: (_, month, set) => MonthStepper(month: month, onChanged: set),
-    ),
-  ),
-]);
-
 WidgetbookComponent weekStepper() => component('WeekStepper', [
   useCase(
     'Standard',
