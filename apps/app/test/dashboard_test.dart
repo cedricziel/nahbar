@@ -9,6 +9,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dashboard.dart';
+import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
@@ -160,7 +161,9 @@ Future<GoRouter> _pump(
     ],
   );
   addTearDown(router.dispose);
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpWidget(
+    MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+  );
   await tester.pumpAndSettle();
   return router;
 }
