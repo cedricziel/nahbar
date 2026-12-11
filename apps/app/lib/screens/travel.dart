@@ -298,7 +298,7 @@ String _tripAmountTotal(List<Trip> rows) =>
 /// employee, source and status, with a summary row and an export of what the
 /// filters leave. A narrow layout shows one card per trip.
 class _TripTable extends StatelessWidget {
-  const _TripTable({super.key, required this.trips, required this.state});
+  const _TripTable({required this.trips, required this.state});
   final List<Trip> trips;
   final AppState state;
 
