@@ -261,9 +261,10 @@ class ArchiveDialog extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: IconButton(
+                      trailing: AppIconButton(
                         tooltip: 'Datenauskunft (ZIP)',
-                        icon: const Icon(Icons.folder_zip_outlined),
+                        icon: Icons.folder_zip_outlined,
+                        size: ButtonSize.small,
                         onPressed: () => runApiAction(
                           context,
                           () => app.downloadPersonalData(kind, item.id),
@@ -277,9 +278,9 @@ class ArchiveDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Schließen'),
+          label: 'Schließen',
         ),
       ],
     );
@@ -401,9 +402,10 @@ class _RetentionCardState extends State<RetentionCard> {
             const SizedBox(height: 14),
             Row(
               children: [
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: const Text('Speichern'),
+                AppButton.primary(
+                  onPressed: _save,
+                  label: 'Speichern',
+                  busy: _saving,
                 ),
                 if (_saved) ...[
                   const SizedBox(width: 12),

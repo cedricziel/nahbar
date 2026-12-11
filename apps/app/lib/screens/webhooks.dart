@@ -76,10 +76,10 @@ class _WebhooksCardState extends State<WebhooksCard> {
           return SectionCard(
             title: 'Webhooks',
             subtitle: 'Ereignisse aus Matthias an Systeme außerhalb senden',
-            action: TextButton.icon(
+            action: AppButton.tertiary(
               onPressed: snapshot.hasData ? _create : null,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Webhook anlegen'),
+              icon: Icons.add,
+              label: 'Webhook anlegen',
             ),
             child: switch (snapshot) {
               _ when snapshot.hasError => Text(
@@ -284,18 +284,18 @@ class _WebhookFormDialogState extends State<WebhookFormDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
         ListenableBuilder(
           listenable: _url,
-          builder: (context, _) => FilledButton(
+          builder: (context, _) => AppButton.primary(
             onPressed:
                 !_saving && _url.text.trim().isNotEmpty && _selected.isNotEmpty
                 ? _save
                 : null,
-            child: Text(_editing ? 'Speichern' : 'Anlegen'),
+            label: _editing ? 'Speichern' : 'Anlegen',
           ),
         ),
       ],
@@ -428,14 +428,14 @@ Future<void> showWebhookSecret(
       ),
     ),
     actions: [
-      TextButton.icon(
+      AppButton.tertiary(
         onPressed: () => Clipboard.setData(ClipboardData(text: secret)),
-        icon: const Icon(Icons.copy, size: 15),
-        label: const Text('Geheimnis kopieren'),
+        icon: Icons.copy,
+        label: 'Geheimnis kopieren',
       ),
-      FilledButton(
+      AppButton.primary(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Fertig'),
+        label: 'Fertig',
       ),
     ],
   ),
@@ -560,10 +560,10 @@ class _WebhookDetailPageState extends State<WebhookDetailPage> {
             color: context.colors.surface,
             child: Row(
               children: [
-                IconButton(
+                AppIconButton(
                   tooltip: 'Zurück',
                   onPressed: _leave,
-                  icon: const Icon(Icons.arrow_back),
+                  icon: Icons.arrow_back,
                 ),
                 const Expanded(
                   child: Text(
@@ -657,20 +657,20 @@ class _SettingsCard extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Bearbeiten'),
+              icon: Icons.edit_outlined,
+              label: 'Bearbeiten',
             ),
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: onTest,
-              icon: const Icon(Icons.send_outlined, size: 16),
-              label: const Text('Testereignis senden'),
+              icon: Icons.send_outlined,
+              label: 'Testereignis senden',
             ),
-            OutlinedButton.icon(
+            AppButton.secondary(
               onPressed: onRotate,
-              icon: const Icon(Icons.autorenew, size: 16),
-              label: const Text('Geheimnis rotieren'),
+              icon: Icons.autorenew,
+              label: 'Geheimnis rotieren',
             ),
             AppButton.secondary(
               onPressed: onDelete,
@@ -700,10 +700,10 @@ class _DeliveryLog extends StatelessWidget {
   Widget build(BuildContext context) => SectionCard(
     title: 'Zustellprotokoll',
     subtitle: 'Die letzten Zustellungen an diese Adresse',
-    action: IconButton(
+    action: AppIconButton(
       tooltip: 'Protokoll aktualisieren',
       onPressed: onRefresh,
-      icon: const Icon(Icons.refresh, size: 18),
+      icon: Icons.refresh,
     ),
     child: _Loaded(
       future: deliveries,
@@ -773,7 +773,11 @@ class _DeliveryRow extends StatelessWidget {
             ),
           ),
           if (d.failed)
-            TextButton(onPressed: onRetry, child: const Text('Erneut senden')),
+            AppButton.tertiary(
+              onPressed: onRetry,
+              label: 'Erneut senden',
+              size: ButtonSize.small,
+            ),
         ],
       ),
     );

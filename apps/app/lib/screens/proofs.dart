@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../care_proof_model.dart';
 import '../filter_bar.dart';
 import '../models.dart';
@@ -157,9 +158,9 @@ class ProofRow extends StatelessWidget {
             ),
           ],
         ),
-        TextButton(
+        AppButton.tertiary(
           onPressed: onPaper,
-          child: const Text('Unterschrift liegt in Papierform vor'),
+          label: 'Unterschrift liegt in Papierform vor',
         ),
       ],
     ),

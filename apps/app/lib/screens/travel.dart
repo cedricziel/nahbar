@@ -79,7 +79,7 @@ class _TravelPageState extends State<TravelPage> {
                 showLabel: false,
               ),
               if (_state.can('fahrtkostenabrechnungen.exportieren'))
-                OutlinedButton.icon(
+                AppButton.secondary(
                   onPressed: () => runApiAction(
                     context,
                     () => _state.download(
@@ -87,14 +87,14 @@ class _TravelPageState extends State<TravelPage> {
                       query: {'month': apiMonth(_month)},
                     ),
                   ),
-                  icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: const Text('Lohnexport'),
+                  icon: Icons.file_download_outlined,
+                  label: 'Lohnexport',
                 ),
               if (_state.can('fahrtkostenabrechnungen.erstellen'))
-                FilledButton.icon(
+                AppButton.primary(
                   onPressed: () => _generate(context),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Abrechnung erzeugen'),
+                  icon: Icons.add,
+                  label: 'Abrechnung erzeugen',
                 ),
             ],
           ),
@@ -105,9 +105,10 @@ class _TravelPageState extends State<TravelPage> {
               '${s.employeeName} (${s.period})',
               icon: Icons.draw_outlined,
               action: i == 0
-                  ? TextButton(
+                  ? AppButton.tertiary(
                       onPressed: () => setState(() => _filterRequest++),
-                      child: const Text('Unterschrift offen anzeigen'),
+                      label: 'Unterschrift offen anzeigen',
+                      size: ButtonSize.small,
                     )
                   : null,
             ),
@@ -176,66 +177,13 @@ class _TravelPageState extends State<TravelPage> {
             ),
           ),
           const SizedBox(height: 16),
-          SectionCard(
-            title: 'Fahrten im Monat',
-            table: true,
-            tableMinWidth: 1140,
-            mobileChild: _MobileTripList(trips: trips, state: _state),
-            subtitle:
-                'Automatisch aus Check-in/Check-out und Routing ermittelt',
-            action: Row(
-              children: [
-                StatusChip('Routing', context.colors.teal),
-                const SizedBox(width: 6),
-                StatusChip('Schätzung', context.colors.amber),
-                const SizedBox(width: 6),
-                StatusChip('Unvollständig', context.colors.rose),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colors.paper,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      Cell(
-                        Text('MITARBEITER', style: context.labelText),
-                        flex: 2,
-                      ),
-                      Cell(Text('DATUM', style: context.labelText)),
-                      Cell(Text('VON', style: context.labelText), flex: 2),
-                      Cell(Text('NACH', style: context.labelText), flex: 2),
-                      Cell(Text('KM', style: context.labelText)),
-                      Cell(Text('BETRAG', style: context.labelText)),
-                      Cell(Text('QUELLE', style: context.labelText)),
-                      Cell(Text('STATUS', style: context.labelText)),
-                      if (_state.can('fahrten.korrigieren'))
-                        const SizedBox(width: _correctWidth),
-                    ],
-                  ),
-                ),
-                for (final t in trips) _TripRow(trip: t, state: _state),
-                if (trips.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text(
-                      'Keine Fahrten in diesem Monat.',
-                      style: context.smallText,
-                    ),
-                  ),
-              ],
-            ),
+          SizedBox(
+            height: _tableHeight(context),
+            child: _TripTable(trips: trips, state: _state),
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: math.max(520, MediaQuery.sizeOf(context).height * 0.85),
+            height: _tableHeight(context),
             child: _StatementTable(
               key: ValueKey(_filterRequest),
               statements: _state.statements,
@@ -288,11 +236,11 @@ class _TravelPageState extends State<TravelPage> {
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.tertiary(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Abbrechen'),
+              label: 'Abbrechen',
             ),
-            FilledButton(
+            AppButton.primary(
               onPressed: () async {
                 final ok = await runApiAction(
                   context,
@@ -300,7 +248,7 @@ class _TravelPageState extends State<TravelPage> {
                 );
                 if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
               },
-              child: const Text('Erzeugen'),
+              label: 'Erzeugen',
             ),
           ],
         ),
@@ -309,13 +257,29 @@ class _TravelPageState extends State<TravelPage> {
   }
 }
 
-const _correctWidth = 104.0;
+double _tableHeight(BuildContext context) =>
+    math.max(520, MediaQuery.sizeOf(context).height * 0.85);
 
-String _sourceLabel(Trip trip) => switch (trip.source) {
+String _sourceKey(Trip trip) => switch (trip.source) {
+  'routing' => 'routing',
+  'manual' => 'manual',
+  _ => 'estimate',
+};
+
+String _sourceLabel(Trip trip) => switch (_sourceKey(trip)) {
   'routing' => 'Routing',
   'manual' => 'Manuell',
   _ => 'Schätzung',
 };
+
+Color _sourceColor(BuildContext context, Trip trip) => trip.source == 'routing'
+    ? context.colors.teal
+    : trip.status == 'incomplete'
+    ? context.colors.rose
+    : context.colors.amber;
+
+String _tripStatusLabel(Trip trip) =>
+    trip.status == 'complete' ? 'Vollständig' : 'Prüfen';
 
 void _correct(BuildContext context, Trip trip, AppState state) =>
     showDialog<void>(
@@ -323,89 +287,173 @@ void _correct(BuildContext context, Trip trip, AppState state) =>
       builder: (_) => TripCorrectionDialog(trip: trip, state: state),
     );
 
-class _TripRow extends StatelessWidget {
-  const _TripRow({required this.trip, required this.state});
-  final Trip trip;
+String _tripCount(List<Trip> rows) =>
+    rows.length == 1 ? '1 Fahrt' : '${rows.length} Fahrten';
+
+String _tripKmTotal(List<Trip> rows) =>
+    _kmText(rows.fold<double>(0, (sum, t) => sum + t.km));
+
+String _tripAmountTotal(List<Trip> rows) =>
+    euro(rows.fold<int>(0, (sum, t) => sum + t.amountCents));
+
+/// The trips of the month in the shared table: sortable, filterable by
+/// employee, source and status, with a summary row and an export of what the
+/// filters leave. A narrow layout shows one card per trip.
+class _TripTable extends StatelessWidget {
+  const _TripTable({required this.trips, required this.state});
+  final List<Trip> trips;
   final AppState state;
 
   @override
-  Widget build(BuildContext context) {
-    final sourceColor = trip.source == 'routing'
-        ? context.colors.teal
-        : trip.status == 'incomplete'
-        ? context.colors.rose
-        : context.colors.amber;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.colors.border)),
+  Widget build(BuildContext context) => NahbarTable<Trip>(
+    title: 'Fahrten im Monat',
+    subtitle: 'Automatisch aus Check-in/Check-out und Routing ermittelt',
+    minTableWidth: 1000,
+    rows: trips,
+    initialSort: 'trip-date',
+    initialAscending: false,
+    columns: [
+      NahbarTableColumn(
+        id: 'trip-employee',
+        label: 'Mitarbeiter:in',
+        flex: 2,
+        summary: _tripCount,
+        compare: (a, b) => a.employeeName.compareTo(b.employeeName),
+        filterValue: (t) => t.employeeName,
+        cell: (context, t) => Text(
+          t.employeeName,
+          overflow: TextOverflow.ellipsis,
+          style: context.smallText.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              trip.employeeName,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+      NahbarTableColumn(
+        id: 'trip-date',
+        label: 'Datum',
+        compare: (a, b) => a.date.compareTo(b.date),
+        cell: (context, t) => Text(dateShort(t.date), style: context.smallText),
+      ),
+      NahbarTableColumn(
+        id: 'trip-from',
+        label: 'Von',
+        flex: 2,
+        compare: (a, b) => a.from.compareTo(b.from),
+        cell: (context, t) => Text(
+          t.from,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.smallText,
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'trip-to',
+        label: 'Nach',
+        flex: 2,
+        compare: (a, b) => a.to.compareTo(b.to),
+        cell: (context, t) => Text(
+          t.to,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.smallText,
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'trip-km',
+        label: 'Kilometer',
+        summary: _tripKmTotal,
+        compare: (a, b) => a.km.compareTo(b.km),
+        cell: (context, t) => Text(
+          _kmText(t.km),
+          style: context.smallText.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'trip-amount',
+        label: 'Betrag',
+        summary: _tripAmountTotal,
+        compare: (a, b) => a.amountCents.compareTo(b.amountCents),
+        cell: (context, t) => Text(
+          euro(t.amountCents),
+          style: context.smallText.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      NahbarTableColumn(
+        id: 'trip-source',
+        label: 'Quelle',
+        compare: (a, b) => _sourceLabel(a).compareTo(_sourceLabel(b)),
+        filterValue: _sourceKey,
+        filterOptions: const {
+          'routing': 'Routing',
+          'estimate': 'Schätzung',
+          'manual': 'Manuell',
+        },
+        cell: (context, t) =>
+            StatusChip(_sourceLabel(t), _sourceColor(context, t)),
+      ),
+      NahbarTableColumn(
+        id: 'trip-status',
+        label: 'Status',
+        compare: (a, b) => _tripStatusLabel(a).compareTo(_tripStatusLabel(b)),
+        filterValue: (t) => t.status,
+        filterOptions: const {
+          'complete': 'Vollständig',
+          'incomplete': 'Prüfen',
+        },
+        cell: (context, t) => StatusChip(
+          _tripStatusLabel(t),
+          t.status == 'complete' ? context.colors.green : context.colors.rose,
+        ),
+      ),
+      if (state.can('fahrten.korrigieren'))
+        NahbarTableColumn(
+          id: 'trip-actions',
+          label: '',
+          width: 120,
+          cell: (context, t) => AppButton.tertiary(
+            label: 'Korrigieren',
+            size: ButtonSize.small,
+            onPressed: () => _correct(context, t, state),
           ),
-          Cell(
-            Text(dateShort(trip.date), style: const TextStyle(fontSize: 12)),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              trip.from,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              trip.to,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Text(
-              '${trip.km.toStringAsFixed(1).replaceAll('.', ',')} km',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Cell(
-            Text(
-              euro(trip.amountCents),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-          Cell(StatusChip(_sourceLabel(trip), sourceColor)),
-          Cell(
-            StatusChip(
-              trip.status == 'complete' ? 'Vollständig' : 'Prüfen',
-              trip.status == 'complete'
-                  ? context.colors.green
-                  : context.colors.rose,
-            ),
-          ),
-          if (state.can('fahrten.korrigieren'))
-            SizedBox(
-              width: _correctWidth,
-              child: TextButton(
-                onPressed: () => _correct(context, trip, state),
-                child: const Text('Korrigieren'),
-              ),
-            ),
+        ),
+    ],
+    summary: (rows) => [
+      _tripCount(rows),
+      _tripKmTotal(rows),
+      _tripAmountTotal(rows),
+    ],
+    empty: const EmptyState(
+      icon: Icons.route_outlined,
+      title: 'Keine Fahrten in diesem Monat.',
+      message: 'Wähle einen anderen Monat oder setze einen Filter zurück.',
+    ),
+    exportLabel: 'Fahrten exportieren',
+    export: (rows) => csvDownload('fahrten', [
+      CsvTable(
+        [
+          'Mitarbeiter:in',
+          'Datum',
+          'Von',
+          'Nach',
+          'Kilometer',
+          'Betrag (€)',
+          'Quelle',
+          'Status',
+        ],
+        [
+          for (final t in rows)
+            [
+              t.employeeName,
+              t.date,
+              t.from,
+              t.to,
+              CsvNumber(t.km, 1),
+              CsvNumber.cents(t.amountCents),
+              _sourceLabel(t),
+              _tripStatusLabel(t),
+            ],
         ],
       ),
-    );
-  }
+    ]),
+  );
 }
 
 Color _statusColor(BuildContext context, String status) => switch (status) {
@@ -689,90 +737,15 @@ class _RejectDialogState extends State<_RejectDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(onPressed: _submit, child: const Text('Ablehnen')),
-      ],
-    );
-  }
-}
-
-class _MobileTripList extends StatelessWidget {
-  const _MobileTripList({required this.trips, required this.state});
-  final List<Trip> trips;
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final t in trips)
-          MobileCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t.employeeName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(dateShort(t.date), style: context.smallText),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${t.from} → ${t.to}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '${t.km.toStringAsFixed(1).replaceAll('.', ',')} km',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      euro(t.amountCents),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    StatusChip(
-                      _sourceLabel(t),
-                      t.source == 'routing'
-                          ? context.colors.teal
-                          : context.colors.amber,
-                    ),
-                    if (state.can('fahrten.korrigieren'))
-                      AppButton.tertiary(
-                        label: 'Korrigieren',
-                        onPressed: () => _correct(context, t, state),
-                        size: ButtonSize.small,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+        AppButton.primary(
+          onPressed: _submit,
+          label: 'Ablehnen',
+          tone: ButtonTone.destructive,
+        ),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart' show Scope;
 import '../app_state.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
@@ -114,17 +115,17 @@ class SettingsPage extends StatelessWidget {
                   '${appState.tenant} · Leistungen, Preise, Kostenträger und Rollen',
               actions: [
                 if (appState.canViewChangeLog)
-                  OutlinedButton.icon(
+                  AppButton.secondary(
                     onPressed: () => context.go('/settings/changes'),
-                    icon: const Icon(Icons.history, size: 16),
-                    label: const Text('Änderungsprotokoll'),
+                    icon: Icons.history,
+                    label: 'Änderungsprotokoll',
                   ),
                 if (appState.connected &&
                     appState.can('zugaenge.verwalten', scope: Scope.alle))
-                  OutlinedButton.icon(
+                  AppButton.secondary(
                     onPressed: () => showMcpKeys(context),
-                    icon: const Icon(Icons.key_outlined, size: 16),
-                    label: const Text('MCP-Zugang'),
+                    icon: Icons.key_outlined,
+                    label: 'MCP-Zugang',
                   ),
               ],
             ),
@@ -195,12 +196,12 @@ class _ServicesTab extends StatelessWidget {
         mobileChild: _MobileServiceList(services: appState.serviceTypes),
         subtitle:
             'Musterpreise · pro Stunde, umsatzsteuerfrei nach § 4 Nr. 16g UStG',
-        action: TextButton.icon(
+        action: AppButton.tertiary(
           onPressed: appState.can('kataloge.bearbeiten')
               ? () => _editService(context)
               : null,
-          icon: const Icon(Icons.add, size: 16),
-          label: const Text('Leistung'),
+          icon: Icons.add,
+          label: 'Leistung',
         ),
         child: Column(
           children: [
@@ -319,12 +320,12 @@ class _PayersTab extends StatelessWidget {
       child: SectionCard(
         title: 'Kostenträger',
         subtitle: 'Pflegekassen, Selbstzahler und öffentliche Stellen',
-        action: TextButton.icon(
+        action: AppButton.tertiary(
           onPressed: appState.can('kataloge.bearbeiten')
               ? () => _editPayer(context)
               : null,
-          icon: const Icon(Icons.add, size: 16),
-          label: const Text('Kostenträger'),
+          icon: Icons.add,
+          label: 'Kostenträger',
         ),
         child: Column(
           children: [

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../roles_model.dart';
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -160,10 +161,10 @@ class _UsersCardState extends State<UsersCard> {
         return SectionCard(
           title: 'Benutzer & Zugänge',
           subtitle: 'Wer sich anmelden darf und mit welcher Rolle',
-          action: TextButton.icon(
+          action: AppButton.tertiary(
             onPressed: snapshot.hasData ? () => _create(users) : null,
-            icon: const Icon(Icons.person_add_alt, size: 16),
-            label: const Text('Zugang anlegen'),
+            icon: Icons.person_add_alt,
+            label: 'Zugang anlegen',
           ),
           child: switch (snapshot) {
             _ when snapshot.hasError => Text(
@@ -559,15 +560,15 @@ class _CreateUserDialogState extends State<_CreateUserDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
+        AppButton.primary(
           onPressed: _saving || _personId == null || _roles.isEmpty
               ? null
               : _save,
-          child: const Text('Zugang anlegen'),
+          label: 'Zugang anlegen',
         ),
       ],
     );
@@ -626,14 +627,14 @@ Future<void> _showAccessResult(
       ),
       actions: [
         if (url != null)
-          TextButton.icon(
+          AppButton.tertiary(
             onPressed: () => Clipboard.setData(ClipboardData(text: url)),
-            icon: const Icon(Icons.copy, size: 15),
-            label: const Text('Link kopieren'),
+            icon: Icons.copy,
+            label: 'Link kopieren',
           ),
-        FilledButton(
+        AppButton.primary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Fertig'),
+          label: 'Fertig',
         ),
       ],
     ),

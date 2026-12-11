@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../app_state.dart';
 import '../changes_model.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../filter_bar.dart';
@@ -134,10 +135,7 @@ class _AccessLogViewState extends State<AccessLogView> {
       else if (_next != null)
         Align(
           alignment: Alignment.center,
-          child: OutlinedButton(
-            onPressed: _more,
-            child: const Text('Mehr laden'),
-          ),
+          child: AppButton.secondary(onPressed: _more, label: 'Mehr laden'),
         ),
     ];
   }
@@ -262,9 +260,10 @@ class _AccessFiltersState extends State<_AccessFilters> {
           error: _entityIdProblem,
         ),
         if (!filter.isEmpty || _entityIdProblem != null)
-          TextButton(
+          AppButton.tertiary(
             onPressed: _reset,
-            child: const Text('Filter zurücksetzen'),
+            label: 'Filter zurücksetzen',
+            size: ButtonSize.small,
           ),
       ],
     );

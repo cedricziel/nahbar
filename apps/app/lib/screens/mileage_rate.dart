@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -26,12 +27,12 @@ class MileageRateCard extends StatelessWidget {
         title: 'Kilometerpauschale',
         subtitle: 'Gilt für Fahrten ab dem Gültigkeitsdatum',
         action: app.can('kilometersaetze.festlegen')
-            ? FilledButton(
+            ? AppButton.primary(
                 onPressed: () => showDialog<void>(
                   context: context,
                   builder: (_) => _RateDialog(state: app),
                 ),
-                child: const Text('Neuen Satz festlegen'),
+                label: 'Neuen Satz festlegen',
               )
             : null,
         child: Column(
@@ -187,14 +188,11 @@ class _RateDialogState extends State<_RateDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Speichern'),
-        ),
+        AppButton.primary(onPressed: _save, label: 'Speichern', busy: _saving),
       ],
     );
   }

@@ -129,7 +129,7 @@ const _rules = [
     'raw circular progress indicators',
     r'\bCircularProgressIndicator\s*\(',
     'LoadingState from widgets.dart (busy buttons: AppButton)',
-    2,
+    1,
     ['lib/widgets.dart', 'lib/buttons.dart'],
   ),
   _Rule(
@@ -200,7 +200,7 @@ const _rules = [
     r'\b(FilledButton|OutlinedButton|TextButton|IconButton)'
         r'(\.(icon|filled|filledTonal|tonal|outlined))?\s*\(',
     'AppButton or AppIconButton from buttons.dart',
-    146,
+    7,
     ['lib/buttons.dart'],
   ),
   _Rule(
@@ -250,14 +250,14 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    245,
+    212,
     ['lib/theme.dart'],
   ),
   _Rule(
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    22,
+    20,
     [],
   ),
   _Rule(
@@ -265,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    65,
+    63,
     [],
   ),
   _Rule(
@@ -273,7 +273,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    71,
+    68,
     [],
   ),
   _Rule(
@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    70,
+    35,
     [],
   ),
 ];

@@ -6,6 +6,7 @@ import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/dunning.dart';
 import 'package:nahbar/screens/invoices.dart';
 import 'package:nahbar/theme.dart';
+import 'package:nahbar/widgets.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -54,7 +55,7 @@ void main() {
       expect(find.text('Mahnsperre bis 31.01.2027'), findsOneWidget);
       expect(find.text(items.first.number), findsOneWidget);
 
-      await tester.tap(find.text('Alle'));
+      await tester.tap(find.widgetWithText(StatusChip, 'Alle'));
       await tester.pumpAndSettle();
       expect(find.text('Mahnsperre bis 31.01.2027'), findsOneWidget);
       expect(find.text(items.first.number), findsOneWidget);

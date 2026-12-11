@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -77,10 +78,10 @@ class _ClientDocumentsCardState extends State<ClientDocumentsCard> {
     return SectionCard(
       title: 'Vertragsdokumente',
       subtitle: 'PDF oder Scan, höchstens 10 MB',
-      action: TextButton.icon(
+      action: AppButton.tertiary(
         onPressed: _upload,
-        icon: const Icon(Icons.upload_file_outlined, size: 16),
-        label: const Text('Hochladen'),
+        icon: Icons.upload_file_outlined,
+        label: 'Hochladen',
       ),
       child: FutureBuilder<List<ClientDocument>>(
         future: _documents,
@@ -152,13 +153,13 @@ class _KindDialogState extends State<_KindDialog> {
       onChanged: (value) => setState(() => kind = value ?? kind),
     ),
     actions: [
-      TextButton(
+      AppButton.tertiary(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Abbrechen'),
+        label: 'Abbrechen',
       ),
-      FilledButton(
+      AppButton.primary(
         onPressed: () => Navigator.pop(context, kind),
-        child: const Text('Datei auswählen'),
+        label: 'Datei auswählen',
       ),
     ],
   );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../client_intake_model.dart';
 import '../models.dart';
+import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'client_dialog.dart';
@@ -21,11 +22,11 @@ class ClientIntakeCard extends StatelessWidget {
     return SectionCard(
       title: 'Erstgespräch',
       action: appState.can('klienten.bearbeiten')
-          ? OutlinedButton.icon(
+          ? AppButton.secondary(
               onPressed: () =>
                   showClientDialog(context, existing: client, openIntake: true),
-              icon: const Icon(Icons.edit_outlined, size: AppIconSize.sm),
-              label: const Text('Bearbeiten'),
+              icon: Icons.edit_outlined,
+              label: 'Bearbeiten',
             )
           : null,
       child: intake.isEmpty

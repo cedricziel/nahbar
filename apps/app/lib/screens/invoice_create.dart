@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -167,13 +168,13 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
+        AppButton.primary(
           onPressed: canCreate ? _create : null,
-          child: const Text('Entwurf anlegen'),
+          label: 'Entwurf anlegen',
         ),
       ],
     );

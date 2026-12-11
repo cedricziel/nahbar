@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 
@@ -89,13 +90,10 @@ class _InvoiceExportDialogState extends State<_InvoiceExportDialog> {
             children: [
               Text('Rechnungsdatum', style: context.smallText),
               const SizedBox(height: 4),
-              OutlinedButton.icon(
+              AppButton.secondary(
                 onPressed: _busy ? null : _pickRange,
-                icon: const Icon(Icons.date_range, size: 16),
-                label: Text(
-                  '${dateDe(_range.start)} – ${dateDe(_range.end)}',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                icon: Icons.date_range,
+                label: '${dateDe(_range.start)} – ${dateDe(_range.end)}',
               ),
               const SizedBox(height: 14),
               SegmentedButton<String>(
@@ -135,13 +133,14 @@ class _InvoiceExportDialogState extends State<_InvoiceExportDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          label: 'Abbrechen',
         ),
-        FilledButton(
-          onPressed: _busy || _crossesYear ? null : _download,
-          child: const Text('Herunterladen'),
+        AppButton.primary(
+          onPressed: _crossesYear ? null : _download,
+          label: 'Herunterladen',
+          busy: _busy,
         ),
       ],
     );

@@ -9,6 +9,7 @@ import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
+import 'support/reveal.dart';
 
 typedef _Handler = Object? Function(RequestOptions request);
 
@@ -129,7 +130,7 @@ void main() {
       });
       await pumpTravel(tester, state, size);
 
-      await tester.ensureVisible(find.text('Korrigieren').first);
+      await reveal(tester, find.text('Korrigieren').first);
       await tester.tap(find.text('Korrigieren').first);
       await tester.pumpAndSettle();
 
@@ -176,7 +177,7 @@ void main() {
     });
     await pumpTravel(tester, state, const Size(320, 900));
 
-    await tester.ensureVisible(find.text('Korrigieren').first);
+    await reveal(tester, find.text('Korrigieren').first);
     await tester.tap(find.text('Korrigieren').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Kilometer'), 'abc');
@@ -200,7 +201,7 @@ void main() {
     });
     await pumpTravel(tester, state, const Size(320, 900));
 
-    await tester.ensureVisible(find.text('Korrigieren').first);
+    await reveal(tester, find.text('Korrigieren').first);
     await tester.tap(find.text('Korrigieren').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Grund'), 'Umweg');
@@ -248,7 +249,7 @@ void main() {
       );
     await pumpTravel(tester, state, const Size(320, 900));
 
-    await tester.ensureVisible(find.text('Korrigieren').first);
+    await reveal(tester, find.text('Korrigieren').first);
     await tester.tap(find.text('Korrigieren').first);
     await tester.pumpAndSettle();
     expect(find.text('Noch keine Korrekturen.'), findsOneWidget);
@@ -257,7 +258,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Korrigieren').first);
+    await reveal(tester, find.text('Korrigieren').first);
     await tester.tap(find.text('Korrigieren').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('→ 1,5 km'), findsOneWidget);
@@ -282,7 +283,7 @@ void main() {
       expect(find.text('Routing'), findsWidgets);
       expect(find.text(euro(trip.amountCents)), findsWidgets);
 
-      await tester.ensureVisible(find.text('Korrigieren').first);
+      await reveal(tester, find.text('Korrigieren').first);
       await tester.tap(find.text('Korrigieren').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('4,8 km → 4,2 km'), findsOneWidget);

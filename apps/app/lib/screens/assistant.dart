@@ -221,7 +221,7 @@ class _AssistantPageState extends State<AssistantPage> {
               children: [
                 Expanded(child: chat),
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
+                AppButton.secondary(
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (context) => Dialog(
@@ -237,8 +237,8 @@ class _AssistantPageState extends State<AssistantPage> {
                       ),
                     ),
                   ),
-                  icon: const Icon(Icons.settings_outlined),
-                  label: const Text('Tools und MCP-Zugang'),
+                  icon: Icons.settings_outlined,
+                  label: 'Tools und MCP-Zugang',
                 ),
               ],
             );
@@ -321,10 +321,11 @@ class _ChatHeader extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
+          AppIconButton(
             tooltip: 'Neue Unterhaltung',
             onPressed: onReset,
-            icon: Icon(Icons.refresh, size: 18, color: context.colors.muted),
+            icon: Icons.refresh,
+            size: ButtonSize.small,
           ),
         ],
       ),
@@ -368,9 +369,10 @@ class AssistantStatusNotice extends StatelessWidget {
         children: [
           Text(text, style: context.smallText),
           if (error != null && onRetry != null)
-            TextButton(
+            AppButton.tertiary(
               onPressed: onRetry,
-              child: const Text('Erneut versuchen'),
+              label: 'Erneut versuchen',
+              size: ButtonSize.small,
             ),
         ],
       ),
@@ -529,13 +531,15 @@ class PendingActionCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              FilledButton(
+              AppButton.primary(
                 onPressed: expired || busy ? null : onConfirm,
-                child: const Text('Bestätigen'),
+                label: 'Bestätigen',
+                size: ButtonSize.small,
               ),
-              OutlinedButton(
+              AppButton.secondary(
                 onPressed: busy ? null : onDismiss,
-                child: const Text('Verwerfen'),
+                label: 'Verwerfen',
+                size: ButtonSize.small,
               ),
             ],
           ),
@@ -775,12 +779,12 @@ class _AssistantAside extends StatelessWidget {
                 if (appState.can('zugaenge.verwalten', scope: Scope.alle)) ...[
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
+                    child: AppButton.primary(
                       onPressed: appState.connected
                           ? () => showMcpKeys(context)
                           : null,
-                      icon: const Icon(Icons.key_outlined, size: 16),
-                      label: const Text('API-Schlüssel verwalten'),
+                      icon: Icons.key_outlined,
+                      label: 'API-Schlüssel verwalten',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -929,10 +933,10 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
               ),
               const SizedBox(height: 6),
               _CodeBox(key),
-              TextButton.icon(
+              AppButton.tertiary(
                 onPressed: () => Clipboard.setData(ClipboardData(text: key)),
-                icon: const Icon(Icons.copy, size: 15),
-                label: const Text('Schlüssel kopieren'),
+                icon: Icons.copy,
+                label: 'Schlüssel kopieren',
               ),
             ],
             Text('API-Schlüssel', style: context.labelText),
@@ -947,10 +951,10 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${snapshot.error}'),
-                      TextButton(
+                      AppButton.tertiary(
                         onPressed: () =>
                             setState(() => _keys = appState.getApiKeys()),
-                        child: const Text('Erneut laden'),
+                        label: 'Erneut laden',
                       ),
                     ],
                   );
@@ -969,10 +973,12 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
                           'Erstellt am ${dateDe(key.createdAt)} · ${_lastUse(key)}'
                           '${key.allowedCidrs.isEmpty ? '' : ' · nur ${key.allowedCidrs.join(', ')}'}',
                         ),
-                        trailing: IconButton(
+                        trailing: AppIconButton(
                           onPressed: _saving ? null : () => _revoke(key),
                           tooltip: 'Schlüssel widerrufen',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: Icons.delete_outline,
+                          size: ButtonSize.small,
+                          tone: ButtonTone.destructive,
                         ),
                       ),
                   ],
@@ -999,20 +1005,19 @@ class _McpKeysDialogState extends State<_McpKeysDialog> {
               ),
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _saving || _name.text.trim().isEmpty ? null : _create,
-              icon: const Icon(Icons.key_outlined, size: 16),
-              label: Text(
-                _saving ? 'Bitte warten …' : 'API-Schlüssel erzeugen',
-              ),
+            AppButton.primary(
+              onPressed: _name.text.trim().isEmpty ? null : _create,
+              icon: Icons.key_outlined,
+              label: _saving ? 'Bitte warten …' : 'API-Schlüssel erzeugen',
+              busy: _saving,
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        AppButton.tertiary(
           onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Schließen'),
+          label: 'Schließen',
         ),
       ],
     ),
