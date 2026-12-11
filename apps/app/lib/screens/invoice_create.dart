@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -103,8 +104,8 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
     }
   }
 
-  void _shiftMonth(int delta) {
-    _month = DateTime(_month.year, _month.month + delta);
+  void _setMonth(DateTime month) {
+    _month = month;
     _loadPreview();
   }
 
@@ -145,29 +146,8 @@ class _InvoiceCreateDialogState extends State<_InvoiceCreateDialog> {
                 },
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Vormonat',
-                    onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
-                    child: Text(
-                      monthDe(_month),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Folgemonat',
-                    onPressed: () => _shiftMonth(1),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
+              Center(
+                child: MonthStepper(month: _month, onChanged: _setMonth),
               ),
               const SizedBox(height: 12),
               _PreviewBox(

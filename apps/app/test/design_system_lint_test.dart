@@ -86,6 +86,15 @@ const _rules = [
     ['lib/filter_bar.dart'],
   ),
   _Rule(
+    'hand-rolled steppers',
+    r'\bIcons\.chevron_left\b',
+    'MonthStepper, WeekStepper, WeekPairStepper or DayStepper from '
+        'filter_bar.dart; the budget is the year stepper of the vacation '
+        'planner and the week buttons of the field app',
+    2,
+    ['lib/filter_bar.dart'],
+  ),
+  _Rule(
     'direct date pickers',
     r'\bshowDatePicker\s*\(',
     'DateField from date_time_fields.dart',

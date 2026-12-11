@@ -6,24 +6,51 @@ import 'search_select.dart';
 import 'theme.dart';
 import 'two_weeks_model.dart';
 
-/// Steps through calendar months with previous and next buttons.
+/// Steps through calendar months with previous and next buttons around the
+/// month's name. [month] and the value passed to [onChanged] are the first day
+/// of a month. [min] and [max] (any day of the first and last month allowed)
+/// grey out the step beyond them; [showToday] adds a "Heute" button for the
+/// current month, [showLabel] false drops the name where the page already
+/// shows it, and [enabled] false greys the buttons out while a load runs. The
+/// buttons are keyed `<keyPrefix>-prev`, `<keyPrefix>-next` and
+/// `<keyPrefix>-today`.
 class MonthStepper extends StatelessWidget {
   const MonthStepper({
     super.key,
     required this.month,
     required this.onChanged,
     this.keyPrefix = 'month',
+    this.min,
+    this.max,
+    this.enabled = true,
+    this.showLabel = true,
+    this.showToday = false,
   });
 
-  /// The step buttons are keyed `<keyPrefix>-prev` and `<keyPrefix>-next`.
   final String keyPrefix;
-
-  /// First day of the shown month.
   final DateTime month;
   final ValueChanged<DateTime> onChanged;
+  final DateTime? min;
+  final DateTime? max;
+  final bool enabled;
+  final bool showLabel;
+  final bool showToday;
+
+  static int _index(DateTime d) => d.year * 12 + d.month;
+
+  bool _allows(DateTime m) =>
+      (min == null || _index(m) >= _index(min!)) &&
+      (max == null || _index(m) <= _index(max!));
+
+  DateTime _shifted(int months) => DateTime(month.year, month.month + months);
+
+  VoidCallback? _stepTo(DateTime target) =>
+      enabled && _allows(target) ? () => onChanged(target) : null;
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final current = DateTime(now.year, now.month);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -32,13 +59,15 @@ class MonthStepper extends StatelessWidget {
           tooltip: 'Vorheriger Monat',
           icon: Icons.chevron_left,
           size: ButtonSize.small,
-          onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
+          onPressed: _stepTo(_shifted(-1)),
         ),
-        Flexible(
-          child: Text(
-            monthDe(month),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            overflow: TextOverflow.ellipsis,
+        if (showLabel)
+          Flexible(
+            child: Text(
+              monthDe(month),
+              style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         AppIconButton(
@@ -46,8 +75,14 @@ class MonthStepper extends StatelessWidget {
           tooltip: 'Nächster Monat',
           icon: Icons.chevron_right,
           size: ButtonSize.small,
-          onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
+          onPressed: _stepTo(_shifted(1)),
         ),
+        if (showToday)
+          TextButton(
+            key: Key('$keyPrefix-today'),
+            onPressed: _stepTo(current),
+            child: const Text('Heute'),
+          ),
       ],
     );
   }
