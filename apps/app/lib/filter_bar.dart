@@ -63,7 +63,6 @@ class _StepperBar extends StatelessWidget {
     required this.onToday,
     required this.onNext,
     this.label,
-    this.labelStyle = AppText.label,
   });
 
   final String keyPrefix;
@@ -73,7 +72,6 @@ class _StepperBar extends StatelessWidget {
   final VoidCallback? onToday;
   final VoidCallback? onNext;
   final String? label;
-  final TextStyle labelStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +101,7 @@ class _StepperBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: AppSpacing.sm),
               child: Text(
                 text,
-                style: labelStyle,
+                style: AppText.label,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -167,19 +165,19 @@ class DayStepper extends StatelessWidget {
   DateTime _shifted(int days) => DateTime(day.year, day.month, day.day + days);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _StepperBar(
+    keyPrefix: 'day',
+    previousTooltip: 'Vorheriger Tag',
+    nextTooltip: 'Nächster Tag',
+    onPrevious: enabled ? () => onChanged(_shifted(-1)) : null,
+    onToday: enabled ? () => onChanged(_today()) : null,
+    onNext: enabled ? () => onChanged(_shifted(1)) : null,
+    label: dateDe(day),
+  );
+
+  static DateTime _today() {
     final now = DateTime.now();
-    return _StepperBar(
-      keyPrefix: 'day',
-      previousTooltip: 'Vorheriger Tag',
-      nextTooltip: 'Nächster Tag',
-      onPrevious: enabled ? () => onChanged(_shifted(-1)) : null,
-      onToday: enabled
-          ? () => onChanged(DateTime(now.year, now.month, now.day))
-          : null,
-      onNext: enabled ? () => onChanged(_shifted(1)) : null,
-      label: dateDe(day),
-    );
+    return DateTime(now.year, now.month, now.day);
   }
 }
 
