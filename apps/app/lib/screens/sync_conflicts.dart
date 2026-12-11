@@ -17,15 +17,15 @@ class SyncConflictBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-      color: NahbarColors.roseSoft,
+      color: context.colors.roseSoft,
       child: Row(
         children: [
-          const Icon(Icons.error_outline, size: 15, color: NahbarColors.rose),
+          Icon(Icons.error_outline, size: 15, color: context.colors.rose),
           const SizedBox(width: 7),
           Expanded(
             child: Text(
               count == 1 ? '1 Sync-Konflikt' : '$count Sync-Konflikte',
-              style: const TextStyle(fontSize: 11, color: NahbarColors.rose),
+              style: TextStyle(fontSize: 11, color: context.colors.rose),
             ),
           ),
           TextButton(
@@ -58,12 +58,12 @@ class SyncConflictsPage extends StatelessWidget {
         builder: (context, _) {
           final conflicts = appState.conflicts;
           if (conflicts.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
                   'Keine Konflikte',
-                  style: TextStyle(color: NahbarColors.muted),
+                  style: TextStyle(color: context.colors.muted),
                 ),
               ),
             );
@@ -71,9 +71,9 @@ class SyncConflictsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 'Diese Erfassungen konnte der Server nicht übernehmen. Sie werden nicht erneut gesendet.',
-                style: TextStyle(fontSize: 12, color: NahbarColors.muted),
+                style: TextStyle(fontSize: 12, color: context.colors.muted),
               ),
               const SizedBox(height: 12),
               for (final conflict in conflicts)
@@ -123,7 +123,7 @@ class _ConflictCardState extends State<_ConflictCard> {
               mutation.action == VisitAction.statementSignature
                   ? '${mutation.actionLabel} · Abrechnung ${monthDe(mutation.visitStart)}'
                   : '${mutation.actionLabel} · Einsatz ${day.format(mutation.visitStart)}',
-              style: const TextStyle(fontSize: 11, color: NahbarColors.muted),
+              style: TextStyle(fontSize: 11, color: context.colors.muted),
             ),
             const SizedBox(height: 8),
             Text(conflict.reasonLabel, style: const TextStyle(fontSize: 13)),

@@ -76,19 +76,21 @@ class _TravelSignatureCard extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: 48,
-                    child: Text(dateShort(t.date), style: AppText.small),
+                    child: Text(dateShort(t.date), style: context.smallText),
                   ),
                   Expanded(
                     child: Text(
                       '${t.from} → ${t.to}',
-                      style: AppText.small.copyWith(color: NahbarColors.ink),
+                      style: context.smallText.copyWith(
+                        color: context.colors.ink,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     '${t.km.toStringAsFixed(1).replaceAll('.', ',')} km',
-                    style: AppText.small.copyWith(
-                      color: NahbarColors.ink,
+                    style: context.smallText.copyWith(
+                      color: context.colors.ink,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -102,7 +104,7 @@ class _TravelSignatureCard extends StatelessWidget {
             children: [
               Text(
                 'Kilometersatz ${euro(state.mileageRateCents, precise: true)}',
-                style: AppText.small,
+                style: context.smallText,
               ),
               Text(
                 '$km km',
