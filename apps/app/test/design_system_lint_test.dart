@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    78,
+    77,
     [],
   ),
 ];
