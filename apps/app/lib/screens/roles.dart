@@ -91,12 +91,12 @@ class _RolesCardState extends State<RolesCard> {
       subtitle:
           'Was eine Rolle sehen und tun darf. Systemrollen sind fest, '
           'eigene Rollen legst du hier an.',
-      action: TextButton.icon(
+      action: AppButton.tertiary(
         onPressed: snapshot.data == null
             ? null
             : () => _edit(snapshot.data!.catalog),
-        icon: const Icon(Icons.add, size: 16),
-        label: const Text('Rolle anlegen'),
+        icon: Icons.add,
+        label: 'Rolle anlegen',
       ),
       child: switch (snapshot) {
         AsyncSnapshot(error: ApiError(status: 404)) => const EmptyState(
@@ -199,10 +199,11 @@ class _RoleTile extends StatelessWidget {
           runSpacing: 8,
           children: role.system
               ? [
-                  OutlinedButton.icon(
+                  AppButton.secondary(
                     onPressed: onOpen,
-                    icon: const Icon(Icons.copy, size: 16),
-                    label: const Text('Als eigene Rolle kopieren'),
+                    icon: Icons.copy,
+                    label: 'Als eigene Rolle kopieren',
+                    size: ButtonSize.small,
                   ),
                 ]
               : [
