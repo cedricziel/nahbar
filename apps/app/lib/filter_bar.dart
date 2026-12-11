@@ -181,6 +181,9 @@ class DayStepper extends StatelessWidget {
   }
 }
 
+/// The default width of a [FilterDropdown] and a [FilterSearchSelect].
+const filterFieldWidth = 168.0;
+
 /// A labelled drop-down whose first entry, with the empty value, means "all".
 class FilterDropdown extends StatelessWidget {
   const FilterDropdown({
@@ -189,10 +192,12 @@ class FilterDropdown extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.width = filterFieldWidth,
   });
 
   final String label;
   final String value;
+  final double width;
 
   /// Value to display text; the empty value is added as "Alle".
   final Map<String, String> options;
@@ -201,7 +206,7 @@ class FilterDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 168,
+      width: width,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
@@ -245,10 +250,12 @@ class FilterSearchSelect extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.clearLabel = 'Alle',
+    this.width = filterFieldWidth,
   });
 
   final String label;
   final String value;
+  final double width;
   final Map<String, String> options;
   final ValueChanged<String> onChanged;
 
@@ -257,13 +264,74 @@ class FilterSearchSelect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 168,
+    width: width,
     child: SearchSelect<String>(
       label: label,
       value: options.containsKey(value) ? value : null,
       options: options,
       clearLabel: clearLabel,
       onChanged: (v) => onChanged(v ?? ''),
+    ),
+  );
+}
+
+/// The collapsible „Filter“ card above a list or calendar: [children] are its
+/// filter controls, a „N aktiv“ hint under the title shows how many of them
+/// are set ([activeCount]) and „Zurücksetzen“ ([onReset]) clears them. The card
+/// starts open while a filter is active.
+class FilterPanel extends StatelessWidget {
+  const FilterPanel({
+    super.key,
+    required this.activeCount,
+    required this.onReset,
+    required this.children,
+  });
+
+  final int activeCount;
+  final VoidCallback onReset;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: context.colors.paper,
+      borderRadius: AppRadius.lg,
+      border: Border.all(color: context.colors.border),
+    ),
+    child: ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: const Icon(Icons.filter_list, size: AppIconSize.md),
+      title: const Text('Filter'),
+      subtitle: activeCount > 0
+          ? Text(
+              '$activeCount aktiv',
+              style: AppText.filterChip.copyWith(
+                fontWeight: FontWeight.w700,
+                color: context.colors.teal,
+              ),
+            )
+          : null,
+      initiallyExpanded: activeCount > 0,
+      childrenPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      expandedAlignment: Alignment.centerLeft,
+      children: [
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ...children,
+            if (activeCount > 0)
+              TextButton(onPressed: onReset, child: const Text('Zurücksetzen')),
+          ],
+        ),
+      ],
     ),
   );
 }

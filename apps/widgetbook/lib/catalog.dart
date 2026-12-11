@@ -86,6 +86,7 @@ final List<WidgetbookNode> catalog = [
     weekPairStepper(),
     viewSwitch(),
     utilizationViewSwitch(),
+    filterPanel(),
     filterDropdown(),
     filterSearchSelect(),
   ]),

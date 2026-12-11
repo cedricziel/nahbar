@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/schedule_filter.dart';
 import 'package:nahbar/screens/schedule.dart';
@@ -109,12 +110,9 @@ void main() {
           option,
         );
       }
-      await tester.ensureVisible(
-        find.widgetWithText(DropdownButtonFormField<String?>, label),
-      );
-      await tester.tap(
-        find.widgetWithText(DropdownButtonFormField<String?>, label),
-      );
+      final dropdown = find.widgetWithText(FilterDropdown, label);
+      await tester.ensureVisible(dropdown);
+      await tester.tap(dropdown);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(of: find.byType(ListView), matching: find.text(option)),

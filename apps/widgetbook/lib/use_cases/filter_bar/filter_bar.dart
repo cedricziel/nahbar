@@ -154,6 +154,23 @@ WidgetbookComponent filterDropdown() => component('FilterDropdown', [
       ),
     ),
   ),
+  useCase(
+    'breit',
+    (_) => Interactive<String>(
+      initial: 'planned',
+      builder: (_, value, set) => FilterDropdown(
+        width: 210,
+        label: 'Status',
+        value: value,
+        options: const {
+          'planned': 'Geplant',
+          'completed': 'Abgeschlossen',
+          'cancelled': 'Abgesagt',
+        },
+        onChanged: set,
+      ),
+    ),
+  ),
 ]);
 
 WidgetbookComponent filterSearchSelect() => component('FilterSearchSelect', [
@@ -186,4 +203,62 @@ WidgetbookComponent filterSearchSelect() => component('FilterSearchSelect', [
       ),
     ),
   ),
+  useCase(
+    'breit',
+    (_) => Interactive<String>(
+      initial: '',
+      builder: (_, value, set) => FilterSearchSelect(
+        width: 210,
+        label: 'Mitarbeiter:in',
+        value: value,
+        options: {for (final e in demoEmployees()) e.id: e.name},
+        onChanged: set,
+      ),
+    ),
+  ),
 ]);
+
+WidgetbookComponent filterPanel() => component('FilterPanel', [
+  useCase('Standard', (_) => const _PanelExample()),
+  useCase('mit aktiven Filtern', (_) => const _PanelExample(team: 'Essen')),
+]);
+
+class _PanelExample extends StatefulWidget {
+  const _PanelExample({this.team = ''});
+
+  final String team;
+
+  @override
+  State<_PanelExample> createState() => _PanelExampleState();
+}
+
+class _PanelExampleState extends State<_PanelExample> {
+  late String team = widget.team;
+  String status = '';
+
+  @override
+  Widget build(BuildContext context) => FilterPanel(
+    activeCount: [team, status].where((v) => v.isNotEmpty).length,
+    onReset: () => setState(() {
+      team = '';
+      status = '';
+    }),
+    children: [
+      FilterSearchSelect(
+        width: 210,
+        label: 'Team',
+        value: team,
+        options: const {'Essen': 'Essen', 'Bochum': 'Bochum'},
+        clearLabel: 'Alle Teams',
+        onChanged: (v) => setState(() => team = v),
+      ),
+      FilterDropdown(
+        width: 210,
+        label: 'Status',
+        value: status,
+        options: const {'draft': 'Entwurf', 'published': 'Veröffentlicht'},
+        onChanged: (v) => setState(() => status = v),
+      ),
+    ],
+  );
+}
