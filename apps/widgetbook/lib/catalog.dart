@@ -24,6 +24,7 @@ import 'use_cases/widgets/cell.dart';
 import 'use_cases/widgets/confirm_action.dart';
 import 'use_cases/legend/legend.dart';
 import 'use_cases/widgets/dashed_box.dart';
+import 'use_cases/widgets/ellipsis_text.dart';
 import 'use_cases/widgets/empty_state.dart';
 import 'use_cases/widgets/entry_card.dart';
 import 'use_cases/widgets/export_button.dart';
@@ -55,6 +56,7 @@ final List<WidgetbookNode> catalog = [
     careLevelChip(),
     invoiceStatusChip(),
     emptyState(),
+    ellipsisText(),
     loadError(),
     warningNotice(),
     appearanceSwitch(),

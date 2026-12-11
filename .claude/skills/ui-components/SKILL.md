@@ -37,7 +37,8 @@ and consolidate any copy into the shared implementation.
 | `PageHeader`                                       | `widgets.dart`       | Page title, subtitle, actions row; every page starts with it |
 | `SectionCard`                                      | `widgets.dart`       | Titled card with optional action; groups content             |
 | `ResponsiveTable`                                  | `widgets.dart`       | Horizontal scroll below a minimum width                      |
-| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it) |
+| `NahbarTable` / `NahbarTableColumn`                 | `nahbar_table.dart`  | Sortable tables with filters, paging and CSV; the summary closes the card (bottom border and corners, pinned while rows scroll under it, below the last row of a short list; with a `footer` it ends the card in the scrolling content and the footer follows below the card); a `NahbarTableColumn.summary` puts a total under its column on wide layouts; set `group` on neighbouring columns for a heading band over them (narrow layouts prefix the label with it). Cells sit a fixed `AppTable.columnGap` apart and read one default text style: `emphasis` marks the one primary column, `numeric` right-aligns heading, cells and summary with tabular figures, `shortLabel` stands in for a heading that does not fit, and `NahbarTableColumn.actions` is the header-less column of row actions |
+| `EllipsisText`                                     | `widgets.dart`       | One line of text that ends in an ellipsis and shows the full text in a tooltip when it does not fit; the text of table cells and the label of `StatusChip` |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
 | `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
@@ -135,6 +136,22 @@ is zero outside `nahbar_table.dart`.
 
 A table is done when it has the following features.
 
+- **Cells that hold together.** Neighbouring cells sit `AppTable.columnGap`
+  apart in the headings, the rows and the summary. Text goes through
+  `EllipsisText` (one line, ellipsis, tooltip with the full text) instead of
+  wrapping into the next cell. Cells take the default style (`AppText.cell`
+  over the ink colour); do not restyle a cell where it only repeats that. One
+  column per table is the primary one: `emphasis: true` (ink, semibold).
+- **Numbers.** Amounts, kilometres, hours and counts are `numeric: true`:
+  heading, cells and summary are right-aligned with tabular figures
+  (`AppText.numeric`), so the digits line up. A colour that carries meaning
+  (an amount in warning red) stays a `TextStyle(color: …)` over the cell style.
+- **Row actions.** Put them in `NahbarTableColumn.actions(width: …)`: no
+  heading, not sortable, a fixed width, the actions aligned at the start so
+  they begin at the same x in every row. An action that is only an icon needs
+  a tooltip (an `IconButton` brings its own `tooltip`).
+- **Headings on one line.** A heading ellipsizes with a tooltip. Where a long
+  label does not fit its column, set `shortLabel`.
 - **Sortable columns.** A sensible default (date descending, name ascending),
   a visible indicator, stable sort, and sorting applied to the filtered set.
   Action columns are not sortable.
