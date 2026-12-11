@@ -176,6 +176,7 @@ final _employeeColumns = [
     id: 'name',
     label: 'Name',
     flex: 3,
+    emphasis: true,
     cell: (_, e) => Row(
       children: [
         Avatar(initials: initials(e.firstName, e.lastName)),
@@ -184,7 +185,7 @@ final _employeeColumns = [
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(e.name, style: AppText.h3),
+              EllipsisText(e.name),
               if (e.contractEndsSoon(DateTime.now()))
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -204,29 +205,34 @@ final _employeeColumns = [
     id: 'team',
     label: 'Team',
     flex: 2,
-    cell: (_, e) => Text(e.team),
+    cell: (_, e) => EllipsisText(e.team),
     compare: (a, b) => a.team.compareTo(b.team),
   ),
   NahbarTableColumn<Employee>(
     id: 'employment',
     label: 'Beschäftigung',
+    shortLabel: 'Beschäft.',
     flex: 2,
-    cell: (_, e) => Text(e.employmentLabel),
+    cell: (_, e) => EllipsisText(e.employmentLabel),
     compare: (a, b) => a.employmentLabel.compareTo(b.employmentLabel),
     filterValue: (e) => e.employmentLabel,
   ),
   NahbarTableColumn<Employee>(
     id: 'weekly',
     label: 'Wochenstunden',
+    shortLabel: 'Std./Woche',
     flex: 2,
-    cell: (_, e) => Text(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
+    numeric: true,
+    cell: (_, e) =>
+        EllipsisText(e.weeklyHours > 0 ? hours(e.weeklyHours) : '–'),
     compare: (a, b) => a.weeklyHours.compareTo(b.weeklyHours),
   ),
   NahbarTableColumn<Employee>(
     id: 'contractEnd',
     label: 'Befristet bis',
     flex: 2,
-    cell: (_, e) => Text(e.contractEnd == null ? '–' : dateDe(e.contractEnd!)),
+    cell: (_, e) =>
+        EllipsisText(e.contractEnd == null ? '–' : dateDe(e.contractEnd!)),
     compare: (a, b) => (a.contractEnd ?? DateTime(9999)).compareTo(
       b.contractEnd ?? DateTime(9999),
     ),
@@ -242,8 +248,9 @@ final _employeeColumns = [
     id: 'vacation',
     label: 'Urlaub',
     flex: 2,
+    numeric: true,
     cell: (_, e) =>
-        Text('${e.vacationRemaining.toStringAsFixed(0)} Tage übrig'),
+        EllipsisText('${e.vacationRemaining.toStringAsFixed(0)} Tage übrig'),
     compare: (a, b) => a.vacationRemaining.compareTo(b.vacationRemaining),
   ),
   NahbarTableColumn<Employee>(
@@ -285,13 +292,7 @@ final _employeeColumns = [
     compare: (a, b) =>
         a.qualifications.join(', ').compareTo(b.qualifications.join(', ')),
   ),
-  NahbarTableColumn<Employee>(
-    id: 'actions',
-    label: '',
-    width: 48,
-    alignment: Alignment.centerRight,
-    cell: _employeeActions,
-  ),
+  NahbarTableColumn<Employee>.actions(width: 48, cell: _employeeActions),
 ];
 
 Widget _employeeUtilization(Employee employee) {

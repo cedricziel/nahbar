@@ -78,13 +78,14 @@ int _byTime(DateTime? a, DateTime? b) => a == null || b == null
     ? (a == null ? (b == null ? 0 : 1) : -1)
     : a.compareTo(b);
 
-Widget _text(String text) => Text(text, style: AppText.body);
+Widget _text(String text) => EllipsisText(text);
 
 List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'carer',
     label: 'Betreuungskraft',
     flex: 2,
+    emphasis: true,
     cell: (_, r) => _text(r.carer),
     compare: (a, b) {
       final byCarer = carerSortName(a.carer).compareTo(carerSortName(b.carer));
@@ -104,36 +105,42 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'plan-start',
     label: 'Soll Beginn',
+    numeric: true,
     cell: (_, r) => _text(timeDe(r.visit.plannedStart)),
     compare: (a, b) => a.visit.plannedStart.compareTo(b.visit.plannedStart),
   ),
   NahbarTableColumn(
     id: 'plan-end',
     label: 'Soll Ende',
+    numeric: true,
     cell: (_, r) => _text(timeDe(r.visit.plannedEnd)),
     compare: (a, b) => a.visit.plannedEnd.compareTo(b.visit.plannedEnd),
   ),
   NahbarTableColumn(
     id: 'plan-duration',
     label: 'Soll Dauer',
+    numeric: true,
     cell: (_, r) => _text(_duration(r.planned)),
     compare: (a, b) => a.planned.compareTo(b.planned),
   ),
   NahbarTableColumn(
     id: 'actual-start',
     label: 'Ist Beginn',
+    numeric: true,
     cell: (_, r) => _text(_actualStart(r)),
     compare: (a, b) => _byTime(a.visit.actualStart, b.visit.actualStart),
   ),
   NahbarTableColumn(
     id: 'actual-end',
     label: 'Ist Ende',
+    numeric: true,
     cell: (_, r) => _text(_actualEnd(r)),
     compare: (a, b) => _byTime(a.visit.actualEnd, b.visit.actualEnd),
   ),
   NahbarTableColumn(
     id: 'actual-duration',
     label: 'Ist Dauer',
+    numeric: true,
     cell: (_, r) => _text(_actualDuration(r)),
     compare: (a, b) =>
         (a.actual ?? Duration.zero).compareTo(b.actual ?? Duration.zero),
@@ -141,12 +148,14 @@ List<NahbarTableColumn<SollIstRow>> _columns() => [
   NahbarTableColumn(
     id: 'km',
     label: 'km',
+    numeric: true,
     cell: (_, r) => _text(_kmText(r)),
     compare: (a, b) => (a.visit.km ?? 0).compareTo(b.visit.km ?? 0),
   ),
   NahbarTableColumn(
     id: 'deviation',
     label: 'Abweichung',
+    numeric: true,
     cell: (_, r) =>
         r.deviation == null ? const SizedBox.shrink() : _Deviation(r),
     compare: (a, b) => (a.deviation ?? 0).compareTo(b.deviation ?? 0),
@@ -166,15 +175,12 @@ class _Deviation extends StatelessWidget {
   final SollIstRow row;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => EllipsisText(
     _deviationText(row),
     key: row.notable ? Key('deviation-cell-${row.visit.id}') : null,
     style: row.notable
-        ? AppText.body.copyWith(
-            color: context.colors.amber,
-            fontWeight: FontWeight.w700,
-          )
-        : AppText.body,
+        ? TextStyle(color: context.colors.amber, fontWeight: FontWeight.w700)
+        : null,
   );
 }
 

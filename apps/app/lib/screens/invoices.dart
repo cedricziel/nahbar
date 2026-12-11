@@ -280,14 +280,16 @@ class _InvoicesPageState extends State<InvoicesPage> {
     NahbarTableColumn<Invoice>(
       id: 'number',
       label: 'Nummer',
-      cell: (_, i) => Text(i.number, style: AppText.label),
+      width: 104,
+      cell: (_, i) => EllipsisText(i.number),
       compare: (a, b) => a.number.compareTo(b.number),
     ),
     NahbarTableColumn<Invoice>(
       id: 'client',
       label: 'Kunde',
-      flex: 2,
-      cell: (_, i) => Text(i.clientName, style: AppText.label),
+      flex: 3,
+      emphasis: true,
+      cell: (_, i) => EllipsisText(i.clientName),
       compare: (a, b) =>
           a.clientName.toLowerCase().compareTo(b.clientName.toLowerCase()),
       filterValue: (i) => i.clientName,
@@ -295,8 +297,8 @@ class _InvoicesPageState extends State<InvoicesPage> {
     NahbarTableColumn<Invoice>(
       id: 'payer',
       label: 'Kostenträger',
-      flex: 2,
-      cell: (_, i) => Text(i.payerName),
+      flex: 3,
+      cell: (_, i) => EllipsisText(i.payerName),
       compare: (a, b) =>
           a.payerName.toLowerCase().compareTo(b.payerName.toLowerCase()),
       filterValue: (i) => i.payerName,
@@ -304,23 +306,24 @@ class _InvoicesPageState extends State<InvoicesPage> {
     NahbarTableColumn<Invoice>(
       id: 'period',
       label: 'Zeitraum',
-      flex: 2,
-      cell: (_, i) =>
-          Text('${dateShort(i.periodStart)} – ${dateShort(i.periodEnd)}'),
+      width: 112,
+      cell: (_, i) => EllipsisText(
+        '${dateShort(i.periodStart)} – ${dateShort(i.periodEnd)}',
+      ),
       compare: (a, b) => a.periodStart.compareTo(b.periodStart),
     ),
     NahbarTableColumn<Invoice>(
       id: 'due',
       label: 'Fällig am',
-      flex: 2,
+      width: 116,
       cell: (_, i) => i.dueDate == null
           ? const Text('—', style: AppText.small)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(dateDe(i.dueDate!)),
+                EllipsisText(dateDe(i.dueDate!)),
                 if (i.dueDateMoved)
-                  Text(
+                  EllipsisText(
                     'ursprünglich ${dateDe(i.originalDueDate!)}',
                     style: AppText.small,
                   ),
@@ -332,26 +335,25 @@ class _InvoicesPageState extends State<InvoicesPage> {
     NahbarTableColumn<Invoice>(
       id: 'amount',
       label: 'Betrag',
-      cell: (_, i) => Text(euro(i.totalCents), style: AppText.label),
+      width: 72,
+      numeric: true,
+      cell: (_, i) => EllipsisText(euro(i.totalCents)),
       compare: (a, b) => a.totalCents.compareTo(b.totalCents),
     ),
     NahbarTableColumn<Invoice>(
       id: 'status',
       label: 'Status',
-      flex: 2,
+      width: 128,
       cell: (_, i) => InvoiceStatusChip.of(i),
       compare: (a, b) => a.statusLabel.compareTo(b.statusLabel),
     ),
-    NahbarTableColumn<Invoice>(
-      id: 'actions',
-      label: '',
+    NahbarTableColumn<Invoice>.actions(
       width: 80,
-      alignment: Alignment.centerRight,
       cell: (context, invoice) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: 'PDF',
+            tooltip: 'Rechnung als PDF laden',
             onPressed: () =>
                 downloadInvoicePdf(context, invoice.id, state: _state),
             icon: const Icon(
@@ -362,7 +364,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
-            tooltip: 'Öffnen',
+            tooltip: 'Rechnung öffnen',
             onPressed: () => _openInvoice(context, invoice),
             icon: const Icon(
               Icons.chevron_right,

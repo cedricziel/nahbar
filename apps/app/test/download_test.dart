@@ -341,7 +341,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byTooltip('PDF').first);
+      await tester.tap(find.byTooltip('Rechnung als PDF laden').first);
       await tester.pump();
 
       expect(find.textContaining('verbundener API'), findsOneWidget);

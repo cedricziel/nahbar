@@ -37,6 +37,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
       id: 'client',
       label: 'Kunde',
       flex: 3,
+      emphasis: true,
       compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       cell: (context, c) => Row(
         children: [
@@ -46,14 +47,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  c.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.label.copyWith(color: NahbarColors.ink),
-                ),
-                Text(
+                EllipsisText(c.name),
+                EllipsisText(
                   'geb. ${dateDe(c.birthDate)} · ${c.age} Jahre',
-                  overflow: TextOverflow.ellipsis,
                   style: AppText.small,
                 ),
               ],
@@ -71,35 +67,39 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'accrued',
       label: 'Anspruch',
+      numeric: true,
       compare: (a, b) =>
           a.account.accruedCents.compareTo(b.account.accruedCents),
-      cell: (context, c) => Text(euro(c.account.accruedCents)),
+      cell: (context, c) => EllipsisText(euro(c.account.accruedCents)),
     ),
     NahbarTableColumn(
       id: 'billed',
       label: 'Abgerechnet',
+      numeric: true,
       compare: (a, b) => a.account.billedCents.compareTo(b.account.billedCents),
-      cell: (context, c) => Text(euro(c.account.billedCents)),
+      cell: (context, c) => EllipsisText(euro(c.account.billedCents)),
     ),
     NahbarTableColumn(
       id: 'carryOver',
       label: 'Übertrag',
+      numeric: true,
       compare: (a, b) => a.account.carryOverRemainingCents.compareTo(
         b.account.carryOverRemainingCents,
       ),
       cell: (context, c) => Tooltip(
         message: c.account.carryOverNotice ?? 'Kein Übertrag',
-        child: Text(euro(c.account.carryOverRemainingCents)),
+        child: EllipsisText(euro(c.account.carryOverRemainingCents)),
       ),
     ),
     NahbarTableColumn(
       id: 'available',
       label: 'Verfügbar',
+      numeric: true,
       compare: (a, b) =>
           a.account.availableCents.compareTo(b.account.availableCents),
-      cell: (context, c) => Text(
+      cell: (context, c) => EllipsisText(
         euro(c.account.availableCents),
-        style: AppText.label.copyWith(color: _budgetColor(c)),
+        style: TextStyle(color: _budgetColor(c)),
       ),
     ),
     NahbarTableColumn(
@@ -119,10 +119,9 @@ class _BudgetsPageState extends State<BudgetsPage> {
           ),
           const SizedBox(width: AppSpacing.sm),
           Flexible(
-            child: Text(
+            child: EllipsisText(
               '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
-              overflow: TextOverflow.ellipsis,
-              style: AppText.label.copyWith(color: _budgetColor(c)),
+              style: TextStyle(color: _budgetColor(c)),
             ),
           ),
         ],
@@ -131,6 +130,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
     NahbarTableColumn(
       id: 'forecast',
       label: 'Prognose Jahresende',
+      shortLabel: 'Prognose',
+      numeric: true,
       compare: (a, b) => _restOf(a).compareTo(_restOf(b)),
       filterValue: (c) => switch (c.account.forecast) {
         null => 'none',
@@ -143,12 +144,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
         'none': 'ohne Prognose',
       },
       cell: (context, c) => switch (c.account.forecast) {
-        null => const Text('–'),
-        final f => Text(
+        null => const EllipsisText('–'),
+        final f => EllipsisText(
           euroSigned(f.restCents),
-          style: AppText.label.copyWith(
-            color: f.falls ? NahbarColors.rose : NahbarColors.ink,
-          ),
+          style: f.falls ? TextStyle(color: context.colors.rose) : null,
         ),
       },
     ),
@@ -156,19 +155,19 @@ class _BudgetsPageState extends State<BudgetsPage> {
       id: 'exhaustedOn',
       label: 'ausgeschöpft am',
       compare: (a, b) => _exhaustedOf(a).compareTo(_exhaustedOf(b)),
-      cell: (context, c) => Text(switch (c.account.forecast?.exhaustedOn) {
-        final day? => dateDe(day),
-        null => '–',
-      }),
+      cell: (context, c) =>
+          EllipsisText(switch (c.account.forecast?.exhaustedOn) {
+            final day? => dateDe(day),
+            null => '–',
+          }),
     ),
     NahbarTableColumn(
       id: 'status',
       label: 'Status',
       cell: (context, c) => StatusChip(c.budgetLabel, _budgetColor(c)),
     ),
-    NahbarTableColumn(
+    NahbarTableColumn.actions(
       id: 'release',
-      label: '',
       width: 90,
       cell: (context, c) => _ReleaseButton(client: c, state: _state),
     ),
