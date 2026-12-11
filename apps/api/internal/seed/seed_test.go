@@ -2,6 +2,7 @@ package seed
 
 import (
 	"context"
+	"math"
 	"os"
 	"testing"
 
@@ -184,4 +185,97 @@ func TestDemoTenantsHangTheTravelFlatOnEinzelbetreuungOnly(t *testing.T) {
 		}
 	}
 	check("after the backfill of a tenant seeded before the flat existed")
+}
+
+// TestBackfillAddsThePlanningDemo gives a tenant seeded before the planning
+// board the tours, open demand, household agreement and particulars, and does
+// it once: a second run changes nothing, so a planner's edits survive deploys.
+func TestBackfillAddsThePlanningDemo(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL is unset")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := Run(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := db.WithActor(ctx, tx, db.Actor{Channel: "system", Job: "Demodaten"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seeded as before the planning board: nothing of it, and one carer with an
+	// empty plan, a minijob of 12 weekly hours.
+	r, ok, err := loadRoster(ctx, tx, specs[0], 0)
+	if err != nil || !ok {
+		t.Fatalf("roster of %s: found %v, error %v", specs[0].Slug, ok, err)
+	}
+	thin := r.employees[8]
+	for _, stmt := range []string{
+		`DELETE FROM client_care_slots WHERE tenant_id=$1`,
+		`DELETE FROM client_addon_prices WHERE tenant_id=$1`,
+		`UPDATE clients SET care_hints='' WHERE tenant_id=$1`,
+		`UPDATE visits SET team_hint='', team_hint_by=NULL, team_hint_at=NULL WHERE tenant_id=$1`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, r.tenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stmt := range []string{
+		`DELETE FROM trips WHERE visit_id IN (SELECT id FROM visits WHERE employee_id=$1)`,
+		`DELETE FROM visits WHERE employee_id=$1`,
+		`DELETE FROM assignments WHERE employee_id=$1`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, thin.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	counts := func() (slots, agreements, hints, series int) {
+		t.Helper()
+		if err := tx.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM client_care_slots WHERE tenant_id=$1),
+			       (SELECT count(*) FROM client_addon_prices WHERE tenant_id=$1 AND amount_cents < 500 AND note <> ''),
+			       (SELECT count(*) FROM visits WHERE tenant_id=$1 AND team_hint LIKE '%Arztfahrt%')
+			       + (SELECT count(*) FROM clients WHERE tenant_id=$1 AND care_hints <> ''),
+			       (SELECT count(*) FROM assignments WHERE tenant_id=$1)`, r.tenantID).Scan(&slots, &agreements, &hints, &series); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	for range 2 {
+		if err := backfillPlanningDemo(ctx, tx); err != nil {
+			t.Fatal(err)
+		}
+		if slots, agreements, hints, _ := counts(); slots != len(demandDefs) || agreements != 1 || hints != 2 {
+			t.Fatalf("%d slots, %d agreements, %d particulars; want %d, 1 and 2", slots, agreements, hints, len(demandDefs))
+		}
+	}
+	_, _, _, once := counts()
+	if err := backfillPlanningDemo(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, again := counts(); again != once {
+		t.Fatalf("a further run changed the series from %d to %d", once, again)
+	}
+
+	var weekly float64
+	var upcoming int
+	if err := tx.QueryRow(ctx, `
+		SELECT (SELECT COALESCE(SUM(extract(epoch FROM end_time-start_time)/3600/interval_weeks), 0) FROM assignments WHERE employee_id=$1),
+		       (SELECT count(*) FROM visits WHERE employee_id=$1 AND planned_start >= now())`, thin.ID).Scan(&weekly, &upcoming); err != nil {
+		t.Fatal(err)
+	}
+	if want := weeklyGoal(8, thin.Weekly); math.Abs(weekly-want) > 0.01 || upcoming == 0 {
+		t.Fatalf("carer plans %.2f weekly hours with %d upcoming visits, want %.2f and some", weekly, upcoming, want)
+	}
 }
