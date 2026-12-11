@@ -75,14 +75,14 @@ class _Entry extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _mark(),
+        _mark(context),
         const SizedBox(width: AppSpacing.xs),
-        Text(entry.label, style: AppText.small),
+        Text(entry.label, style: context.smallText),
       ],
     );
   }
 
-  Widget _mark() {
+  Widget _mark(BuildContext context) {
     final color = entry._color;
     switch (entry._mark) {
       case _Mark.dot:
@@ -113,7 +113,7 @@ class _Entry extends StatelessWidget {
           decoration: BoxDecoration(color: color, borderRadius: AppRadius.sm),
           child: Text(
             entry._letter!,
-            style: AppText.label.copyWith(color: Colors.white),
+            style: context.labelText.copyWith(color: context.colors.onAccent),
           ),
         );
       case _Mark.outlinedBadge:
@@ -127,7 +127,7 @@ class _Entry extends StatelessWidget {
           ),
           child: Text(
             entry._letter!,
-            style: AppText.label.copyWith(color: color),
+            style: context.labelText.copyWith(color: color),
           ),
         );
     }

@@ -552,9 +552,7 @@ List<Widget> visitCorrectionRows(Visit visit) {
   return [
     if (visit.status == 'cancelled' || visit.status == 'missed')
       InfoRow(
-        label: visit.suspended
-            ? 'Ausgesetzt'
-            : visitStatusStyle(visit.status).label,
+        label: visit.suspended ? 'Ausgesetzt' : visitStatusLabel(visit.status),
         value: visit.cancelledBy == 'client' && visit.shortNotice
             ? '${visit.statusReason} (Ausfall, ${visit.outageMinutes} Minuten)'
             : visit.statusReason,

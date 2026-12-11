@@ -101,7 +101,7 @@ class _StepperBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: AppSpacing.sm),
               child: Text(
                 text,
-                style: AppText.label,
+                style: context.labelText,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -212,7 +212,7 @@ class FilterDropdown extends StatelessWidget {
           ),
           border: OutlineInputBorder(
             borderRadius: AppRadius.md,
-            borderSide: const BorderSide(color: NahbarColors.border),
+            borderSide: BorderSide(color: context.colors.border),
           ),
         ),
         child: DropdownButtonHideUnderline(
@@ -220,7 +220,7 @@ class FilterDropdown extends StatelessWidget {
             isExpanded: true,
             isDense: true,
             value: options.containsKey(value) ? value : '',
-            style: const TextStyle(fontSize: 13, color: NahbarColors.ink),
+            style: TextStyle(fontSize: 13, color: context.colors.ink),
             items: [
               const DropdownMenuItem(value: '', child: Text('Alle')),
               for (final entry in options.entries)

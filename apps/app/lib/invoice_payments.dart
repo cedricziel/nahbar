@@ -120,7 +120,7 @@ class _PaymentDialogState extends State<PaymentDialog>
         Text(
           '${invoice.title} · ${euro(invoice.openCents, precise: true)} offen '
           'von ${euro(invoice.totalCents, precise: true)}',
-          style: AppText.small,
+          style: context.smallText,
         ),
         textField(
           _amount,
@@ -155,9 +155,9 @@ class _PaymentDialogState extends State<PaymentDialog>
             }
           }),
           title: const Text('Kostenträger hat gekürzt'),
-          subtitle: const Text(
+          subtitle: Text(
             'Die Kürzung mindert die Forderung und den Budgetverbrauch.',
-            style: AppText.small,
+            style: context.smallText,
           ),
         ),
         if (_withCut) ...[
@@ -172,9 +172,9 @@ class _PaymentDialogState extends State<PaymentDialog>
             'Grund der Kürzung',
             errorText: fieldError('reason'),
           ),
-          const Text(
+          Text(
             'Bitte keine Gesundheitsdaten eintragen.',
-            style: AppText.small,
+            style: context.smallText,
           ),
         ],
       ],
@@ -236,14 +236,14 @@ class InvoicePaymentsCard extends StatelessWidget {
                       children: [
                         Text(
                           '${p.label} · ${dateDe(p.date)}',
-                          style: AppText.label.copyWith(
-                            color: NahbarColors.ink,
+                          style: context.labelText.copyWith(
+                            color: context.colors.ink,
                           ),
                         ),
                         if (p.details.isNotEmpty)
                           Text(
                             p.details,
-                            style: AppText.small,
+                            style: context.smallText,
                             overflow: TextOverflow.ellipsis,
                           ),
                       ],
@@ -251,7 +251,9 @@ class InvoicePaymentsCard extends StatelessWidget {
                   ),
                   Text(
                     euro(p.amountCents, precise: true),
-                    style: AppText.label.copyWith(color: NahbarColors.ink),
+                    style: context.labelText.copyWith(
+                      color: context.colors.ink,
+                    ),
                   ),
                   if (canDelete)
                     IconButton(
@@ -279,15 +281,15 @@ class _Amount extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: AppText.small)),
+        Expanded(child: Text(label, style: context.smallText)),
         Text(
           euro(cents, precise: true),
           style: strong
-              ? AppText.label.copyWith(
-                  color: NahbarColors.teal,
+              ? context.labelText.copyWith(
+                  color: context.colors.teal,
                   fontWeight: FontWeight.w800,
                 )
-              : AppText.label.copyWith(color: NahbarColors.ink),
+              : context.labelText.copyWith(color: context.colors.ink),
         ),
       ],
     ),

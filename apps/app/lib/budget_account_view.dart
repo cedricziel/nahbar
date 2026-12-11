@@ -15,8 +15,8 @@ class BudgetAccountView extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = client.account;
     final color = client.budgetPercent >= 80
-        ? NahbarColors.amber
-        : NahbarColors.teal;
+        ? context.colors.amber
+        : context.colors.teal;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -29,7 +29,7 @@ class BudgetAccountView extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           '${euro(client.usedCents, precise: true)} erbracht, noch nicht abgerechnet',
-          style: AppText.small,
+          style: context.smallText,
         ),
         if (account.forecast case final forecast?) ...[
           const SizedBox(height: 10),
@@ -81,7 +81,7 @@ class _ForecastCard extends StatelessWidget {
           : 'Prognose Jahresende: ${euro(forecast.restCents, precise: true)} übrig',
       value: euroSigned(forecast.restCents, precise: true),
       icon: forecast.falls ? Icons.warning_amber_rounded : Icons.trending_up,
-      color: forecast.falls ? NahbarColors.rose : NahbarColors.green,
+      color: forecast.falls ? context.colors.rose : context.colors.green,
       warning: forecast.falls,
       footnote:
           'Geplant bis 31.12.: ${euro(forecast.plannedCents, precise: true)}',
@@ -101,14 +101,14 @@ class _Line extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Text(label, style: AppText.small)),
+        Expanded(child: Text(label, style: context.smallText)),
         const SizedBox(width: 8),
         Flexible(
           flex: 2,
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: AppText.label.copyWith(color: NahbarColors.ink),
+            style: context.labelText.copyWith(color: context.colors.ink),
           ),
         ),
       ],
