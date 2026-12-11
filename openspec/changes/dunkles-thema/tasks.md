@@ -9,11 +9,11 @@ Abhängigkeiten:
 
 ## 1. Farbrollen und dunkles Thema
 
-- [ ] 1.1 `NahbarPalette` als `ThemeExtension` mit allen Rollen aus `design.md`, Instanzen `light` und `dark`, `context.colors`; `buildNahbarTheme(Brightness)` setzt `ColorScheme`, Eingabefelder, Knöpfe und Snackbar aus der Palette statt aus `Colors.white`; Verifikation: Widget-Test baut beide Themen und findet die Erweiterung mit den Startwerten aus `design.md`
-- [ ] 1.2 `test/theme_contrast_test.dart` mit WCAG-2.1-Rechnung; die drei Korrekturen im hellen Thema (`amber` `#A14A06`, `green` `#137238`, `muted` `#5F6C66`); Verifikation: Szenarien „Warnung auf weichem Grund im hellen Thema“, „Gedämpfter Text im dunklen Thema“ und „Zu schwache neue Farbe“ (lokale Probe mit 3,8 : 1, nicht committet) verhalten sich wie beschrieben
-- [ ] 1.3 `AppText` ohne feste Farben; `small` und `label` holen `muted` über die Textthemen; Verifikation: bestehende Widget-Tests bleiben grün, `grep -n NahbarColors lib/theme.dart` zeigt keine Verwendung in `AppText`
-- [ ] 1.4 Lint-Regeln `static colour tokens` (682) und `material colour constants` (104) in `test/design_system_lint_test.dart`, `colour literals` (12) verweist auf `context.colors`; Skill `ui-components` nennt die Farbrollen; Verifikation: Szenario „Neue feste Farbe“ als lokale Probe (nicht committet) scheitert, der echte Stand besteht
-- [ ] 1.5 `darkThemeReleased = false`; `MaterialApp` bekommt `darkTheme`, erzwingt aber `ThemeMode.light`; Verifikation: Widget-Test mit Plattformhelligkeit dunkel zeigt weiterhin das helle Thema
+- [x] 1.1 `NahbarPalette` als `ThemeExtension` mit allen Rollen aus `design.md`, Instanzen `light` und `dark`, `context.colors`; `buildNahbarTheme(Brightness)` setzt `ColorScheme`, Eingabefelder, Knöpfe und Snackbar aus der Palette statt aus `Colors.white`; Verifikation: Widget-Test baut beide Themen und findet die Erweiterung mit den Startwerten aus `design.md`
+- [x] 1.2 `test/theme_contrast_test.dart` mit WCAG-2.1-Rechnung; die drei Korrekturen im hellen Thema (`amber` `#A14A06`, `green` `#137238`, `muted` `#5F6C66`); Verifikation: Szenarien „Warnung auf weichem Grund im hellen Thema“, „Gedämpfter Text im dunklen Thema“ und „Zu schwache neue Farbe“ (lokale Probe mit 3,8 : 1, nicht committet) verhalten sich wie beschrieben
+- [ ] 1.3 `AppText` ohne feste Farben (`navGroup` ist erledigt; `small` und `label` behalten `muted` bis zu 4.3, weil sie an 395 Stellen stehen: jeder Slice stellt seine Dateien auf `context.smallText` und `context.labelText` um, 4.3 löscht die festen Stile); Verifikation: bestehende Widget-Tests bleiben grün, `grep -n NahbarColors lib/theme.dart` zeigt keine Verwendung in `AppText`
+- [x] 1.4 Lint-Regeln `static colour tokens` (682) und `material colour constants` (104) in `test/design_system_lint_test.dart`, `colour literals` (12) verweist auf `context.colors`; Skill `ui-components` nennt die Farbrollen; Verifikation: Szenario „Neue feste Farbe“ als lokale Probe (nicht committet) scheitert, der echte Stand besteht
+- [x] 1.5 `darkThemeReleased = false`; `MaterialApp` bekommt `darkTheme`, erzwingt aber `ThemeMode.light`; Verifikation: Widget-Test mit Plattformhelligkeit dunkel zeigt weiterhin das helle Thema
 
 ## 2. Wahl der Darstellung
 
