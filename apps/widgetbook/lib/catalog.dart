@@ -12,6 +12,7 @@ import 'use_cases/planning_board/planning_board.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
 import 'use_cases/search_select/search_select.dart';
 import 'use_cases/series_rhythm_fields/series_rhythm_fields.dart';
+import 'use_cases/utilization_chart/utilization_chart.dart';
 import 'use_cases/widgets/avatar.dart';
 import 'use_cases/widgets/care_level_chip.dart';
 import 'use_cases/widgets/cell.dart';
@@ -86,6 +87,7 @@ final List<WidgetbookNode> catalog = [
   home('care_slot_list.dart', [careSlotList()]),
   home('day_timeline.dart', [dayTimeline()]),
   home('day_review_table.dart', [sollIstTable()]),
+  home('utilization_chart.dart', [utilizationChart()]),
   home('year_planner.dart', [yearPlanner()]),
   home('planning_board.dart', [
     planningBoard(),

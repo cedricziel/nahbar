@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +7,7 @@ import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../two_weeks_model.dart';
+import '../utilization_chart.dart';
 import '../utilization_model.dart';
 import '../widgets.dart';
 import 'planning_board_page.dart';
@@ -275,10 +275,7 @@ class _UtilizationPageState extends State<UtilizationPage> {
                 StatusChip('Über 100 %', NahbarColors.rose),
               ],
             ),
-            child: SizedBox(
-              height: 250,
-              child: _UtilizationChart(employees: rows),
-            ),
+            child: SizedBox(height: 250, child: UtilizationChart(rows: rows)),
           ),
           const SizedBox(height: 16),
           SectionCard(
@@ -489,110 +486,6 @@ class _DetailLists extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _UtilizationChart extends StatelessWidget {
-  const _UtilizationChart({required this.employees});
-  final List<UtilizationRow> employees;
-
-  @override
-  Widget build(BuildContext context) {
-    return BarChart(
-      BarChartData(
-        maxY: 120,
-        minY: 0,
-        alignment: BarChartAlignment.spaceAround,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: 30,
-          getDrawingHorizontalLine: (v) =>
-              const FlLine(color: NahbarColors.border, strokeWidth: 1),
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 32,
-              interval: 30,
-              getTitlesWidget: (v, m) => Text(
-                '${v.toInt()}',
-                style: const TextStyle(fontSize: 10, color: NahbarColors.muted),
-              ),
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 26,
-              getTitlesWidget: (v, m) {
-                final i = v.toInt();
-                if (i < 0 || i >= employees.length)
-                  return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Text(
-                    employees[i].firstName,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: NahbarColors.muted,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => NahbarColors.tealDark,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                BarTooltipItem(
-                  '${employees[groupIndex].name}\n${hours(rod.toY)}',
-                  const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-          ),
-        ),
-        barGroups: [
-          for (var i = 0; i < employees.length; i++)
-            BarChartGroupData(
-              x: i,
-              barsSpace: 4,
-              barRods: [
-                BarChartRodData(
-                  toY: employees[i].plannedHours,
-                  width: 10,
-                  color: NahbarColors.teal.withValues(alpha: 0.2),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(4),
-                  ),
-                ),
-                BarChartRodData(
-                  toY: employees[i].actualHours,
-                  width: 10,
-                  color: NahbarColors.teal,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(4),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
     );
   }
 }

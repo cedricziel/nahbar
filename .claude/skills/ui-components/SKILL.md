@@ -69,6 +69,7 @@ and consolidate any copy into the shared implementation.
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values                               |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list                       |
+| `UtilizationChart`                                | `utilization_chart.dart` | Plan (light) and Ist (dark) hours per carer as paired bars on a 0–120 axis, Ist amber when under- and rose when over-utilized; `showPlan` adds the plan to the tooltip, `limit` keeps the first carers, no rows shows a short note. The dashboard and the monthly utilization use it |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in

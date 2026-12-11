@@ -14,6 +14,7 @@ const shownBy = {
   'QuickPick': 'QuickPickChips',
   'CareSlotDraft': 'CareSlotList',
   'LegendEntry': 'Legend',
+  'DropBar': 'PlanningBoard',
 };
 
 /// Fewer identifiers than this mean the table format was not recognised.

@@ -71,6 +71,13 @@ const _rules = [
     ['lib/legend.dart'],
   ),
   _Rule(
+    'screen-local bar charts',
+    r'\bBarChart\s*\(',
+    'UtilizationChart from utilization_chart.dart',
+    0,
+    ['lib/utilization_chart.dart'],
+  ),
+  _Rule(
     'direct date pickers',
     r'\bshowDatePicker\s*\(',
     'DateField from date_time_fields.dart',
@@ -144,7 +151,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    272,
+    265,
     ['lib/theme.dart'],
   ),
   _Rule(
