@@ -70,7 +70,8 @@ const openDemandSlotsSQL = `
 	  AND cl.start_date <= $2::date + 6 AND (cl.end_date IS NULL OR cl.end_date >= $2::date)
 	ORDER BY cl.last_name, cl.first_name, cl.id, s.position`
 
-// openDemandSeriesSQL lists the active series that run in the week. A double
+// openDemandSeriesSQL lists the active series that run in the week. A series
+// that ends before it starts, as an exit leaves it, runs never. A double
 // staffing is the series of one staffing pair, which count together as one
 // planned series with as many carers as the pair has series in the week.
 const openDemandSeriesSQL = `
@@ -80,7 +81,7 @@ const openDemandSeriesSQL = `
 	       a.care_slot_id::text, to_char(a.start_time, 'HH24:MI')
 	FROM assignments a
 	WHERE a.tenant_id=$1 AND a.active
-	  AND a.valid_from <= $2::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= $2::date)
+	  AND a.valid_from <= $2::date + 6 AND (a.valid_to IS NULL OR a.valid_to >= GREATEST($2::date, a.valid_from))
 	  AND ($3 = '' OR a.client_id::text = $3)`
 
 // plannedSeries is what a series, or the series of a staffing pair, plans per
