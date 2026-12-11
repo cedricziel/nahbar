@@ -265,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    65,
+    64,
     [],
   ),
   _Rule(

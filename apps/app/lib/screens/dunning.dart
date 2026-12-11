@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../buttons.dart';
 import '../models.dart';
+import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -38,10 +42,9 @@ class _DunningPageState extends State<DunningPage> {
   @override
   Widget build(BuildContext context) {
     final overdue = appState.dunningItems;
-    final shown = overdue.where(_filter.matches).toList();
     final term = appState.billing.paymentTermDays;
-    final total = overdue.fold<int>(0, (s, i) => s + i.totalCents);
-    final fees = overdue.fold<int>(0, (s, i) => s + i.feesCents);
+    final total = _totalCents(overdue);
+    final fees = _feesCents(overdue);
     final level1 = overdue.where((i) => i.level == 1).length;
     final level2 = overdue.where((i) => i.level == 2).length;
     final level3 = overdue.where((i) => i.level == 3).length;
@@ -63,10 +66,6 @@ class _DunningPageState extends State<DunningPage> {
             subtitle:
                 '${overdue.length} überfällige Rechnungen · Zahlungserinnerung und Mahnstufen',
             actions: [
-              ExportButton(
-                label: 'Mahnliste',
-                file: shown.isEmpty ? null : () => _dunningCsv(shown),
-              ),
               FilledButton.icon(
                 onPressed:
                     appState.can('mahnungen.erstellen') &&
@@ -139,74 +138,48 @@ class _DunningPageState extends State<DunningPage> {
             ),
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final filter in _BlockFilter.values)
-                StatusChip.filter(
-                  filter.label,
-                  context.colors.teal,
-                  selected: _filter == filter,
-                  onSelected: (_) => setState(() => _filter = filter),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SectionCard(
-            title: 'Überfällige Rechnungen',
-            table: true,
-            tableMinWidth: 1040,
-            mobileChild: _MobileDunningList(invoices: shown),
-            subtitle: 'Nach Tagen überfällig sortiert',
-            action: Row(
-              children: [
-                StatusChip('Erinnerung', context.colors.amber),
-                SizedBox(width: 6),
-                StatusChip('1. Mahnung', context.colors.rose),
-                SizedBox(width: 6),
-                StatusChip('2. Mahnung', context.colors.violet),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colors.paper,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      Cell(Text('RECHNUNG', style: context.labelText)),
-                      Cell(Text('KUNDE', style: context.labelText), flex: 2),
-                      Cell(
-                        Text('KOSTENTRÄGER', style: context.labelText),
-                        flex: 2,
+          SizedBox(
+            height: math.max(520, MediaQuery.sizeOf(context).height * 0.85),
+            child: NahbarTable<DunningItem>(
+              title: 'Überfällige Rechnungen',
+              subtitle: 'Nach Tagen überfällig sortiert',
+              minTableWidth: 1040,
+              rows: overdue,
+              initialSort: 'days',
+              initialAscending: false,
+              pageFilter: _filter.matches,
+              pageFilters: [
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final filter in _BlockFilter.values)
+                      StatusChip.filter(
+                        filter.label,
+                        context.colors.teal,
+                        selected: _filter == filter,
+                        onSelected: (_) => setState(() => _filter = filter),
                       ),
-                      Cell(Text('FÄLLIG', style: context.labelText)),
-                      Cell(Text('TAGE', style: context.labelText)),
-                      Cell(Text('BETRAG', style: context.labelText)),
-                      Cell(Text('MAHNSTUFE', style: context.labelText)),
-                      SizedBox(width: 130),
-                    ],
-                  ),
+                  ],
                 ),
-                for (final inv in shown) _DunningRow(invoice: inv),
-                if (shown.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(30),
-                    child: Text(
-                      overdue.isEmpty
-                          ? 'Keine überfälligen Rechnungen.'
-                          : 'Keine Rechnung in dieser Auswahl.',
-                      style: context.smallText,
-                    ),
-                  ),
               ],
+              columns: _columns,
+              summary: (rows) => [
+                _countText(rows),
+                euro(_totalCents(rows)),
+                '${euro(_feesCents(rows))} Gebühren',
+              ],
+              empty: EmptyState(
+                icon: Icons.gavel_outlined,
+                title: overdue.isEmpty
+                    ? 'Keine überfälligen Rechnungen.'
+                    : 'Keine Rechnung in dieser Auswahl.',
+                message: overdue.isEmpty
+                    ? 'Sobald eine Rechnung das Zahlungsziel überschreitet, erscheint sie hier.'
+                    : 'Setze einen Filter zurück, um mehr Rechnungen zu sehen.',
+              ),
+              exportLabel: 'Mahnliste',
+              export: _dunningCsv,
             ),
           ),
           const SizedBox(height: 16),
@@ -347,120 +320,130 @@ Future<void> _startRun(BuildContext context) async {
   }
 }
 
-class _DunningRow extends StatelessWidget {
-  const _DunningRow({required this.invoice});
-  final DunningItem invoice;
+String _countText(List<DunningItem> rows) =>
+    rows.length == 1 ? '1 Rechnung' : '${rows.length} Rechnungen';
 
-  @override
-  Widget build(BuildContext context) {
-    final color = _levelColor(context, invoice.level);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.colors.border)),
+int _totalCents(List<DunningItem> rows) =>
+    rows.fold(0, (sum, i) => sum + i.totalCents);
+
+int _feesCents(List<DunningItem> rows) =>
+    rows.fold(0, (sum, i) => sum + i.feesCents);
+
+/// The columns of the overdue invoices. The narrow layout shows them as one
+/// card per invoice, with the action buttons last.
+final _columns = <NahbarTableColumn<DunningItem>>[
+  NahbarTableColumn(
+    id: 'number',
+    label: 'Rechnung',
+    summary: _countText,
+    compare: (a, b) => a.number.compareTo(b.number),
+    cell: (context, i) => Text(
+      i.number,
+      style: context.smallText.copyWith(fontWeight: FontWeight.w700),
+    ),
+  ),
+  NahbarTableColumn(
+    id: 'client',
+    label: 'Kunde',
+    flex: 2,
+    compare: (a, b) => a.clientName.compareTo(b.clientName),
+    filterValue: (i) => i.clientName,
+    cell: (context, i) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.xs,
+      children: [
+        Text(
+          i.clientName,
+          style: context.smallText.copyWith(fontWeight: FontWeight.w600),
+        ),
+        if (i.block case final block?)
+          StatusChip(block.label, context.colors.blue),
+      ],
+    ),
+  ),
+  NahbarTableColumn(
+    id: 'payer',
+    label: 'Kostenträger',
+    flex: 2,
+    compare: (a, b) => a.payerName.compareTo(b.payerName),
+    filterValue: (i) => i.payerName,
+    cell: (context, i) => Text(
+      i.payerLine,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.smallText,
+    ),
+  ),
+  NahbarTableColumn(
+    id: 'due',
+    label: 'Fällig',
+    compare: (a, b) => a.dueDate.compareTo(b.dueDate),
+    cell: (context, i) => Text(dateDe(i.dueDate), style: context.smallText),
+  ),
+  NahbarTableColumn(
+    id: 'days',
+    label: 'Tage',
+    compare: (a, b) => a.daysOverdue.compareTo(b.daysOverdue),
+    cell: (context, i) => Text(
+      '${i.daysOverdue}',
+      style: AppText.body.copyWith(
+        fontWeight: FontWeight.w800,
+        color: _levelColor(context, i.level),
       ),
-      child: Row(
-        children: [
-          Cell(
-            Text(
-              invoice.number,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  invoice.clientName,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  'Fällig ${dateDe(invoice.dueDate)}',
-                  style: TextStyle(fontSize: 10.5, color: context.colors.muted),
-                ),
-                if (invoice.blocked)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: StatusChip(
-                      invoice.block!.label,
-                      context.colors.blue,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Text(
-              invoice.payerLine,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          Cell(
-            Text(dateDe(invoice.dueDate), style: const TextStyle(fontSize: 12)),
-          ),
-          Cell(
-            Text(
-              '${invoice.daysOverdue}',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-          ),
-          Cell(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  euro(invoice.totalCents),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (invoice.feesCents > 0)
-                  Text(
-                    '+ ${euro(invoice.feesCents)} Gebühr',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      color: context.colors.muted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Cell(StatusChip(invoice.levelLabel, color)),
-          SizedBox(
-            width: 130,
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: _canEscalate(invoice)
-                      ? () => _showReminder(context, invoice)
-                      : null,
-                  child: Text(
-                    invoice.actionLabel,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                ),
-                DunningLetterButton(item: invoice),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    ),
+  ),
+  NahbarTableColumn(
+    id: 'amount',
+    label: 'Betrag',
+    summary: (rows) {
+      final fees = _feesCents(rows);
+      final total = euro(_totalCents(rows));
+      return fees == 0 ? total : '$total\n+ ${euro(fees)} Gebühren';
+    },
+    compare: (a, b) => a.totalCents.compareTo(b.totalCents),
+    cell: (context, i) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          euro(i.totalCents),
+          style: context.smallText.copyWith(fontWeight: FontWeight.w700),
+        ),
+        if (i.feesCents > 0)
+          Text('+ ${euro(i.feesCents)} Gebühr', style: context.smallText),
+      ],
+    ),
+  ),
+  NahbarTableColumn(
+    id: 'level',
+    label: 'Mahnstufe',
+    compare: (a, b) => a.level.compareTo(b.level),
+    filterValue: (i) => '${i.level}',
+    filterOptions: const {
+      '0': 'Überfällig',
+      '1': 'Erinnerung',
+      '2': '1. Mahnung / 2. Erinnerung',
+      '3': '2. Mahnung / 3. Erinnerung',
+    },
+    cell: (context, i) =>
+        StatusChip(i.levelLabel, _levelColor(context, i.level)),
+  ),
+  NahbarTableColumn(
+    id: 'actions',
+    label: '',
+    width: 150,
+    cell: (context, i) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppButton.tertiary(
+          label: i.actionLabel,
+          size: ButtonSize.small,
+          onPressed: _canEscalate(i) ? () => _showReminder(context, i) : null,
+        ),
+        DunningLetterButton(item: i),
+      ],
+    ),
+  ),
+];
 
 /// Downloads the letter of the level an invoice has reached. Letters exist
 /// only on the server, so the demo mode and level 0 show no button.
@@ -475,10 +458,10 @@ class DunningLetterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = state ?? appState;
     if (!app.connected || item.level < 1) return const SizedBox.shrink();
-    return IconButton(
+    return AppIconButton(
       tooltip: 'Mahnschreiben als PDF',
-      visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+      icon: Icons.picture_as_pdf_outlined,
+      size: ButtonSize.small,
       onPressed: () => runApiAction(
         context,
         () => app.download(
@@ -693,103 +676,6 @@ class _DunningEvent extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MobileDunningList extends StatelessWidget {
-  const _MobileDunningList({required this.invoices});
-  final List<DunningItem> invoices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final inv in invoices)
-          MobileCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        inv.number,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${inv.daysOverdue} Tage',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: context.colors.rose,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  inv.clientName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(inv.payerLine, style: context.smallText),
-                if (inv.blocked)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: StatusChip(inv.block!.label, context.colors.blue),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          text: euro(inv.totalCents),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          children: [
-                            if (inv.feesCents > 0)
-                              TextSpan(
-                                text: ' + ${euro(inv.feesCents)}',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w400,
-                                  color: context.colors.muted,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _canEscalate(inv)
-                          ? () => _showReminder(context, inv)
-                          : null,
-                      child: Text(
-                        inv.actionLabel,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                    DunningLetterButton(item: inv),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
