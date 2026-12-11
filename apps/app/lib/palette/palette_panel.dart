@@ -33,7 +33,7 @@ Future<void> openPalette(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Befehlspalette schließen',
-      barrierColor: Colors.black38,
+      barrierColor: context.colors.scrim,
       transitionDuration: const Duration(milliseconds: 120),
       pageBuilder: (_, _, _) => PalettePanel(
         index: paletteIndexer.index,
@@ -52,10 +52,15 @@ Future<void> openPalette(
 }
 
 /// [text] with the characters in [spans] set in bold, in the accent colour.
-Text highlighted(String text, List<Span> spans, TextStyle style) {
+Text highlighted(
+  BuildContext context,
+  String text,
+  List<Span> spans,
+  TextStyle style,
+) {
   final marked = style.copyWith(
     fontWeight: FontWeight.w800,
-    color: NahbarColors.teal,
+    color: context.colors.teal,
   );
   final parts = <TextSpan>[];
   var at = 0;
@@ -277,7 +282,7 @@ class _PalettePanelState extends State<PalettePanel> {
                         padding: const EdgeInsets.all(24),
                         child: Semantics(
                           liveRegion: true,
-                          child: Text(_emptyText, style: AppText.small),
+                          child: Text(_emptyText, style: context.smallText),
                         ),
                       )
                     else
@@ -297,7 +302,7 @@ class _PalettePanelState extends State<PalettePanel> {
                                   ),
                                   child: Text(
                                     group.title,
-                                    style: AppText.label,
+                                    style: context.labelText,
                                   ),
                                 ),
                                 for (final hit in group.hits)
@@ -329,7 +334,7 @@ class _PalettePanelState extends State<PalettePanel> {
             onTap: _showHits,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-              child: Text('← ${entry.item.title}', style: AppText.label),
+              child: Text('← ${entry.item.title}', style: context.labelText),
             ),
           ),
           for (final (i, action) in entry.item.actions.indexed)
@@ -352,10 +357,15 @@ class _PalettePanelState extends State<PalettePanel> {
           ? '${item.section.label}: ${item.title}'
           : '${item.section.label}: ${item.title}, ${item.detail}',
       icon: item.icon,
-      title: highlighted(item.title, hit.titleSpans, _titleStyle),
+      title: highlighted(context, item.title, hit.titleSpans, _titleStyle),
       detail: item.detail.isEmpty
           ? null
-          : highlighted(item.detail, hit.detailSpans, AppText.small),
+          : highlighted(
+              context,
+              item.detail,
+              hit.detailSpans,
+              context.smallText,
+            ),
     );
   }
 
@@ -377,11 +387,11 @@ class _PalettePanelState extends State<PalettePanel> {
       child: InkWell(
         onTap: () => _choose(position),
         child: Container(
-          color: active ? NahbarColors.tealSoft : null,
+          color: active ? context.colors.tealSoft : null,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: NahbarColors.muted),
+              Icon(icon, size: 20, color: context.colors.muted),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -446,13 +456,13 @@ class _KeyHint extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: BoxDecoration(
-            border: Border.all(color: NahbarColors.border),
+            border: Border.all(color: context.colors.border),
             borderRadius: BorderRadius.circular(5),
           ),
-          child: Text(keys, style: AppText.small),
+          child: Text(keys, style: context.smallText),
         ),
         const SizedBox(width: 6),
-        Text(label, style: AppText.small),
+        Text(label, style: context.smallText),
       ],
     );
   }

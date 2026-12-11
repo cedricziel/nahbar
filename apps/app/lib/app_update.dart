@@ -95,24 +95,26 @@ class _AppUpdateScopeState extends State<AppUpdateScope>
     return Column(
       children: [
         Material(
-          color: NahbarColors.teal,
+          color: context.colors.teal,
           child: SafeArea(
             bottom: false,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.system_update_alt, color: Colors.white),
+                  Icon(Icons.system_update_alt, color: context.colors.onAccent),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Eine neue Version von Nahbar ist da.',
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(color: context.colors.onAccent),
                     ),
                   ),
                   TextButton(
                     onPressed: widget.onReload,
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.colors.onAccent,
+                    ),
                     child: const Text('Neu laden'),
                   ),
                 ],

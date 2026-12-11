@@ -105,13 +105,13 @@ class _VoiceMemoPlayerState extends State<VoiceMemoPlayer> {
         ),
         Expanded(
           child: switch (_phase) {
-            _Phase.failed => const Text(
+            _Phase.failed => Text(
               'Das Sprachmemo konnte nicht abgespielt werden.',
-              style: TextStyle(color: NahbarColors.rose, fontSize: 12),
+              style: TextStyle(color: context.colors.rose, fontSize: 12),
             ),
-            _Phase.loading => const Text(
+            _Phase.loading => Text(
               'Sprachmemo wird geladen …',
-              style: AppText.small,
+              style: context.smallText,
             ),
             _ => Slider(
               value: length == null
@@ -129,7 +129,7 @@ class _VoiceMemoPlayerState extends State<VoiceMemoPlayer> {
             length == null
                 ? _clock(position)
                 : '${_clock(position)} / ${_clock(length)}',
-            style: AppText.small,
+            style: context.smallText,
           ),
       ],
     );
