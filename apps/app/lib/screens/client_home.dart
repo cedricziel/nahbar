@@ -301,7 +301,7 @@ class _ProofsState extends State<_Proofs> {
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _ProofChip(proof.status),
+                      StatusChip.proof(proof.status),
                       Text(
                         '${proof.signedVisits} von ${proof.visitCount} Einsätzen unterschrieben',
                         style: context.smallText,
@@ -331,30 +331,6 @@ class _ProofsState extends State<_Proofs> {
       );
     },
   );
-}
-
-class _ProofChip extends StatelessWidget {
-  const _ProofChip(this.status);
-  final ProofStatus status;
-
-  @override
-  Widget build(BuildContext context) => switch (status) {
-    ProofStatus.open => StatusChip(
-      status.label,
-      context.colors.amber,
-      soft: context.colors.amberSoft,
-    ),
-    ProofStatus.signed => StatusChip(
-      status.label,
-      context.colors.green,
-      soft: context.colors.greenSoft,
-    ),
-    ProofStatus.locked => StatusChip(
-      status.label,
-      context.colors.blue,
-      soft: context.colors.blueSoft,
-    ),
-  };
 }
 
 class _Invoices extends StatelessWidget {

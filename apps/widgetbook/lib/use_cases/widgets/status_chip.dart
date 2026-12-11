@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nahbar/care_proof_model.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -27,6 +28,12 @@ WidgetbookComponent statusChip() => component('StatusChip', [
   ),
   useCase('zweite Kraft fehlt', (_) => const StatusChip.partnerMissing()),
   useCase('ungeplant', (_) => const StatusChip.unplanned()),
+  useCase(
+    'Leistungsnachweis',
+    (_) => wrapped([
+      for (final status in ProofStatus.values) StatusChip.proof(status),
+    ]),
+  ),
   useCase('Filter', (_) => const _FilterChips()),
 ]);
 

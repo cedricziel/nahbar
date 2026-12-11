@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/care_proof_model.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
@@ -62,6 +63,53 @@ void main() {
                   .decoration
               as BoxDecoration;
       expect(soft.color, palette.amberSoft);
+    });
+
+    testWidgets('the proof chip names its state in the ${brightness.name} '
+        'theme', (tester) async {
+      await _pump(
+        tester,
+        brightness,
+        Column(
+          children: [for (final s in ProofStatus.values) StatusChip.proof(s)],
+        ),
+      );
+
+      Color? colorOf(ProofStatus status) =>
+          tester.widget<Text>(find.text(status.label)).style?.color;
+      expect(colorOf(ProofStatus.open), palette.amber);
+      expect(colorOf(ProofStatus.signed), palette.green);
+      expect(colorOf(ProofStatus.locked), palette.blue);
+      final soft =
+          tester
+                  .widget<Container>(
+                    find.ancestor(
+                      of: find.text(ProofStatus.signed.label),
+                      matching: find.byType(Container),
+                    ),
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(soft.color, palette.greenSoft);
+    });
+  }
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('proof chips fit at $width px', (tester) async {
+      tester.view.physicalSize = Size(width, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        Brightness.light,
+        Wrap(
+          spacing: 10,
+          children: [for (final s in ProofStatus.values) StatusChip.proof(s)],
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Unterschrieben'), findsOneWidget);
     });
   }
 }
