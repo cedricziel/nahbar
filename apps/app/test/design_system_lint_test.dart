@@ -71,6 +71,14 @@ const _rules = [
     ['lib/utilization_chart.dart'],
   ),
   _Rule(
+    'segmented buttons',
+    r'\bSegmentedButton<',
+    'ViewSwitch from filter_bar.dart for views of a page; the budget is the '
+        'form inputs (a choice inside a dialog or form)',
+    10,
+    ['lib/filter_bar.dart'],
+  ),
+  _Rule(
     'direct date pickers',
     r'\bshowDatePicker\s*\(',
     'DateField from date_time_fields.dart',
@@ -144,14 +152,14 @@ const _rules = [
     'static colour tokens',
     r'\bNahbarColors\.',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    719,
+    716,
     ['lib/theme.dart'],
   ),
   _Rule(
     'material colour constants',
     r'(?<![A-Za-z_])Colors\.(?!transparent\b)',
     'a role from context.colors (NahbarPalette in theme.dart)',
-    104,
+    101,
     ['lib/theme.dart'],
   ),
   _Rule(
