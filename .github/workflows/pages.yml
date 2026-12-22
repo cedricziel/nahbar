@@ -55,7 +55,7 @@ jobs:
           NO_MKDOCS_2_WARNING: "1"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.4"
           cache: true
       - name: Build the component catalog
         working-directory: apps/widgetbook
