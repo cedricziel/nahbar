@@ -172,6 +172,8 @@ func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	r.Use(otelhttp.NewMiddleware("http.server",
 		otelhttp.WithFilter(traced),
+		// Overrides the recorded query string: search terms are client names.
+		otelhttp.WithSpanOptions(trace.WithAttributes(semconv.URLQuery(""))),
 	))
 	r.Use(withRouteName)
 	r.Use(plainRequestID)
