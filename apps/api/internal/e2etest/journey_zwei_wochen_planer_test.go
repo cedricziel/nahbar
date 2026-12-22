@@ -116,7 +116,8 @@ func (w *planWorld) weekPair(t *testing.T) (weekA, weekB time.Time, workdays [3]
 	t.Helper()
 	now := time.Now().In(time.Local)
 	weekA = mondayOf(time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.Local)).AddDate(0, 0, 7)
-	if _, isoWeek := weekA.ISOWeek(); isoWeek%2 == 0 {
+	// Week 53 is odd but its week B, week 1, leads on to the next pair.
+	for _, isoWeek := weekA.ISOWeek(); isoWeek%2 == 0 || isoWeek == 53; _, isoWeek = weekA.ISOWeek() {
 		weekA = weekA.AddDate(0, 0, 7)
 	}
 	weekB = weekA.AddDate(0, 0, 7)
