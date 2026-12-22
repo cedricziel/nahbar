@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.4"
           cache: true
       - name: Analyzer plugin tests
         working-directory: tools/nahbar_lints
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.4"
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
@@ -135,7 +135,7 @@ jobs:
           cache-dependency-path: apps/api/go.sum
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.4"
           cache: true
       - name: UI stories in headless Chrome against a seeded API
         env:
@@ -160,7 +160,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python3 -m pip install PyYAML==6.0.4
+      - run: python3 -m pip install PyYAML==6.0.5
       - name: Every story has a screenshot or a stated reason
         run: make screens-check
   openspec:
