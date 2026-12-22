@@ -62,7 +62,8 @@ void main() {
     expect(visit.address, isNotEmpty);
 
     await openNextWeek(tester);
-    final row = find.widgetWithText(InkWell, visit.clientName);
+    // The client may have further visits that week; the earliest comes first.
+    final row = find.widgetWithText(InkWell, visit.clientName).first;
     await pumpUntilFound(tester, row);
     Finder onCard(String label) =>
         find.descendant(of: row, matching: find.text(label));
