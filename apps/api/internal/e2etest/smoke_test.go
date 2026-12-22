@@ -299,7 +299,8 @@ func (w *world) dayIsFree(t *testing.T, d time.Time) bool {
 const weekLimit = 2000
 
 // plan creates a one-day assignment in the first free hour between from and
-// to. It returns false when every hour conflicts.
+// to. It returns false when every hour conflicts. The API judges the request
+// on d, because a series creates visits only from 14 days before now.
 func (w *world) plan(t *testing.T, employeeID string, d time.Time, from, to int) bool {
 	t.Helper()
 	for hour := from; hour < to; hour++ {
@@ -307,7 +308,7 @@ func (w *world) plan(t *testing.T, employeeID string, d time.Time, from, to int)
 			"clientId": w.clientID, "employeeId": employeeID, "serviceTypeId": w.serviceTypeID,
 			"weekday": isoWeekday(d), "startTime": fmt.Sprintf("%02d:00", hour), "endTime": fmt.Sprintf("%02d:00", hour+1),
 			"validFrom": day(d), "validTo": day(d), "active": true, "notes": e2ePrefix + " " + w.run,
-		}, nil)
+		}, map[string]string{"X-Test-Now": d.Add(12 * time.Hour).Format(time.RFC3339)})
 		if res.status == http.StatusConflict {
 			t.Logf("plan %s %02d:00: %s", day(d), hour, res.body)
 			continue
