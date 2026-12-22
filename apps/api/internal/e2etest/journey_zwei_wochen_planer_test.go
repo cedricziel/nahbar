@@ -14,8 +14,7 @@ import (
 // The journey of the deploy milestone of the change zwei-wochen-planer (task
 // 3.1): Nicole plans a weekly and a 14-day series for Petra and sees her
 // unevenly distributed over week A and week B, adds a second 14-day series in
-// week B and the flag disappears. The pair of weeks lies within the 28 days a
-// series expands ahead, so it is derived from today. Petra and Nicole are E2E
+// week B and the flag disappears. Petra and Nicole are E2E
 // logins of an E2E team, so no demo employee or visit changes the numbers.
 // It carries no "Story:" tag: the scenarios are tagged on the tests of
 // internal/api.
@@ -46,7 +45,10 @@ func TestJourneyZweiWochenPlaner(t *testing.T) {
 			"startTime": "09:00", "endTime": fmt.Sprintf("%02d:00", 9+hours),
 			"validFrom": day(from), "validTo": day(weekB.AddDate(0, 0, 6)), "active": true, "notes": e2ePrefix,
 		}
-		created := nicole.must(t, http.StatusCreated, "POST", "/api/v1/assignments", body).object(t)
+		// Judged in week A, so both weeks lie within the 28 days a series expands ahead.
+		created := nicole.send(t, "POST", "/api/v1/assignments", body,
+			map[string]string{"X-Test-Now": weekA.Add(12 * time.Hour).Format(time.RFC3339)}).
+			expectStatus(t, http.StatusCreated).object(t)
 		// The series ends with the journey, not with the step that plans it.
 		journey.Cleanup(func() {
 			office.must(journey, http.StatusNoContent, "DELETE", "/api/v1/assignments/"+created["id"].(string), nil)
@@ -110,7 +112,7 @@ func TestJourneyZweiWochenPlaner(t *testing.T) {
 }
 
 // weekPair returns the Mondays of the nearest pair of an odd and an even week
-// that starts after the coming Monday and ends within the 28 days a series expands ahead,
+// that starts after the coming Monday,
 // and three weekdays on which neither week has a public holiday.
 func (w *planWorld) weekPair(t *testing.T) (weekA, weekB time.Time, workdays [3]int) {
 	t.Helper()
