@@ -13,7 +13,7 @@ Heute kennt Nahbar nur eine Erklärung am Kunden, ohne Budget. Einen Widerruf, z
 Die Änderung kommt in vier Schritten. Jeder Schritt bringt seinen Teil der Spezifikation mit.
 
 1. **Abtretungserklärung je Budget.** Entlastungsbetrag (§ 45b SGB XI), Verhinderungspflege (§ 39 SGB XI) und Umwandlungsanspruch (§ 45a SGB XI) haben je eine eigene Erklärung mit „gültig ab“ und „gültig bis“. Bestehende Abtretungen werden zu Papiererklärungen für den Entlastungsbetrag.
-2. **Text auf dem Leistungsnachweis aus den Stammdaten.** Der Text erscheint für jedes genutzte Budget mit gültiger Erklärung. Die Auswahl bei der Monatsunterschrift, ihre Voreinstellung und der Hinweis auf eine herausgenommene Abtretung entfallen. Bis zu diesem Schritt gilt die Auswahl weiter.
+2. **Text auf dem Leistungsnachweis aus den Stammdaten.** Der Text erscheint für jedes genutzte Budget mit gültiger Erklärung. Die Auswahl bei der Monatsunterschrift, ihre Voreinstellung und der Hinweis auf eine herausgenommene Abtretung entfallen. Unterschriebene und freigegebene Monate behalten ihre bisherige Zeile.
 3. **Digital unterschreiben.** Der Kunde unterschreibt die Erklärung im eigenen Zugang oder auf einem Gerät der Verwaltung. Nahbar hält den Ort der Unterschrift fest und liefert ein PDF.
 4. **Erklärungen auf der Kundenseite.** Die Verwaltung sieht je Budget Gültigkeit und Dokument, lädt Papiererklärungen hoch und trägt Widerrufe ein.
 

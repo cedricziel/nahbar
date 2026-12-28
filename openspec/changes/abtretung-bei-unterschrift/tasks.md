@@ -9,8 +9,8 @@
 
 ## 2. Text aus den Stammdaten
 
-- [ ] 2.1 Text je genutztem Budget auf dem Nachweis, festgeschrieben mit Unterschrift und Freigabe; Verifikation: Tests in `apps/api/internal/pdf` und `apps/api/internal/api`
-- [ ] 2.2 Auswahl, Voreinstellung und Hinweis in API, App und Komponentenkatalog entfernen; Verifikation: `client_home_test.dart` und `proofs_test.dart` bei 320 px und 1280 px
+- [x] 2.1 Text je genutztem Budget auf dem Nachweis, festgeschrieben mit Unterschrift und Freigabe; Verifikation: `care_proof_assignment_integration_test.go`, `proof_sheet_test.go` und `assignment_text_migration_test.go`
+- [x] 2.2 Auswahl, Voreinstellung und Hinweis in API, App und Komponentenkatalog entfernen; Verifikation: `client_home_test.dart` und `proofs_test.dart` bei 320 px und 1280 px
 
 ## 3. Digital unterschreiben
 
