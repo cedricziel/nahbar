@@ -6,6 +6,7 @@ import 'use_cases/buttons/app_button.dart';
 import 'use_cases/chat_composer/chat_composer.dart';
 import 'use_cases/chat_emoji/chat_emoji_picker.dart';
 import 'use_cases/chat_message/chat_message.dart';
+import 'use_cases/chat_new_room/chat_new_room.dart';
 import 'use_cases/chat_rooms/chat_rooms.dart';
 import 'use_cases/chat_timeline/chat_timeline.dart';
 import 'use_cases/chat_visit/chat_visit_card.dart';
@@ -126,6 +127,7 @@ final List<WidgetbookNode> catalog = [
   home('chat_message.dart', [chatMessage()]),
   home('chat_timeline.dart', [chatTimeline(), chatDivider(), chatRoomNote()]),
   home('chat_composer.dart', [chatComposer()]),
+  home('chat_new_room.dart', [newRoomDialog(), showNewRoomDialogCase()]),
   home('planning_board.dart', [
     planningBoard(),
     planningBoardList(),

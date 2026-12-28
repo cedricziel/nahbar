@@ -219,6 +219,7 @@ class MultiSearchSelect<T extends Object> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.labelOf,
+    this.fixed = const [],
     this.errorText,
   });
 
@@ -231,6 +232,10 @@ class MultiSearchSelect<T extends Object> extends StatelessWidget {
 
   /// Label of a chosen value that is not in [options]; defaults to its text.
   final String Function(T)? labelOf;
+
+  /// Labels of chips that are always part of the choice and cannot be removed,
+  /// shown before the chosen ones.
+  final List<String> fixed;
   final String? errorText;
 
   String _chipLabel(T value) =>
@@ -256,13 +261,14 @@ class MultiSearchSelect<T extends Object> extends StatelessWidget {
                   if (value != null) onChanged([...selected, value]);
                 },
         ),
-        if (selected.isNotEmpty)
+        if (fixed.isNotEmpty || selected.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Wrap(
               spacing: 6,
               runSpacing: 4,
               children: [
+                for (final label in fixed) Chip(label: Text(label)),
                 for (final value in selected)
                   InputChip(
                     label: Text(_chipLabel(value)),

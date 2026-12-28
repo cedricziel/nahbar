@@ -23,6 +23,7 @@ class ChatPerson {
     required this.id,
     required this.name,
     this.role,
+    this.roleKeys = const [],
     this.pseudonymised = false,
   });
 
@@ -33,6 +34,9 @@ class ChatPerson {
 
   /// The role beside the name, where it matters, e.g. „Teamleitung“.
   final String? role;
+
+  /// The roles the login holds; only a new room for certain roles needs them.
+  final List<String> roleKeys;
   final bool pseudonymised;
 }
 
@@ -294,4 +298,25 @@ class ChatVisitView {
   /// Null for a person who may not open the visit, as is [address].
   final String? client;
   final String? address;
+}
+
+/// A room a person wants to create.
+class ChatRoomDraft {
+  const ChatRoomDraft({
+    required this.name,
+    required this.membership,
+    this.purpose = '',
+    this.roleKeys = const [],
+    this.personIds = const [],
+  });
+
+  final String name;
+  final String purpose;
+  final ChatMembership membership;
+
+  /// Set for [ChatMembership.roles].
+  final List<String> roleKeys;
+
+  /// Set for [ChatMembership.people], the creator first.
+  final List<String> personIds;
 }
