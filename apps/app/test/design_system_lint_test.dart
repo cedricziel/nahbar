@@ -303,6 +303,7 @@ const _componentHomes = [
   'lib/chat_visit.dart',
   'lib/chat_emoji.dart',
   'lib/chat_message.dart',
+  'lib/chat_timeline.dart',
 ];
 
 int _count(_Rule rule) {

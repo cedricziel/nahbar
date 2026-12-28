@@ -42,11 +42,15 @@ class ChatMessage extends StatefulWidget {
     required this.message,
     this.actions = const ChatActions(),
     this.continued = false,
+    this.inThread = false,
   });
 
   final ChatMessageView message;
   final ChatActions actions;
   final bool continued;
+
+  /// Shown among the replies, where nothing leads further into them.
+  final bool inThread;
 
   @override
   State<ChatMessage> createState() => _ChatMessageState();
@@ -194,7 +198,7 @@ class _ChatMessageState extends State<ChatMessage> {
               },
             ),
           ),
-      if (_sent)
+      if (_sent && !widget.inThread)
         if (_actions.onOpenReplies case final reply?)
           MenuItemButton(
             leadingIcon: const Icon(Icons.reply),
@@ -286,7 +290,8 @@ class _ChatMessageState extends State<ChatMessage> {
             ),
         ],
         if (!_sent) _delivery(context),
-        if (message.replies case final replies?) _replies(context, replies),
+        if (message.replies case final replies? when !widget.inThread)
+          _replies(context, replies),
       ],
     );
   }
