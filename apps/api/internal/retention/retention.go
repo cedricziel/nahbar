@@ -205,6 +205,15 @@ func purgeTenant(ctx context.Context, pool *pgxpool.Pool, tenantID string, cutof
 	return res, err
 }
 
+// PurgeLocations removes the location data past its period in a transaction of
+// the caller, for work that writes trips of old days again.
+func PurgeLocations(ctx context.Context, tx pgx.Tx, tenantID string, now time.Time, days int) error {
+	if days <= 0 {
+		return nil
+	}
+	return purgeLocations(ctx, tx, tenantID, now.AddDate(0, 0, -days), &Result{})
+}
+
 func purgeLocations(ctx context.Context, tx pgx.Tx, tenantID string, cutoff time.Time, res *Result) (err error) {
 	res.Visits, err = exec(ctx, tx, `
 		UPDATE visits SET start_lat=NULL, start_lng=NULL, start_accuracy=NULL,

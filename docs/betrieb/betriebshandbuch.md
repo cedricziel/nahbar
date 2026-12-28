@@ -205,6 +205,17 @@ dc run --rm -v /pfad/datei.zip:/x.zip:ro addresses /app/addresses -file /x.zip  
 
 Gemessen am 28.12.2026 auf einem stark ausgelasteten Rechner: 90 MB Download, 106 Sekunden zum Laden, 341 MB Arbeitsspeicher, 112 MB in der Datenbank. Während des Austauschs belegt die Datenbank kurz etwa den doppelten Platz.
 
+### Positionen im Bestand nachtragen
+
+Der Befehl `/app/positions` sucht die Position aller Adressen mit dem Stand „offen“ und berechnet danach die offenen, automatisch ermittelten Fahrten neu. Führe ihn nach dem ersten Laden des Adressverzeichnisses aus. Bis dahin sind neue Fahrten zu bestehenden Adressen unvollständig.
+
+```bash
+dc exec api /app/positions           # Probelauf: zeigt Anzahlen, Kilometer und Beträge, ändert nichts
+dc exec api /app/positions -apply    # übernehmen
+```
+
+Starte beide Läufe außerhalb der Einsatzzeiten: Bis der Lauf eines Mandanten endet, können Check-ins und Änderungen an denselben Datensätzen warten. Sichere die Datenbank vor der Übernahme, sie lässt sich sonst nicht zurücknehmen. Fahrten in einer Abrechnung sowie korrigierte und verworfene Fahrten bleiben unverändert. Fahrten ohne bekannte Position werden unvollständig und zählen 0 km, bis das Büro die Position setzt oder die Fahrt korrigiert. Die Ausgabe enthält keine Namen und keine Adressen. Ein weiterer Lauf ändert nichts, solange Adressen und Routing gleich bleiben.
+
 ### Mandanten einrichten
 
 Der Befehl `/app/tenant` im API-Image legt Mandanten an, listet und ändert sie und rettet ausgesperrte Büro-Zugänge. Er braucht die Owner-Verbindung `MIGRATE_DATABASE_URL` und bricht ohne sie ab. Deshalb läuft er im Dienst `migrate`, nicht in `api`. Links zum Festlegen des Passworts zeigen auf `PUBLIC_BASE_URL` (oder `--base-url`). Auf Hive ist der Stack die TrueNAS-App `matthias`, das Compose-Projekt heißt `ix-matthias`:

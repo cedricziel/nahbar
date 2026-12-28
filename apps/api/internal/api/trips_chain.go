@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"matthias/api/internal/config"
 	"matthias/api/internal/travel"
 	"matthias/api/internal/zone"
 )
@@ -19,9 +20,11 @@ const (
 	maxAutoLegKm = 300.0
 )
 
-func (s *Server) tripCalculator() travel.Calculator {
-	calc := travel.Calculator{DetourFactor: s.cfg.RouteDetourFactor}
-	if base := strings.TrimSpace(s.cfg.OSRMURL); base != "" {
+func (s *Server) tripCalculator() travel.Calculator { return tripCalculator(s.cfg) }
+
+func tripCalculator(cfg config.Config) travel.Calculator {
+	calc := travel.Calculator{DetourFactor: cfg.RouteDetourFactor}
+	if base := strings.TrimSpace(cfg.OSRMURL); base != "" {
 		calc.Router = travel.OSRM{BaseURL: base}
 	}
 	return calc
@@ -54,6 +57,12 @@ type existingTrip struct {
 	attached           bool
 }
 
+// tripNotFrozen is the SQL form of frozen for a query on trips.
+const tripNotFrozen = `statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`
+
+// actualVisitDay is the SQL for the day the visit v belongs to in the chain.
+func actualVisitDay() string { return `(v.actual_start AT TIME ZONE '` + zone.Name() + `')::date` }
+
 // frozen trips are never regenerated: a person corrected or discarded them,
 // or they already belong to a travel statement.
 func (t existingTrip) frozen() bool {
@@ -63,10 +72,14 @@ func (t existingTrip) frozen() bool {
 func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeID, visitID string) error {
 	var day time.Time
 	if err := q.QueryRow(ctx, `
-		SELECT (actual_start AT TIME ZONE '`+zone.Name()+`')::date FROM visits
+		SELECT `+actualVisitDay()+` FROM visits v
 		WHERE tenant_id=$1 AND id=$2 AND actual_start IS NOT NULL`, tenantID, visitID).Scan(&day); err != nil {
 		return err
 	}
+	return deriveDay(ctx, q, s.tripCalculator(), tenantID, employeeID, day)
+}
+
+func deriveDay(ctx context.Context, q Querier, calc travel.Calculator, tenantID, employeeID string, day time.Time) error {
 	stops, err := dayStops(ctx, q, tenantID, employeeID, day)
 	if err != nil || len(stops) == 0 {
 		return err
@@ -79,7 +92,7 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 	if err != nil {
 		return err
 	}
-	legs := travel.PlanDay(ctx, s.tripCalculator(), home, office, stops)
+	legs := travel.PlanDay(ctx, calc, home, office, stops)
 	for i := range legs {
 		if legs[i].Distance.Km > maxAutoLegKm {
 			legs[i].Complete = false
@@ -111,7 +124,7 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 				UPDATE trips SET from_label=$1, from_lat=$2, from_lng=$3, to_label=$4, to_lat=$5, to_lng=$6,
 					distance_km=$7, distance_source=$8, rate_cents=$9, amount_cents=$10, status=$11
 				WHERE tenant_id=$12 AND id=$13
-				  AND statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`,
+				  AND `+tripNotFrozen,
 				leg.FromLabel, leg.From.Lat, leg.From.Lng, leg.ToLabel, leg.To.Lat, leg.To.Lng,
 				km, source, rate, amount, status, tenantID, cur.id); err != nil {
 				return err
@@ -132,7 +145,7 @@ func (s *Server) deriveTrips(ctx context.Context, q Querier, tenantID, employeeI
 			continue
 		}
 		if _, err := q.Exec(ctx, `DELETE FROM trips WHERE tenant_id=$1 AND id=$2
-			AND statement_id IS NULL AND distance_source <> 'manual' AND status <> 'discarded'`, tenantID, cur.id); err != nil {
+			AND `+tripNotFrozen, tenantID, cur.id); err != nil {
 			return err
 		}
 	}
@@ -149,7 +162,7 @@ func dayStops(ctx context.Context, q Querier, tenantID, employeeID string, day t
 		FROM visits v JOIN clients c ON c.id=v.client_id
 		WHERE v.tenant_id=$1 AND v.employee_id=$2 AND v.status IN ('in_progress','completed')
 		  AND v.actual_start IS NOT NULL
-		  AND (v.actual_start AT TIME ZONE '`+zone.Name()+`')::date = $3
+		  AND `+actualVisitDay()+` = $3
 		ORDER BY v.actual_start, v.created_at`, tenantID, employeeID, day)
 	if err != nil {
 		return nil, err
