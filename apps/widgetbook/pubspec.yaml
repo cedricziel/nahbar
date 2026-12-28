@@ -40,3 +40,6 @@ flutter:
     - family: NotoSansSymbols2
       fonts:
         - asset: ../app/assets/fonts/NotoSansSymbols2-Keys.ttf
+    - family: NotoColorEmoji
+      fonts:
+        - asset: ../app/assets/fonts/NotoColorEmoji-Reactions.ttf

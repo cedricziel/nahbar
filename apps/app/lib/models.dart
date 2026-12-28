@@ -38,6 +38,7 @@ String einsaetze(int n) => n == 1 ? '1 Einsatz' : '$n Einsätze';
 
 /// Counts clients in German: "1 Kunde", "2 Kunden".
 String kunden(int n) => n == 1 ? '1 Kunde' : '$n Kunden';
+String antworten(int n) => n == 1 ? '1 Antwort' : '$n Antworten';
 String dateShort(DateTime d) => _dateShort.format(d);
 
 /// A span of days with the year once: "01.–30.11.2026" within a month,

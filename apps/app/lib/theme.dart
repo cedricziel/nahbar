@@ -693,9 +693,14 @@ abstract final class AppButtonStyles {
   );
 }
 
-/// Bundled subsets for the arrows and key symbols Roboto lacks; the web build
-/// loads no fonts from a CDN, so without them these characters render as boxes.
-const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
+/// Bundled subsets for the arrows, key symbols and reaction emoji Roboto lacks;
+/// the web build loads no fonts from a CDN, so without them these characters
+/// render as boxes.
+const symbolFallbackFonts = [
+  'NotoSansMath',
+  'NotoSansSymbols2',
+  'NotoColorEmoji',
+];
 
 /// Dims the page behind dialogs and the drawer; the Material default is lighter.
 const _scrim = Colors.black54;
@@ -877,6 +882,22 @@ class AppText {
     fontSize: 11,
     fontWeight: FontWeight.w700,
     height: 1.6,
+  );
+
+  /// Name of a chat message's author.
+  static const chatAuthor = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// Text of a chat message.
+  static const chatText = TextStyle(fontSize: 14.5, height: 1.45);
+
+  /// An emoji to react with, and the count of a reaction.
+  static const chatEmoji = TextStyle(fontSize: 20);
+  static const chatReaction = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
   );
 
   /// Digits of equal width, so figures in a column line up. Merge it into the

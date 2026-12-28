@@ -301,6 +301,8 @@ const _componentHomes = [
   'lib/editable_list.dart',
   'lib/chat_rooms.dart',
   'lib/chat_visit.dart',
+  'lib/chat_emoji.dart',
+  'lib/chat_message.dart',
 ];
 
 int _count(_Rule rule) {

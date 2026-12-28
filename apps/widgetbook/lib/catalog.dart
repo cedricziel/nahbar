@@ -3,6 +3,8 @@ import 'package:widgetbook/widgetbook.dart';
 import 'use_case.dart';
 import 'use_cases/assignment_choice/assignment_choice.dart';
 import 'use_cases/buttons/app_button.dart';
+import 'use_cases/chat_emoji/chat_emoji_picker.dart';
+import 'use_cases/chat_message/chat_message.dart';
 import 'use_cases/chat_rooms/chat_rooms.dart';
 import 'use_cases/chat_visit/chat_visit_card.dart';
 import 'use_cases/care_slot_list/care_slot_list.dart';
@@ -116,8 +118,10 @@ final List<WidgetbookNode> catalog = [
   home('day_review_table.dart', [sollIstTable()]),
   home('utilization_chart.dart', [utilizationChart()]),
   home('year_planner.dart', [yearPlanner()]),
-  home('chat_rooms.dart', [chatRoomList(), chatRoomEntry()]),
+  home('chat_rooms.dart', [chatRoomList(), chatRoomEntry(), chatNewMark()]),
   home('chat_visit.dart', [chatVisitCard()]),
+  home('chat_emoji.dart', [chatEmojiPicker()]),
+  home('chat_message.dart', [chatMessage()]),
   home('planning_board.dart', [
     planningBoard(),
     planningBoardList(),

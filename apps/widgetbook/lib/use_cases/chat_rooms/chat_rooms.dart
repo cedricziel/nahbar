@@ -75,3 +75,13 @@ WidgetbookComponent chatRoomEntry() => component('ChatRoomEntry', [
     (context) => _entry(context, 3, style: ChatRoomListStyle.roomy),
   ),
 ]);
+
+Widget _mark({int mentions = 0, bool muted = false}) =>
+    capped(ChatNewMark(mentions: mentions, muted: muted), maxWidth: 80);
+
+WidgetbookComponent chatNewMark() => component('ChatNewMark', [
+  useCase('Punkt', (_) => _mark()),
+  useCase('Punkt, stumm', (_) => _mark(muted: true)),
+  useCase('Zahl', (_) => _mark(mentions: 1)),
+  useCase('über 99', (_) => _mark(mentions: 120)),
+]);
