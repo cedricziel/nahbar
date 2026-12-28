@@ -31,12 +31,12 @@ func mileageRateOn(ctx context.Context, q Querier, tenantID string, day time.Tim
 
 // repriceOpenTrips applies the rates valid on each trip's date to the trips
 // from the date on that are not on a travel statement yet. Statement trips keep
-// the rate they were approved with.
+// the rate they were approved with, trips in a company car stay at 0.
 func repriceOpenTrips(ctx context.Context, q Querier, tenantID string, from time.Time) error {
 	_, err := q.Exec(ctx, `
 		UPDATE trips t SET rate_cents=p.rate, amount_cents=ROUND(t.distance_km * p.rate)::int
 		FROM (SELECT t2.id, `+rateAt("t2.tenant_id", "t2.trip_date")+` AS rate
-		      FROM trips t2 WHERE t2.tenant_id=$1 AND t2.statement_id IS NULL AND t2.trip_date >= $2) p
+		      FROM trips t2 WHERE t2.tenant_id=$1 AND t2.statement_id IS NULL AND t2.trip_date >= $2 AND NOT t2.company_car) p
 		WHERE t.id=p.id AND t.rate_cents <> p.rate`, tenantID, from)
 	return err
 }

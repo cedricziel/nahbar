@@ -233,6 +233,7 @@ var legacyRoutes = []legacyRoute{
 	{"POST", "/work-days/{id}/end", staffRolesBefore, "einsaetze.durchfuehren"},
 	{"PUT", "/work-days/{id}", officePDLTeamlead, "arbeitszeit.korrigieren"},
 	{"POST", "/visits/{id}/checkout", nil, ""},
+	{"POST", "/visits/{id}/shopping-trips", nil, ""},
 	{"PUT", "/visits/{id}/notes", staffRolesBefore, "einsaetze.durchfuehren"},
 	{"GET", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.lesen"},
 	{"POST", "/visits/{id}/attachments", staffRolesBefore, "anhaenge.hochladen"},
