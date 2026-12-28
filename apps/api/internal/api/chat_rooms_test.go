@@ -316,6 +316,24 @@ func TestDeletedRoleLeavesItsChatRooms(t *testing.T) {
 	e.expect(t, 404, "GET", chatRoomsPath+"/"+room+"/members", petra, nil)
 }
 
+// Story: chat: Änderungsprotokoll ohne Mitgliedschaft
+func TestDeletingARoleTellsOutsidersNothingOfItsChatRooms(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.newRole(t, office, "betriebsrat", "chat.nutzen")
+	room := e.createRoom(t, fx.Tokens["pdl"], map[string]any{
+		"name": "Gremium", "kind": "rollen", "roleKeys": []string{"betriebsrat", "pdl"}})
+	e.expect(t, 204, "DELETE", "/api/v1/roles/betriebsrat", office, nil)
+
+	if got := chatKinds(e.chatEntries(t, office, ""))["chat_room update"]; got != 0 {
+		t.Errorf("the feed shows an outsider %d updates of the room", got)
+	}
+	e.expect(t, 404, "GET", "/api/v1/history/chat_room/"+room+"/2", office, nil)
+	// The member sees the change.
+	e.expect(t, 200, "GET", "/api/v1/history/chat_room/"+room+"/2", fx.Tokens["pdl"], nil)
+}
+
 func TestRetriedChatRoomCreationMakesOneRoom(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
