@@ -38,7 +38,7 @@ func newVertragWorld(t *testing.T) *vertragWorld {
 	w := &vertragWorld{root: t, f: f, office: office, payerName: e2ePrefix + " AOK Vertrag " + strings.ToLower(rand.Text()[:6])}
 	w.payerID = office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
 		map[string]any{"name": w.payerName, "type": "pflegekasse"}).object(t)["id"].(string)
-	t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/payers/"+w.payerID, nil, nil) })
+	t.Cleanup(func() { retirePayer(t, office, w.payerID) })
 	w.petra = f.login(t)
 	return w
 }

@@ -36,7 +36,7 @@ func TestJourneyBudgetprognose(t *testing.T) {
 
 	payer := office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
 		map[string]any{"name": e2ePrefix + " Pflegekasse Prognose", "type": "pflegekasse"}).object(t)["id"].(string)
-	t.Cleanup(func() { office.send(t, "DELETE", "/api/v1/payers/"+payer, nil, nil) })
+	t.Cleanup(func() { retirePayer(t, office, payer) })
 	carer := w.employee(t, "E2E Team")
 	body := newStoryClient()
 	body["billingMode"], body["payerId"], body["assignmentSigned"] = "assignment", payer, true

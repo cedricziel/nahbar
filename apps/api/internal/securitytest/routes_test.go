@@ -152,6 +152,7 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/service-types/{id}", Roles: officePDL, Kind: "serviceType"},
 	{Method: "DELETE", Pattern: "/api/v1/service-types/{id}", Roles: officePDL, Kind: "serviceType"},
 	{Method: "GET", Pattern: "/api/v1/payers"},
+	{Method: "GET", Pattern: "/api/v1/payers/{id}", Roles: officePDLTeamlead, Kind: "payer"},
 	{Method: "POST", Pattern: "/api/v1/payers", Roles: officePDL},
 	{Method: "PUT", Pattern: "/api/v1/payers/{id}", Roles: officePDL, Kind: "payer"},
 	{Method: "DELETE", Pattern: "/api/v1/payers/{id}", Roles: officePDL, Kind: "payer"},

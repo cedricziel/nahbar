@@ -113,6 +113,7 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/service-types/{id}", officePDL, "kataloge.bearbeiten"},
 	{"DELETE", "/service-types/{id}", officePDL, "kataloge.bearbeiten"},
 	{"GET", "/payers", nil, ""},
+	{"GET", "/payers/{id}", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
 	{"POST", "/payers", officePDL, "kataloge.bearbeiten"},
 	{"PUT", "/payers/{id}", officePDL, "kataloge.bearbeiten"},
 	{"DELETE", "/payers/{id}", officePDL, "kataloge.bearbeiten"},

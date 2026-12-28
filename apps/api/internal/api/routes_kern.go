@@ -91,6 +91,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/service-types/{id}", "kataloge.bearbeiten", s.updateServiceType)
 	m.delete("/service-types/{id}", "kataloge.bearbeiten", s.deleteServiceType)
 	m.get("/payers", "", s.listPayers)
+	m.get("/payers/{id}", "klienten.lesen", s.getPayer)
 	m.post("/payers", "kataloge.bearbeiten", s.createPayer)
 	m.put("/payers/{id}", "kataloge.bearbeiten", s.updatePayer)
 	m.delete("/payers/{id}", "kataloge.bearbeiten", s.deletePayer)

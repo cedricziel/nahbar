@@ -2,10 +2,13 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"maps"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/db"
 	"matthias/api/internal/fieldcheck"
@@ -77,6 +80,10 @@ type payerRequest struct {
 	Zip      string `json:"zip"`
 	City     string `json:"city"`
 	Active   *bool  `json:"active"`
+	// Left out, the following stay as they are.
+	Notes    *string                `json:"notes"`
+	Contacts *[]PayerContact        `json:"contacts"`
+	Budgets  map[string]PayerBudget `json:"budgets"`
 }
 
 func scanServiceType(row interface{ Scan(...any) error }) (ServiceType, error) {
@@ -414,7 +421,7 @@ func (s *Server) listPayers(w http.ResponseWriter, r *http.Request) {
 
 // validatePayer checks the payer fields; an IK number that did not change
 // is not re-checked, so payers stored before the format check stay editable.
-func validatePayer(req payerRequest, currentIK string) fieldErrors {
+func validatePayer(req Payer, currentIK string) fieldErrors {
 	errs := fieldErrors{}
 	errs.require("name", req.Name)
 	errs.ensure(len(req.Name) <= 150, "name", "invalid")
@@ -425,71 +432,86 @@ func validatePayer(req payerRequest, currentIK string) fieldErrors {
 	return errs
 }
 
-func (s *Server) createPayer(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
-	var req payerRequest
-	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
+// getPayer answers a payer with its contacts and budgets. Contacts are for the
+// office: a login that reaches only its own clients gets nothing.
+func (s *Server) getPayer(w http.ResponseWriter, r *http.Request) {
+	if scopeOf(claimsFrom(r.Context()), "klienten.lesen") != ScopeAll {
+		fail(w, http.StatusForbidden, "not allowed for this role")
 		return
 	}
-	req.Name = strings.TrimSpace(req.Name)
-	if errs := validatePayer(req, ""); len(errs) > 0 {
-		failValidation(w, errs)
-		return
-	}
-	var id string
-	err := s.q(r).QueryRow(r.Context(), `
-		INSERT INTO payers (tenant_id, name, type, ik_number, email, phone, street, zip, city, active)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id::text`,
-		c.TenantID, req.Name, req.Type, req.IKNumber, req.Email, req.Phone, req.Street, req.Zip, req.City,
-		req.Active == nil || *req.Active).Scan(&id)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not create payer")
-		return
-	}
-	s.audit(r, "create", "payer", id, nil, req)
-	item, _ := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
-	writeJSON(w, http.StatusCreated, item)
-}
-
-func (s *Server) updatePayer(w http.ResponseWriter, r *http.Request) {
-	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
 	if !mustUUID(id) {
 		fail(w, http.StatusNotFound, "payer not found")
 		return
 	}
-	before, err := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
+	payer, err := s.loadPayer(r, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(w, http.StatusNotFound, "payer not found")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load payer")
+		return
+	}
+	writeJSON(w, http.StatusOK, payer)
+}
+
+func (s *Server) createPayer(w http.ResponseWriter, r *http.Request) {
+	s.writePayer(w, r, newPayerDetail(), "create", http.StatusCreated)
+}
+
+func (s *Server) updatePayer(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if !mustUUID(id) {
+		fail(w, http.StatusNotFound, "payer not found")
+		return
+	}
+	before, err := s.loadPayer(r, id)
 	if err != nil {
 		fail(w, http.StatusNotFound, "payer not found")
 		return
 	}
+	s.writePayer(w, r, before, "update", http.StatusOK)
+}
+
+func (s *Server) writePayer(w http.ResponseWriter, r *http.Request, before PayerDetail, action string, status int) {
 	var req payerRequest
 	if err := decode(r, &req); err != nil {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	req.Name = strings.TrimSpace(req.Name)
-	if errs := validatePayer(req, before.IKNumber); len(errs) > 0 {
+	payer := before
+	payer.Budgets = maps.Clone(before.Budgets)
+	payer.apply(req)
+	errs, err := s.payerErrors(r, payer, before, req.Budgets)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
+	if len(errs) > 0 {
 		failValidation(w, errs)
 		return
 	}
-	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE payers SET name=$1, type=$2, ik_number=$3, email=$4, phone=$5, street=$6, zip=$7, city=$8,
-			active=COALESCE($9, active)
-		WHERE tenant_id=$10 AND id=$11`,
-		req.Name, req.Type, req.IKNumber, req.Email, req.Phone, req.Street, req.Zip, req.City, req.Active,
-		c.TenantID, id); err != nil {
-		fail(w, http.StatusInternalServerError, "could not update payer")
+	id, err := s.storePayer(r, payer)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not store payer")
 		return
 	}
-	s.audit(r, "update", "payer", id, before, req)
-	item, _ := scanPayer(s.q(r).QueryRow(r.Context(), payerSelect+` WHERE tenant_id=$1 AND id=$2`, c.TenantID, id))
-	writeJSON(w, http.StatusOK, item)
+	var prior any
+	if action == "update" {
+		prior = before
+	}
+	s.audit(r, action, "payer", id, prior, payer)
+	stored, err := s.loadPayer(r, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load payer")
+		return
+	}
+	writeJSON(w, status, stored)
 }
 
-// deletePayer removes unused payers and deactivates those that clients or
-// invoices still reference.
+// deletePayer removes an unused payer. One that clients, invoices or another
+// payer's budgets refer to can only be deactivated.
 func (s *Server) deletePayer(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
@@ -497,14 +519,26 @@ func (s *Server) deletePayer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "payer not found")
 		return
 	}
+	// The lock holds back a client or invoice that is about to refer to it.
+	if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM payers WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, c.TenantID, id); err != nil {
+		fail(w, http.StatusInternalServerError, "could not check payer")
+		return
+	}
 	var referenced bool
 	err := s.q(r).QueryRow(r.Context(), `
 		SELECT EXISTS(SELECT 1 FROM clients WHERE tenant_id=$1 AND payer_id=$2)
 		    OR EXISTS(SELECT 1 FROM invoices WHERE tenant_id=$1 AND payer_id=$2)`,
 		c.TenantID, id).Scan(&referenced)
+	if err == nil && !referenced {
+		referenced, err = s.payerIsRecipient(r, id, "")
+	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not check payer")
 		return
 	}
-	s.removeOrDeactivate(w, r, "payer", "payers", id, referenced)
+	if referenced {
+		fail(w, http.StatusConflict, "payer is in use")
+		return
+	}
+	s.removeOrDeactivate(w, r, "payer", "payers", id, false)
 }
