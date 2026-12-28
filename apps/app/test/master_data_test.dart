@@ -75,6 +75,30 @@ void main() {
     expect(find.text('Neuen Kunden anlegen'), findsNothing);
   });
 
+  testWidgets('a new Abtretungserklärung needs its start', (tester) async {
+    final before = appState.clients.length;
+    await pumpHost(tester, (context) => showClientDialog(context));
+    await tester.enterText(field('Vorname'), 'Erika');
+    await tester.enterText(field('Nachname'), 'Musterfrau');
+    await tester.enterText(field('Geburtsdatum'), '01011940');
+    final signed = find.text('Abtretungserklärung liegt unterschrieben vor');
+    await tester.ensureVisible(signed);
+    await tester.tap(signed);
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is DateField && w.label == 'Abtretung gültig ab',
+        ),
+        matching: find.text('Pflichtfeld'),
+      ),
+      findsOne,
+    );
+    expect(appState.clients, hasLength(before));
+  });
+
   testWidgets('editing a client keeps its identity and changes the budget', (
     tester,
   ) async {

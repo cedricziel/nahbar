@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/assignment_declarations.dart';
 import 'package:nahbar/screens/client_home.dart';
 import 'package:nahbar/theme.dart';
 
@@ -80,14 +84,30 @@ class _Backend {
         };
       case 'GET $_path':
         return {'items': declarations};
+      case 'POST $_path':
+        final data = (request.data as Map).cast<String, dynamic>();
+        declarations.add({
+          ..._declaration(id: 'new', digital: data['source'] == 'digital'),
+          ...data,
+        });
+        return declarations.last;
       case 'POST $_path/d1/signature':
         declarations.first.addAll({
           'signedAt': '2026-03-01T09:00:00Z',
           'documentId': 'doc',
         });
         return declarations.first;
+      case 'POST $_path/d1/withdrawal':
+        declarations.first.addAll((request.data as Map).cast());
+        return declarations.first;
+      case 'POST /clients/c1/documents':
+        declarations.first['documentId'] = 'doc';
+        return {'id': 'doc', 'kind': 'abtretung'};
       case 'GET $_path/d1/document':
         throw const FakeHttpError(404);
+      case 'DELETE $_path/d1':
+        declarations.clear();
+        return {};
     }
     return {'items': []};
   }
@@ -121,11 +141,168 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
-          MaterialApp(theme: buildNahbarTheme(), home: const ClientHomePage()),
+          MaterialApp(
+            theme: buildNahbarTheme(),
+            home: role == 'client'
+                ? const ClientHomePage()
+                : Scaffold(
+                    body: SingleChildScrollView(
+                      child: AssignmentDeclarationsCard(
+                        client: appState.clients.single,
+                        pickDocument: () async => (
+                          name: 'abtretung.pdf',
+                          bytes: Uint8List.fromList('%PDF-1.7'.codeUnits),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
         );
         await tester.pumpAndSettle();
         return backend;
       }
+
+      Future<void> choose(WidgetTester tester, String action) async {
+        await tester.tap(find.byTooltip('Erklärung bearbeiten'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+
+      // Story: abtretung-bei-unterschrift: Übersicht je Budget
+      testWidgets('shows validity and document per budget', (tester) async {
+        await open(tester, [
+          _declaration(until: '2026-12-31'),
+          _declaration(
+            id: 'd2',
+            budget: 'verhinderung',
+            digital: true,
+            document: 'doc',
+            signedAt: '2026-03-01T09:00:00Z',
+          ),
+        ]);
+
+        expect(find.text('Papier · 01.03.2026 bis 31.12.2026'), findsOne);
+        expect(find.text('Dokument fehlt'), findsOne);
+        expect(find.text('Digital · ab 01.03.2026'), findsOne);
+        expect(find.text('Umwandlungsanspruch (§ 45a)'), findsOne);
+        expect(find.text('Keine Erklärung hinterlegt.'), findsOne);
+        expect(tester.takeException(), isNull);
+      });
+
+      // Story: abtretung-bei-unterschrift: Teamleitung sieht die Erklärungen nur
+      testWidgets('Teamleitung cannot change anything', (tester) async {
+        await open(tester, [_declaration()], role: 'teamlead');
+
+        expect(find.text('Papier · ab 01.03.2026'), findsOne);
+        expect(find.byTooltip('Erklärung bearbeiten'), findsNothing);
+        expect(find.widgetWithText(TextButton, 'Erklärung'), findsNothing);
+      });
+
+      testWidgets('the office prepares a digital declaration', (tester) async {
+        final backend = await open(tester, []);
+        await tester.tap(find.widgetWithText(TextButton, 'Erklärung'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Anlegen'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pflichtfeld'), findsOne);
+        expect(backend.sent, isNot(contains('POST $_path')));
+
+        await tester.tap(find.textContaining('Gültig ab'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Anlegen'));
+        await tester.pumpAndSettle();
+
+        final sent = backend.sent['POST $_path'] as Map;
+        expect(sent['source'], 'digital');
+        expect(sent['budget'], 'entlastung');
+        expect(sent['validFrom'], isNotNull);
+        expect(find.text('Unterschrift fehlt'), findsOne);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the client signs on the device of the office', (
+        tester,
+      ) async {
+        final backend = await open(tester, [_declaration(digital: true)]);
+        await choose(tester, 'Auf diesem Gerät unterschreiben');
+        expect(find.text(_text), findsOne);
+        await signOnThePad(tester);
+
+        final sent = backend.sent['POST $_path/d1/signature'] as Map;
+        expect(sent['signatureData'], startsWith('data:image/png;base64,'));
+        expect(find.text('Unterschrift fehlt'), findsNothing);
+      });
+
+      testWidgets('an unsigned declaration is deleted after a question', (
+        tester,
+      ) async {
+        final backend = await open(tester, [_declaration(digital: true)]);
+        await choose(tester, 'Löschen');
+        await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+        await tester.pumpAndSettle();
+
+        expect(backend.sent, contains('DELETE $_path/d1'));
+        expect(find.text('Keine Erklärung hinterlegt.'), findsNWidgets(3));
+      });
+
+      testWidgets('the office uploads the paper declaration', (tester) async {
+        final backend = await open(tester, [_declaration()]);
+        await choose(tester, 'Dokument hochladen');
+
+        expect(
+          backend.api.calls,
+          contains(
+            'POST /api/v1/clients/c1/documents?kind=abtretung&declarationId=d1',
+          ),
+        );
+        expect(find.text('Dokument fehlt'), findsNothing);
+      });
+
+      // Story: abtretung-bei-unterschrift: Widerruf auf der Kundenseite
+      testWidgets('the office withdraws a declaration', (tester) async {
+        final backend = await open(tester, [_declaration(document: 'doc')]);
+        await choose(tester, 'Widerrufen');
+        await tester.tap(find.textContaining('Letzter gültiger Tag'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+        await tester.pumpAndSettle();
+
+        final until =
+            (backend.sent['POST $_path/d1/withdrawal'] as Map)['validUntil'];
+        expect(
+          find.text('Papier · 01.03.2026 bis ${dateDe(DateTime.parse(until))}'),
+          findsOne,
+        );
+      });
+
+      testWidgets('a refused declaration keeps the dialog open', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          [],
+          refuse: const FakeHttpError(409, {
+            'message': 'Für dieses Budget gilt schon eine Erklärung.',
+          }),
+        );
+        await tester.tap(find.widgetWithText(TextButton, 'Erklärung'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Gültig ab'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Anlegen'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Abtretungserklärung anlegen'), findsOne);
+        expect(find.textContaining('gilt schon eine Erklärung'), findsOne);
+      });
 
       // Story: abtretung-bei-unterschrift: Kunde unterschreibt in der Kundenansicht
       testWidgets('the client signs in the own login', (tester) async {

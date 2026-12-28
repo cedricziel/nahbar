@@ -216,6 +216,11 @@ class _ClientDialogState extends State<ClientDialog>
   late DateTime? assignmentUntil = widget.existing?.assignmentValidUntil;
   late bool assignment = widget.existing?.billingMode != 'Privatrechnung';
   late bool signed = widget.existing?.assignmentSigned ?? false;
+
+  /// A declaration taken over from before the start was required.
+  bool get _signedWithoutStart =>
+      (widget.existing?.assignmentSigned ?? false) &&
+      widget.existing?.assignmentValidFrom == null;
   late bool substituteWanted = widget.existing?.substituteWanted ?? true;
   late List<String> preferredStaff = [
     ...?widget.existing?.preferredEmployeeIds,
@@ -268,6 +273,11 @@ class _ClientDialogState extends State<ClientDialog>
       if (first.text.trim().isEmpty) 'firstName': 'Pflichtfeld',
       if (last.text.trim().isEmpty) 'lastName': 'Pflichtfeld',
       if (birthDate == null) 'birthDate': 'Pflichtfeld',
+      if (assignment &&
+          signed &&
+          assignmentFrom == null &&
+          !_signedWithoutStart)
+        'assignmentValidFrom': 'Pflichtfeld',
       if (assignmentFrom != null &&
           assignmentUntil != null &&
           assignmentUntil!.isBefore(assignmentFrom!))

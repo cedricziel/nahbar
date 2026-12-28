@@ -670,6 +670,24 @@ class ApiClient {
         assignmentDeclarationFromJson,
       );
 
+  /// Records a declaration signed on paper or, when [digital], prepares one
+  /// for the client's signature.
+  Future<void> createAssignmentDeclaration(
+    String clientId, {
+    required String budget,
+    required bool digital,
+    required DateTime validFrom,
+    DateTime? validUntil,
+  }) => _request(
+    '/clients/$clientId/assignment-declarations',
+    data: {
+      'source': digital ? 'digital' : 'paper',
+      'budget': budget,
+      'validFrom': apiDate(validFrom),
+      if (validUntil != null) 'validUntil': apiDate(validUntil),
+    },
+  );
+
   Future<void> signAssignmentDeclaration(
     String clientId,
     String id,
@@ -678,6 +696,18 @@ class ApiClient {
     '/clients/$clientId/assignment-declarations/$id/signature',
     data: {'signatureData': signatureData},
   );
+
+  Future<void> withdrawAssignmentDeclaration(
+    String clientId,
+    String id,
+    DateTime validUntil,
+  ) => _request(
+    '/clients/$clientId/assignment-declarations/$id/withdrawal',
+    data: {'validUntil': apiDate(validUntil)},
+  );
+
+  Future<void> deleteAssignmentDeclaration(String clientId, String id) =>
+      _delete('/clients/$clientId/assignment-declarations/$id');
 
   Future<List<ClientAddonPrice>> clientAddonPrices(String clientId) =>
       _list('/clients/$clientId/addon-prices', clientAddonPriceFromJson);
@@ -1830,11 +1860,12 @@ class ApiClient {
     String clientId,
     String kind,
     String filename,
-    Uint8List bytes,
-  ) async => clientDocumentFromJson(
+    Uint8List bytes, {
+    String? declarationId,
+  }) async => clientDocumentFromJson(
     await _request(
       '/clients/$clientId/documents',
-      query: {'kind': kind},
+      query: {'kind': kind, 'declarationId': ?declarationId},
       data: FormData.fromMap({
         'file': MultipartFile.fromBytes(bytes, filename: filename),
       }),
