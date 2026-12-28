@@ -180,6 +180,13 @@ const navEntries = <NavEntry>[
     parent: '/clients',
   ),
   NavEntry(
+    '/payers',
+    'Kassen & Kostenträger',
+    Icons.account_balance_outlined,
+    'Wer welches Budget zahlt und wer dort zuständig ist',
+    group: NavGroup.kunde,
+  ),
+  NavEntry(
     '/termine',
     'Termine',
     Icons.event_note_outlined,

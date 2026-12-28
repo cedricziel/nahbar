@@ -128,11 +128,7 @@ class ClientRecord extends StatelessWidget {
           value: client.phone,
           icon: Icons.phone_outlined,
         ),
-        InfoRow(
-          label: 'Kostenträger',
-          value: client.payer,
-          icon: Icons.account_balance_outlined,
-        ),
+        ClientPayerRow(client),
         InfoRow(
           label: 'Abrechnung',
           value: client.billingMode,

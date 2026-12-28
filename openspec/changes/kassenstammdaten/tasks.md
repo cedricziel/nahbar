@@ -3,7 +3,7 @@
 ## 1. Stammdaten und Maske (Etappe 1, vor dem Kundenimport)
 
 - [x] 1.1 Budgets, Rechnungswege und Ansprechpartner je Kostenträger; Verifikation: Integrationstests und Mandantentrennung
-- [ ] 1.2 Liste und Detailseite „Kassen & Kostenträger“; Verifikation: Widget-Tests bei 320 px und 1280 px
+- [x] 1.2 Liste und Detailseite „Kassen & Kostenträger“; Verifikation: Widget-Tests bei 320 px und 1280 px
 - [ ] 1.3 Deploy auf Hive und URL melden; Verifikation: Seite auf der Instanz geöffnet
 
 ## 2. Abrechnung (Etappe 3, bis 1. Mai)

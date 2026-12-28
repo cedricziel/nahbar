@@ -261,6 +261,7 @@ const pageAccess = <String, PageAccess>{
     scope: Scope.alle,
     module: 'abrechnung',
   ),
+  '/payers': PageAccess('klienten.lesen', scope: Scope.alle),
   '/employees': PageAccess('mitarbeitende.lesen', scope: Scope.alle),
   '/schedule': PageAccess('dienstplan.lesen'),
   '/utilization': PageAccess('dienstplan.lesen'),

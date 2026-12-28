@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../access.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
 import '../buttons.dart';
@@ -10,6 +11,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'client_absences.dart';
+import 'payer_detail.dart';
 
 /// The tab "Übersicht" of the client page: the Besonderheiten, then tiles in
 /// two columns, one below the other on a narrow page.
@@ -131,14 +133,33 @@ class ClientOverview extends StatelessWidget {
           value: dateDe(client.birthDate),
           icon: Icons.cake_outlined,
         ),
-        InfoRow(
-          label: 'Kostenträger',
-          value: client.payer,
-          icon: Icons.account_balance_outlined,
-        ),
+        ClientPayerRow(client),
       ],
     ),
   );
+}
+
+/// The payer of a client, with its contacts one tap away.
+class ClientPayerRow extends StatelessWidget {
+  const ClientPayerRow(this.client, {super.key});
+  final Client client;
+
+  @override
+  Widget build(BuildContext context) {
+    final payerId = client.payerId ?? '';
+    return InfoRow(
+      label: 'Kostenträger',
+      value: client.payer,
+      icon: Icons.account_balance_outlined,
+      trailing: payerId.isEmpty || !mayOpen(appState.access, '/payers')
+          ? null
+          : AppIconButton(
+              tooltip: 'Kostenträger und Ansprechpartner öffnen',
+              icon: Icons.chevron_right,
+              onPressed: () => context.push(payerPath(payerId)),
+            ),
+    );
+  }
 }
 
 class _Deadlines extends StatelessWidget {

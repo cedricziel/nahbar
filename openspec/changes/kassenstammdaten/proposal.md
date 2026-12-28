@@ -30,6 +30,10 @@ Nur bei Pflegekassen ist „Kasse zahlt selbst“ vorausgewählt. Bei allen ande
 
 - `kassenstammdaten`: Kostenträger mit Budgets, Rechnungswegen und Ansprechpartnern.
 
+### Modified Capabilities
+
+- `navigation-gruppen`: Eintrag „Kassen & Kostenträger“ in der Gruppe „Kunde“ (Cedric, 28. Dezember 2026).
+
 ## Impact
 
 - **Backend:** Rechnungswege und Ansprechpartner am Kostenträger, Adressierung beim Ausstellen.

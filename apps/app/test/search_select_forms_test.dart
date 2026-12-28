@@ -116,12 +116,6 @@ void main() {
           action: 'Dialog öffnen',
           choices: () => [('Kategorie', ServiceType.categories.values.last)],
         ),
-        (
-          name: 'Kostenträgerkatalog',
-          page: () => launcher(showPayerDialog),
-          action: 'Dialog öffnen',
-          choices: () => [('Art', Payer.types.values.last)],
-        ),
       ];
 
   for (final width in [320.0, 1280.0]) {

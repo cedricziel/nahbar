@@ -39,6 +39,7 @@ const _officeSidebar = [
   'Kunde',
   'Kunden',
   'Budgetsteuerung',
+  'Kassen & Kostenträger',
   'Termine',
   'Abrechnung',
   'Tagesprüfung',
@@ -253,7 +254,7 @@ void main() {
           byPath['/utilization/board']!.breadcrumb,
           'Mitarbeiter › Planungstafel',
         );
-        expect(navEntries.map((e) => e.path).toSet(), hasLength(18));
+        expect(navEntries.map((e) => e.path).toSet(), hasLength(19));
       },
     );
   });
@@ -361,7 +362,7 @@ void main() {
       final kunde = sections.singleWhere((s) => s.group == NavGroup.kunde);
       expect(
         [for (final e in kunde.entries) e.label],
-        ['Budgetsteuerung', 'Termine'],
+        ['Budgetsteuerung', 'Kassen & Kostenträger', 'Termine'],
       );
       expect(kunde.indented(kunde.entries.first), isFalse);
     });

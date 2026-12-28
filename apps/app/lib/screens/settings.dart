@@ -26,7 +26,6 @@ enum SettingsSection {
   users('users', 'Benutzer & Zugänge'),
   webhooks('webhooks', 'Webhooks'),
   services('services', 'Leistungen & Preise'),
-  payers('payers', 'Kostenträger'),
   clientChoices('client-choices', 'Kundenlisten'),
   tenant('tenant', 'Mandant'),
   billing('billing', 'Rechnungsdaten'),
@@ -59,7 +58,6 @@ enum SettingsSection {
     users => const SingleChildScrollView(child: UsersCard()),
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
-    payers => _PayersTab(),
     clientChoices => const SingleChildScrollView(child: ClientChoicesCard()),
     tenant => SingleChildScrollView(
       child: Column(
@@ -313,87 +311,6 @@ class _ServicesTab extends StatelessWidget {
   }
 }
 
-class _PayersTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: SectionCard(
-        title: 'Kostenträger',
-        subtitle: 'Pflegekassen, Selbstzahler und öffentliche Stellen',
-        action: AppButton.tertiary(
-          onPressed: appState.can('kataloge.bearbeiten')
-              ? () => _editPayer(context)
-              : null,
-          icon: Icons.add,
-          label: 'Kostenträger',
-        ),
-        child: Column(
-          children: [
-            for (final p in appState.payers)
-              InkWell(
-                onTap: appState.can('kataloge.bearbeiten')
-                    ? () => _editPayer(context, p)
-                    : null,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: context.colors.border),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: context.colors.blueSoft,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(
-                          Icons.account_balance_outlined,
-                          size: 18,
-                          color: context.colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              '${p.typeLabel}${p.ik.isEmpty ? '' : ' · IK ${p.ik}'}',
-                              style: context.smallText,
-                            ),
-                          ],
-                        ),
-                      ),
-                      p.active
-                          ? StatusChip('Aktiv', context.colors.green)
-                          : StatusChip('Inaktiv', context.colors.muted),
-                      const SizedBox(width: 8),
-                      _RowMenu(
-                        onEdit: () => _editPayer(context, p),
-                        onRemove: () => _removePayer(context, p),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _MobileServiceList extends StatelessWidget {
   const _MobileServiceList({required this.services});
   final List<ServiceType> services;
@@ -491,15 +408,6 @@ void _removeService(BuildContext context, ServiceType service) =>
       label: service.name,
       remove: () => appState.deleteServiceType(service),
     );
-
-void _editPayer(BuildContext context, [Payer? payer]) =>
-    showPayerDialog(context, existing: payer);
-
-void _removePayer(BuildContext context, Payer payer) => confirmRemoval(
-  context,
-  label: payer.name,
-  remove: () => appState.deletePayer(payer),
-);
 
 /// „+ Anfahrtspauschale je Einsatz“ under a service that names an add-on.
 String? _addonHint(ServiceType s) => s.addonServiceTypeName == null

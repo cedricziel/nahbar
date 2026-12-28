@@ -149,6 +149,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/termine?client=` | Termine | `einsaetze.lesen:team` |
 | `/clients`, `/clients/:id?tab=` | Kundenliste, Kundenakte. `tab` ist `uebersicht` (Vorgabe), `stammdaten`, `kontakte`, `budgets`, `dokumente` oder `verlauf`; ein unbekannter oder nicht erlaubter Reiter zeigt die Übersicht. | `klienten.lesen:alle` |
 | `/budgets?client=` | Budgetsteuerung. Mit `client` nur dieser Kunde, „Alle Kunden“ setzt zurück; eine unbekannte ID zeigt alle mit dem Hinweis „Kunde nicht gefunden“. | `klienten.lesen:alle` und Modul `abrechnung` |
+| **Neu** `/payers`, `/payers/:id`, `/payers/new` | Kassen & Kostenträger: Liste mit Zahl der Kunden, Detailseite mit Anschrift, Budgets und Ansprechpartnern, neuer Kostenträger. Der frühere Pfad `/settings/payers` leitet hierher. | `klienten.lesen:alle`, bearbeiten und anlegen mit `kataloge.bearbeiten` |
 | `/employees`, `/employees/:id` | Mitarbeitendenliste und -details | `mitarbeitende.lesen:alle` |
 | `/schedule` | Dienstplan. Query `date`, `team`, `employee`, `client`, `service`, `status`. | `dienstplan.lesen` |
 | `/schedule/open-demand` | Offener Bedarf: Kunden, deren Serien den Betreuungsbedarf in einer Woche nicht decken. Query `week`. | `dienstplan.lesen` |
@@ -167,7 +168,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/travel?month=` | Fahrtkosten | `fahrten.lesen:team` |
 | `/assistant` | Assistent | `uebersicht.lesen:team` und Modul `assistent` |
 | `/settings` | Einstellungen, erster verfügbarer Reiter | `uebersicht.lesen:team` |
-| **Neu** `/settings/services`, `/settings/payers` | Leistungen und Preise, Kostenträger | `uebersicht.lesen:team` |
+| **Neu** `/settings/services` | Leistungen und Preise | `uebersicht.lesen:team` |
 | **Neu** `/settings/client-choices` | Kundenlisten: Aufgaben, Besonderheiten und Herkunft für das Erstgespräch | `uebersicht.lesen:team` und `klienten.lesen`, bearbeiten mit `kataloge.bearbeiten` |
 | **Neu** `/settings/tenant`, `/settings/billing`, `/settings/privacy` | Mandant, Rechnungsdaten, Datenschutz | `uebersicht.lesen:team` |
 | **Neu** `/settings/users` | Benutzer und Zugänge | Anmeldung, `uebersicht.lesen:team` und `zugaenge.verwalten` |
@@ -187,8 +188,8 @@ ihren Entwurf oder das ausgewählte Objekt.
 
 - Kunden und Mitarbeitende anlegen oder bearbeiten, das Foto eines Kunden
   hochladen, ersetzen oder entfernen (Auswahl der Datei und Bestätigung der
-  Einwilligung; geöffnet über den Avatar im Kopf der Kundenseite), Leistungen und Kostenträger
-  pflegen, Benutzer einladen, Rollen zuweisen und Webhooks einrichten.
+  Einwilligung; geöffnet über den Avatar im Kopf der Kundenseite), Leistungen
+  pflegen, bei einem Kostenträger eine neue Stelle für Rechnungen erfassen, Benutzer einladen, Rollen zuweisen und Webhooks einrichten.
 - Den CSV-Import mit Zuordnung, Vorschau und Bestätigung durchführen (S19).
 - Passwortrücksetzung anfordern oder Passwort ändern (S16), MCP-Zugang verwalten.
 - Rechnungen erstellen, exportieren oder stornieren, Mahnungen und

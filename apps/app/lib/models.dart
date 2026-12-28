@@ -749,8 +749,11 @@ class Payer {
   };
   String get typeLabel => types[type] ?? 'Sonstiger';
 
-  Payer deactivated() => Payer(
-    id,
+  Payer deactivated() => _copy(active: false);
+  Payer withId(String id) => _copy(id: id);
+
+  Payer _copy({String? id, bool? active}) => Payer(
+    id ?? this.id,
     name,
     type,
     ik,
@@ -759,7 +762,7 @@ class Payer {
     street: street,
     zip: zip,
     city: city,
-    active: false,
+    active: active ?? this.active,
   );
 }
 

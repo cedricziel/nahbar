@@ -11,6 +11,8 @@ import 'package:nahbar/screens/billing_details.dart';
 import 'package:nahbar/screens/datev_settings.dart';
 import 'package:nahbar/screens/dunning_fees.dart';
 import 'package:nahbar/screens/mileage_rate.dart';
+import 'package:nahbar/screens/payer_detail.dart';
+import 'package:nahbar/screens/payers.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/screens/tenant_profile.dart';
 import 'package:nahbar/screens/planning_board_page.dart';
@@ -77,11 +79,8 @@ void main() {
     ('/settings/users', 'office', find.byType(UsersCard)),
     ('/settings/webhooks', 'office', find.byType(WebhooksCard)),
     ('/settings/services', 'office', find.text('Leistungskatalog')),
-    (
-      '/settings/payers',
-      'office',
-      find.text('Pflegekassen, Selbstzahler und öffentliche Stellen'),
-    ),
+    ('/payers', 'office', find.byType(PayersPage)),
+    ('/payers/new', 'office', find.byType(PayerDetailPage)),
     ('/settings/tenant', 'office', find.byType(TenantProfileCard)),
     ('/settings/billing', 'office', find.byType(BillingDetailsCard)),
     ('/settings/mileage', 'office', find.byType(MileageRateCard)),
@@ -122,6 +121,12 @@ void main() {
     expect(api.calls, contains('GET /api/v1/access?status=403&limit=50'));
   });
 
+  testWidgets('the former settings tab leads to the payers', (tester) async {
+    signIn('office');
+    final router = await open(tester, '/settings/payers', 1280);
+    expect(router.state.uri.path, '/payers');
+  });
+
   testWidgets('unknown settings paths still show a routing error', (
     tester,
   ) async {
@@ -133,6 +138,8 @@ void main() {
   for (final (path, role, fallback) in [
     ('/utilization/two-weeks', 'field', '/field'),
     ('/utilization/board', 'field', '/field'),
+    ('/payers', 'field', '/field'),
+    ('/payers/new', 'teamlead', '/payers'),
     ('/settings/users', 'field', '/field'),
     ('/settings/webhooks', 'pdl', '/dashboard'),
     ('/settings/accounting', 'teamlead', '/settings'),

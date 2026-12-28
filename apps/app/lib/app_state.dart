@@ -29,6 +29,7 @@ import 'open_demand_model.dart';
 import 'modules_model.dart';
 import 'roles_model.dart';
 import 'offline_queue.dart';
+import 'payer_model.dart';
 import 'dashboard_model.dart';
 import 'planning_board_model.dart';
 import 'two_weeks_model.dart';
@@ -421,6 +422,7 @@ class AppState extends ChangeNotifier implements ImportService {
       _replaceAll(employees, demoEmployees());
       _replaceAll(serviceTypes, demoServiceTypes());
       _replaceAll(payers, demoPayers());
+      _demoPayerDetails.clear();
       demoChoiceLists().forEach(
         (kind, entries) => _replaceAll(choiceLists[kind]!, entries),
       );
@@ -4029,20 +4031,54 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
-  Future<void> savePayer(Payer p) async {
-    final create = !payers.any((x) => x.id == p.id);
-    if (connected) {
-      return _save(
-        'payer-${p.id}',
-        () => _api.savePayer(p, create: create),
-        (saved) => create
-            ? payers.add(saved)
-            : _replace(payers, (x) => x.id == p.id, saved),
-      );
+  /// Contacts, budgets and notes of the demo's payers.
+  final _demoPayerDetails = <String, PayerDetail>{};
+
+  /// A payer with its contacts, budgets and notes.
+  Future<PayerDetail> getPayer(String id) async => connected
+      ? await _api.payer(id)
+      : _demoPayerDetails[id] ??
+            PayerDetail.preset(payers.firstWhere((p) => p.id == id));
+
+  /// Creates a payer without an id and changes one with an id.
+  Future<PayerDetail> savePayer(PayerDetail detail) async {
+    final id = detail.payer.id;
+    if (!connected) {
+      final stored = id.isEmpty
+          ? detail.withPayer(
+              detail.payer.withId('p${DateTime.now().microsecondsSinceEpoch}'),
+            )
+          : detail;
+      _storePayer(stored.payer);
+      _demoPayerDetails[stored.payer.id] = stored;
+      notifyListeners();
+      return stored;
     }
-    create ? payers.add(p) : _replace(payers, (x) => x.id == p.id, p);
-    notifyListeners();
+    late PayerDetail stored;
+    await _save(
+      'payer-$id',
+      () => _api.savePayer(detail.toJson(), id: id.isEmpty ? null : id),
+      (saved) => _storePayer((stored = saved).payer),
+    );
+    return stored;
   }
+
+  Future<void> deactivatePayer(Payer p) async {
+    final inactive = p.deactivated();
+    if (!connected) {
+      await savePayer((await getPayer(p.id)).withPayer(inactive));
+      return;
+    }
+    await _save(
+      'payer-${p.id}',
+      () => _api.savePayer(payerToJson(inactive), id: p.id),
+      (saved) => _storePayer(saved.payer),
+    );
+  }
+
+  void _storePayer(Payer payer) => payers.any((p) => p.id == payer.id)
+      ? _replace(payers, (p) => p.id == payer.id, payer)
+      : payers.add(payer);
 
   /// Referenced entries are only deactivated by the server; returns whether
   /// the entry was removed from the catalogue.
@@ -4055,15 +4091,29 @@ class AppState extends ChangeNotifier implements ImportService {
     deactivated: (x) => x.deactivated(),
   );
 
-  Future<bool> deletePayer(Payer p) => _removeCatalogEntry(
-    'payers',
-    p.id,
-    payers,
-    (x) => x.id == p.id,
-    _api.payers,
-    deactivated: (x) => x.deactivated(),
-    referenced: (x) => clients.any((c) => c.payerId == x.id),
-  );
+  /// Refused with the reason [payerInUse] while clients, invoices or other
+  /// payers refer to the payer.
+  Future<void> deletePayer(Payer p) async {
+    if (!connected) {
+      if (clients.any((c) => c.payerId == p.id) ||
+          _demoPayerDetails.values.any((d) => d.sendsTo(p.id))) {
+        throw const ApiError(
+          'Der Kostenträger wird noch verwendet. Du kannst ihn deaktivieren.',
+          status: 409,
+          reason: payerInUse,
+        );
+      }
+      payers.removeWhere((x) => x.id == p.id);
+      _demoPayerDetails.remove(p.id);
+      notifyListeners();
+      return;
+    }
+    await _save(
+      'payer-${p.id}',
+      () => _api.removeCatalogEntry('payers', p.id),
+      (_) => payers.removeWhere((x) => x.id == p.id),
+    );
+  }
 
   Future<bool> _removeCatalogEntry<T>(
     String collection,
@@ -4072,15 +4122,11 @@ class AppState extends ChangeNotifier implements ImportService {
     bool Function(T) match,
     Future<List<T>> Function() reload, {
     required T Function(T) deactivated,
-    bool Function(T)? referenced,
   }) async {
     if (!connected) {
-      final inUse = referenced != null && referenced(list.firstWhere(match));
-      inUse
-          ? _replace(list, match, deactivated(list.firstWhere(match)))
-          : list.removeWhere(match);
+      list.removeWhere(match);
       notifyListeners();
-      return !inUse;
+      return true;
     }
     var removed = false;
     await _save<List<T>?>(
