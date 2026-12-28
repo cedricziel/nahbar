@@ -1611,6 +1611,7 @@ class AppState extends ChangeNotifier implements ImportService {
 
   final _demoSignedMonths = <String>{};
   final _demoPaperMonths = <String>{};
+  final _demoAssignmentDefaults = <String, Assignments>{};
   String _demoMonthKey(String clientId, DateTime month) =>
       '$clientId|${apiMonth(month)}';
 
@@ -1641,6 +1642,9 @@ class AppState extends ChangeNotifier implements ImportService {
       unsignedVisitIds: unsigned,
       signedAt: signed ? DateTime.now() : null,
       paperAt: paper ? DateTime.now() : null,
+      assignmentDefaults:
+          _demoAssignmentDefaults[client.id] ??
+          (entlastung: client.assignmentSigned, verhinderung: false),
     );
   }
 
@@ -1656,24 +1660,61 @@ class AppState extends ChangeNotifier implements ImportService {
     visit.copyWith(signature: true),
   );
 
-  /// The own client signs the whole [month].
-  Future<CareProof> signOwnMonth(DateTime month, String signatureData) async {
+  /// The own client signs the whole [month], with the [assignments] she chose
+  /// if she was asked.
+  Future<CareProof> signOwnMonth(
+    DateTime month,
+    String signatureData, {
+    Assignments? assignments,
+  }) async {
     final client = ownClient;
     if (client == null) throw const ApiError('Kein Kunde zugeordnet.');
-    if (connected) return _api.signCareProof(client.id, month, signatureData);
+    if (connected) {
+      return _api.signCareProof(
+        client.id,
+        month,
+        signatureData,
+        assignments: assignments,
+      );
+    }
     _demoSignedMonths.add(_demoMonthKey(client.id, month));
     return _demoProof(client, month);
   }
 
-  /// The clients with completed visits in [month] whose proof is still open.
-  Future<List<CareProof>> missingSignatures(DateTime month) async {
-    if (connected) return _api.missingSignatures(month);
-    return [
-      for (final c in clients)
-        if (_demoProof(c, month) case final p
-            when p.visitCount > 0 && p.status == ProofStatus.open)
-          p,
-    ];
+  /// Sets which assignments are preselected when [client] signs a month; an
+  /// omitted one stays as it is.
+  Future<void> setAssignmentDefaults(
+    Client client, {
+    bool? entlastung,
+    bool? verhinderung,
+  }) async {
+    if (connected) {
+      return _api.setAssignmentDefaults(
+        client.id,
+        entlastung: entlastung,
+        verhinderung: verhinderung,
+      );
+    }
+    final current = _demoProof(client, DateTime.now()).assignmentDefaults!;
+    _demoAssignmentDefaults[client.id] = (
+      entlastung: entlastung ?? current.entlastung,
+      verhinderung: verhinderung ?? current.verhinderung,
+    );
+  }
+
+  /// The proofs of [month] that lack the signature or whose client took the
+  /// § 45b assignment out.
+  Future<ProofsToCheck> proofsToCheck(DateTime month) async {
+    if (connected) return _api.proofsToCheck(month);
+    return (
+      open: [
+        for (final c in clients)
+          if (_demoProof(c, month) case final p
+              when p.visitCount > 0 && p.status == ProofStatus.open)
+            p,
+      ],
+      assignmentWithdrawn: const <CareProof>[],
+    );
   }
 
   /// Notes, or withdraws, that the signature of the client for [month] is on

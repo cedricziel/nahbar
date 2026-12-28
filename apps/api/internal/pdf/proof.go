@@ -75,6 +75,10 @@ type ServiceProof struct {
 	// MonthSignedOn and PaperNoteOn are the days the client signed the whole
 	// month or the office noted the signature on paper; zero when neither.
 	MonthSignedOn, PaperNoteOn time.Time
+
+	// Assignments are the names of the assignments the client chose with the
+	// month's signature; empty when she chose none or was not asked.
+	Assignments []string
 }
 
 var proofColumns = []struct {

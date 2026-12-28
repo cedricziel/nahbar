@@ -425,6 +425,33 @@ func TestMonatsblattNotesTheMonthSignature(t *testing.T) {
 	}
 }
 
+// Story: abtretung-bei-unterschrift: Nur Gewähltes wird gedruckt
+func TestMonatsblattNamesOnlyTheChosenAssignments(t *testing.T) {
+	for _, c := range []struct {
+		assigned []string
+		want     string
+	}{
+		{nil, ""},
+		{[]string{AssignmentEntlastung}, "Abtretung: Entlastungsbetrag (§ 45b SGB XI)"},
+		{[]string{AssignmentVerhinderung}, "Abtretung: Verhinderungspflege (§ 39 SGB XI)"},
+		{[]string{AssignmentEntlastung, AssignmentVerhinderung},
+			"Abtretung: Entlastungsbetrag (§ 45b SGB XI), Verhinderungspflege (§ 39 SGB XI)"},
+	} {
+		proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
+		proof.MonthSignedOn = time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+		proof.Assignments = c.assigned
+		out, _ := render(t, proof, p)
+
+		text, got := pdftest.Text(out), ""
+		if i := strings.Index(text, "Abtretung"); i >= 0 {
+			got, _, _ = strings.Cut(text[i:], "\n")
+		}
+		if got != c.want {
+			t.Errorf("assignments %v print %q, want %q", c.assigned, got, c.want)
+		}
+	}
+}
+
 func TestMonatsblattSplitsBilledTimeByService(t *testing.T) {
 	care := marchVisit(3, "09:00", "10:10", 70, "Petra Sommer")
 	home := marchVisit(4, "09:00", "10:00", 60, "Petra Sommer")

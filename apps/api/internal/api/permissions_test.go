@@ -72,6 +72,7 @@ var legacyRoutes = []legacyRoute{
 	{"DELETE", "/import/presets/{id}", nil, ""},
 	{"GET", "/clients/{id}", nil, ""},
 	{"PUT", "/clients/{id}", officePDL, "klienten.bearbeiten"},
+	{"PUT", "/clients/{id}/assignment-defaults", officePDL, "klienten.bearbeiten"},
 	{"GET", "/clients/{id}/proof.pdf", officePDLClient, "leistungsnachweise.lesen"},
 	{"GET", "/clients/{id}/budget-account", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
 	{"GET", "/clients/{id}/contract-end", officePDL, "klienten.bearbeiten"},

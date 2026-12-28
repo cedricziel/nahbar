@@ -114,7 +114,7 @@ Widget _reasonField(
 );
 
 /// Shows [dialog] and confirms with [done] in a snackbar once it saved.
-Future<void> _show(BuildContext context, Widget dialog, String done) async {
+Future<bool> _show(BuildContext context, Widget dialog, String done) async {
   final messenger = ScaffoldMessenger.of(context);
   final saved = await showDialog<bool>(
     context: context,
@@ -122,6 +122,7 @@ Future<void> _show(BuildContext context, Widget dialog, String done) async {
   );
   if (saved ?? false)
     showNotice(context, done, kind: NoticeKind.success, messenger: messenger);
+  return saved ?? false;
 }
 
 Future<void> showVisitTimesDialog(BuildContext context, Visit visit) => _show(
@@ -142,17 +143,20 @@ Future<void> showVisitTimesDialog(BuildContext context, Visit visit) => _show(
 );
 
 /// The correction the day review offers the team lead; it takes back the
-/// release of [visit].
-Future<void> showReviewTimesDialog(
+/// release of [visit]. [start] and [end] propose other times than the recorded
+/// ones; true once it saved.
+Future<bool> showReviewTimesDialog(
   BuildContext context,
   ReviewVisit visit, {
   AppState? state,
+  DateTime? start,
+  DateTime? end,
 }) => _show(
   context,
   _TimesDialog(
     label: '${visit.clientName} · ${visit.serviceName}',
-    start: visit.actualStart ?? visit.plannedStart,
-    end: visit.actualEnd ?? visit.plannedEnd,
+    start: start ?? visit.actualStart ?? visit.plannedStart,
+    end: end ?? visit.actualEnd ?? visit.plannedEnd,
     save: (start, end, reason, lockedMonthReason) =>
         (state ?? appState).correctReviewedTimes(
           visit,
