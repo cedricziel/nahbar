@@ -111,7 +111,7 @@ Das System SHALL die Fahrdistanz über einen Routing-Dienst auf Basis der gespei
 
 #### Scenario: Fehlende Position
 
-- **WHEN** für eine Fahrt weder ein Geotag noch Koordinaten der Kundenadresse vorliegen
+- **WHEN** für eine Fahrt die Koordinaten der Kundenadresse fehlen, mit oder ohne Geotag
 - **THEN** erscheint die Fahrt als unvollständig und muss manuell ergänzt oder mit Begründung verworfen werden
 
 #### Scenario: Sehr lange automatische Fahrt
