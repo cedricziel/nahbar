@@ -70,6 +70,20 @@ Das System MUST für einen Monat und einen Kostenträger (oder die Selbstzahler)
 - **WHEN** das Büro sein Paket lädt
 - **THEN** antwortet das System mit `404`
 
+### Requirement: Alle unterschriebenen Leistungsnachweise als ein PDF
+
+Die Seite Monatsabrechnung SHALL für einen Monat alle unterschriebenen Leistungsnachweise als ein PDF liefern, über alle Kostenträger und Selbstzahler, alphabetisch nach Kunde und unabhängig davon, ob schon Rechnungen ausgestellt sind. Das PDF MUST nur Leistungsnachweise enthalten. Nachweise ohne digitale Monatsunterschrift MUST fehlen; ihre Zahl MUST die Seite vor dem Herunterladen nennen. Ohne unterschriebenen Nachweis MUST das System mit `404` und deutscher Meldung antworten. Jeder Abruf MUST im Zugriffsprotokoll stehen.
+
+#### Scenario: Sammel-PDF im Abrechnungslauf
+
+- **WHEN** im März zwölf Kunden Einsätze hatten, zehn davon den Monat digital unterschrieben haben und Matthias „Unterschriebene Leistungsnachweise (PDF)“ wählt
+- **THEN** enthält ein PDF zehn Leistungsnachweise mit Unterschriften, und die Seite nennt zwei Kunden ohne digitale Unterschrift
+
+#### Scenario: Vor dem Ausstellen der Rechnungen
+
+- **WHEN** für den März noch keine Rechnung ausgestellt ist
+- **THEN** liefert das System das PDF trotzdem
+
 ### Requirement: Seite Monatsabrechnung
 
 Die App MUST Zugängen mit „Rechnungen erstellen“ eine Seite „Monatsabrechnung“ anbieten, auf der sie einen Monat wählen, die Vorschau je Kostenträger mit Hinderungsgründen sehen, Kunden für den Lauf auswählen, den Lauf starten, das Ergebnis je Kunde lesen und je Kostenträger PDF oder ZIP laden. Lauf und Paket MUST nur angeboten werden, wenn der Zugang die nötigen Berechtigungen hat. Die Seite MUST bei 320 px und 1280 px Breite ohne Überlauf bedienbar sein.

@@ -27,12 +27,12 @@ Das System SHALL Benutzern der Rollen `office` und `pdl` erlauben, alle zu einer
 
 ### Requirement: Aufbewahrungsfristen je Mandant
 
-Das System SHALL je Mandant eine Frist für die Pflegedokumentation (Einsatznotizen, Unterschriften, Fotos, Sprachmemos) mit Standard 3 Jahre und eine Frist für Abrechnungsunterlagen mit Standard 10 Jahre führen. Die Frist für Abrechnungsunterlagen MUST mindestens 10 Jahre betragen. Beide Fristen MUST am Ende des Kalenderjahres des letzten Belegs ihrer Art beginnen. Nur Benutzer der Rolle `office` dürfen die Fristen ändern; die Änderung MUST im Audit-Trail stehen.
+Das System SHALL je Mandant eine Frist für die Pflegedokumentation (Einsatznotizen, Unterschriften, Fotos, Sprachmemos) mit Standard 3 Jahre und eine Frist für Rechnungen und Abrechnungsunterlagen mit Standard 8 Jahre führen. Die Frist für Abrechnungsunterlagen MUST mindestens 8 Jahre betragen. Beide Fristen MUST am Ende des Kalenderjahres des letzten Belegs ihrer Art beginnen. Nur Benutzer der Rolle `office` dürfen die Fristen ändern; die Änderung MUST im Audit-Trail stehen.
 
 #### Scenario: Standardfristen
 
 - **WHEN** ein Mandant keine Fristen eingestellt hat
-- **THEN** zeigt das System 3 Jahre für die Pflegedokumentation und 10 Jahre für Abrechnungsunterlagen
+- **THEN** zeigt das System 3 Jahre für die Pflegedokumentation und 8 Jahre für Abrechnungsunterlagen
 
 #### Scenario: Zu kurze Abrechnungsfrist
 

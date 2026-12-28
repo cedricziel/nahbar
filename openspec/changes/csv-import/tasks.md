@@ -19,3 +19,7 @@
 - [x] 3.1 Story-Tests der Capability `csv-import` ohne `pending`; `make score` zeigt S14 AK1 und AK2 sowie S19 AK1 bis AK4 erfüllt
 - [x] 3.2 Betriebshandbuch beschreibt den Ablauf des Imports und das Format der Dateien; die Beispiele laufen gegen eine Wegwerf-Instanz
 - [ ] 3.3 Auf Hive deployen; `https://nahbar.58lab.org` zeigt „Import“ auf der Kundenseite
+
+## 4. Budgets und Abtretung
+
+- [ ] 4.1 Neue Kundenfelder in Zuordnung, Prüfung, Vorschau und Speichern; Verifikation: Integrationstests zu „Budgets und Abtretung im Kundenimport“ mit der Musterdatei
