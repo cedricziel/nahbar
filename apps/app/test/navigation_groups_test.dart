@@ -173,7 +173,7 @@ void main() {
       expect(router.state.uri.path, '/travel');
       expect(
         tester.getSemantics(navItem('/travel')),
-        containsSemantics(isSelected: true),
+        isSemantics(isSelected: true),
       );
       handle.dispose();
     });
@@ -193,11 +193,11 @@ void main() {
       expect(router.state.uri.path, '/utilization/board');
       expect(
         tester.getSemantics(navItem('/utilization/board')),
-        containsSemantics(isSelected: true),
+        isSemantics(isSelected: true),
       );
       expect(
         tester.getSemantics(navItem('/utilization')),
-        isNot(containsSemantics(isSelected: true)),
+        isNot(isSemantics(isSelected: true)),
       );
       handle.dispose();
     });
@@ -392,15 +392,15 @@ void main() {
       );
       expect(
         tester.getSemantics(navItem('/budgets')),
-        containsSemantics(isSelected: true),
+        isSemantics(isSelected: true),
       );
       expect(
         tester.getSemantics(navItem('/clients')),
-        containsSemantics(isSelected: false, isExpanded: true),
+        isSemantics(isSelected: false, isExpanded: true),
       );
       expect(
         tester.getSemantics(navItem('/termine')),
-        containsSemantics(isSelected: false),
+        isSemantics(isSelected: false),
       );
       handle.dispose();
     });
@@ -416,11 +416,11 @@ void main() {
       expect(inSidebar('Kunde'), findsOne);
       expect(
         tester.getSemantics(navItem('/clients')),
-        containsSemantics(isSelected: true),
+        isSemantics(isSelected: true),
       );
       expect(
         tester.getSemantics(navItem('/budgets')),
-        containsSemantics(isSelected: false),
+        isSemantics(isSelected: false),
       );
       handle.dispose();
     });
