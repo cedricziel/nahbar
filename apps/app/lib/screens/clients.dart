@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
@@ -28,6 +29,7 @@ class ClientsPage extends StatefulWidget {
 
 class _ClientsPageState extends State<ClientsPage> {
   String _query = '';
+  String _relief = '';
 
   @override
   Widget build(BuildContext context) =>
@@ -58,10 +60,20 @@ class _ClientsPageState extends State<ClientsPage> {
           ),
         ),
       ),
+      FilterDropdown(
+        label: 'Entlastungsbetrag',
+        value: _relief,
+        options: {
+          for (final entry in reliefUseLabels.entries)
+            entry.key: entry.value[0].toUpperCase() + entry.value.substring(1),
+        },
+        onChanged: (value) => setState(() => _relief = value),
+      ),
     ],
     pageFilter: (client) =>
-        client.name.toLowerCase().contains(_query) ||
-        client.city.toLowerCase().contains(_query),
+        (_relief.isEmpty || client.reliefKey == _relief) &&
+        (client.name.toLowerCase().contains(_query) ||
+            client.city.toLowerCase().contains(_query)),
     export: _clientsCsv,
     summary: _clientSummary,
     onRowTap: (context, client) => context.push('/clients/${client.id}'),
@@ -71,7 +83,7 @@ class _ClientsPageState extends State<ClientsPage> {
         PageHeader(
           title: 'Kunden',
           subtitle:
-              '${rows.length} von ${appState.clients.length} Kunden · Stammdaten und Budgets',
+              '${rows.length} von ${appState.clients.length} Kunden · Stammdaten',
           actions: [
             if (appState.connected && appState.can('klienten.bearbeiten')) ...[
               AppButton.secondary(
@@ -134,20 +146,26 @@ Widget _clientStats(BuildContext context) {
   );
 }
 
-String _clientBudgetTotal(List<Client> clients) {
-  var used = 0;
-  var available = 0;
-  for (final client in clients) {
-    used += client.usedCents;
-    available += client.account.availableCents;
-  }
-  return '${euro(used)} offen / ${euro(available)} verfügbar';
-}
-
 List<String> _clientSummary(List<Client> clients) => [
   'Gesamt: ${clients.length} Kunden',
-  _clientBudgetTotal(clients),
 ];
+
+NahbarTableColumn<Client> _textColumn(
+  String id,
+  String label,
+  String Function(Client) value, {
+  int flex = 1,
+  String? shortLabel,
+}) => NahbarTableColumn(
+  id: id,
+  label: label,
+  shortLabel: shortLabel,
+  flex: flex,
+  cell: (context, client) =>
+      EllipsisText(value(client).isEmpty ? '–' : value(client)),
+  compare: (a, b) => value(a).toLowerCase().compareTo(value(b).toLowerCase()),
+  filterValue: value,
+);
 
 final _clientColumns = [
   NahbarTableColumn<Client>(
@@ -160,13 +178,23 @@ final _clientColumns = [
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
   ),
+  _textColumn('identifier', 'Kennung', (client) => client.identifier),
   NahbarTableColumn<Client>(
     id: 'care',
     label: 'Pflegegrad',
+    shortLabel: 'PG',
     cell: (context, client) => CareLevelChip(client.careLevel),
     compare: (a, b) => a.careLevel.compareTo(b.careLevel),
     filterValue: (client) => '${client.careLevel}',
     filterOptions: {for (var i = 0; i <= 5; i++) '$i': 'Pflegegrad $i'},
+  ),
+  _textColumn('phone', 'Telefon', (client) => client.phone, flex: 2),
+  _textColumn(
+    'insuranceNumber',
+    'Versichertennummer',
+    (client) => client.insuranceNumber,
+    flex: 2,
+    shortLabel: 'Vers.-Nr.',
   ),
   NahbarTableColumn<Client>(
     id: 'payer',
@@ -181,27 +209,6 @@ final _clientColumns = [
     ),
     compare: (a, b) => a.payer.toLowerCase().compareTo(b.payer.toLowerCase()),
     filterValue: (client) => client.payer,
-  ),
-  NahbarTableColumn<Client>(
-    id: 'budget',
-    label: 'Budget',
-    flex: 2,
-    summary: _clientBudgetTotal,
-    cell: (context, client) => _clientBudget(context, client),
-    compare: (a, b) => a.budgetPercent.compareTo(b.budgetPercent),
-    filterValue: _clientBudgetAmounts,
-  ),
-  NahbarTableColumn<Client>(
-    id: 'relief',
-    label: 'Entlastungsbetrag',
-    flex: 2,
-    cell: (context, client) => EllipsisText(client.reliefUseLabel),
-    compare: (a, b) => a.reliefUseLabel.compareTo(b.reliefUseLabel),
-    filterValue: (client) => client.reliefKey,
-    filterOptions: {
-      for (final entry in reliefUseLabels.entries)
-        entry.key: entry.value[0].toUpperCase() + entry.value.substring(1),
-    },
   ),
   NahbarTableColumn<Client>(
     id: 'status',
@@ -256,60 +263,34 @@ Widget _clientName(BuildContext context, Client client) => Row(
   ],
 );
 
-String _clientBudgetAmounts(Client client) =>
-    '${euro(client.usedCents)} / ${euro(client.account.availableCents)}';
-
-Widget _clientBudget(BuildContext context, Client client) {
-  final percent = client.budgetPercent;
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      EllipsisText(_clientBudgetAmounts(client)),
-      const SizedBox(height: 5),
-      SizedBox(
-        width: 120,
-        child: SoftProgress(
-          value: percent,
-          color: percent >= 100
-              ? context.colors.rose
-              : percent >= 80
-              ? context.colors.amber
-              : context.colors.teal,
-          height: 5,
-        ),
-      ),
-    ],
-  );
-}
-
 Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
   CsvTable(
     [
       'Name',
+      'Kennung',
       'Ort',
       'Geburtsdatum',
       'Alter',
       'Pflegegrad',
+      'Telefon',
+      'Versichertennummer',
       'Kostenträger',
       'Abrechnung',
-      'Budget (€)',
-      'Verbraucht (€)',
-      'Entlastungsbetrag',
       'Status',
     ],
     [
       for (final c in clients)
         [
           c.name,
+          c.identifier,
           c.city,
           c.birthDate,
           c.age,
           c.careLevel,
+          c.phone,
+          c.insuranceNumber,
           c.payer,
           c.billingMode,
-          CsvNumber.cents(c.account.monthlyRateCents),
-          CsvNumber.cents(c.usedCents),
-          c.reliefUseLabel,
           c.statusLabel,
         ],
     ],

@@ -167,6 +167,23 @@ void main() {
     );
   });
 
+  // Story: kundenliste: Kennung erfassen
+  testWidgets('the Kennung is free text', (tester) async {
+    final original = appState.clients.first;
+    addTearDown(() => appState.clients[0] = original);
+    await pumpHost(
+      tester,
+      (context) => showClientDialog(context, existing: original),
+    );
+    await tester.enterText(field('Kennung'), ' Tour Süd / 17 ');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    expect(
+      appState.clients.firstWhere((c) => c.id == original.id).identifier,
+      'Tour Süd / 17',
+    );
+  });
+
   testWidgets('an absurd amount is rejected instead of crashing the save', (
     tester,
   ) async {

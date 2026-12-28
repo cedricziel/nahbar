@@ -125,15 +125,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(count(1)), findsOneWidget);
-      expect(find.text('Entlastungsbetrag: Nicht genutzt'), findsOneWidget);
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
       final lines = csvLines(saved.single);
       expect(lines, hasLength(2));
-      expect(lines.first, contains(';Entlastungsbetrag;'));
-      expect(lines[1], contains(';nicht genutzt;'));
+      expect(lines[1], startsWith(appState.clients[0].name));
 
-      await tester.tap(find.byTooltip('Entlastungsbetrag zurücksetzen'));
+      await tester.tap(find.text('Nicht genutzt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alle').last);
       await tester.pumpAndSettle();
       expect(find.text(count(total)), findsOneWidget);
     });

@@ -35,18 +35,19 @@ void main() {
     final lines = csvLines(file);
     expect(
       lines.first,
-      'Name;Ort;Geburtsdatum;Alter;Pflegegrad;Kostenträger;Abrechnung;'
-      'Budget (€);Verbraucht (€);Entlastungsbetrag;Status',
+      'Name;Kennung;Ort;Geburtsdatum;Alter;Pflegegrad;Telefon;'
+      'Versichertennummer;Kostenträger;Abrechnung;Status',
     );
     expect(lines, hasLength(appState.clients.length + 1));
     expect(
       lines[1],
-      startsWith('${appState.clients.first.name};Düsseldorf;12.03.1941;'),
+      startsWith('${appState.clients.first.name};;Düsseldorf;12.03.1941;'),
     );
     expect(
       lines[1],
       endsWith(
-        ';3;AOK Rheinland/Hamburg;Abtretung;131,00;104,80;nicht erfasst;Aktiv',
+        ';3;${appState.clients.first.phone};B204813509;'
+        'AOK Rheinland/Hamburg;Abtretung;Aktiv',
       ),
     );
   });

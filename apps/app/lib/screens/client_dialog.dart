@@ -189,6 +189,9 @@ class _ClientDialogState extends State<ClientDialog>
   late final insuranceNumber = TextEditingController(
     text: widget.existing?.insuranceNumber,
   );
+  late final identifier = TextEditingController(
+    text: widget.existing?.identifier,
+  );
   late final budget = TextEditingController(
     text: switch (widget.existing?.budgetCents) {
       final cents? => decimalText(cents / 100),
@@ -237,6 +240,7 @@ class _ClientDialogState extends State<ClientDialog>
       careHints,
       budget,
       insuranceNumber,
+      identifier,
     ]) {
       controller.dispose();
     }
@@ -335,6 +339,7 @@ class _ClientDialogState extends State<ClientDialog>
       careHints: careHints.text.trim(),
       intake: intake.intake,
       insuranceNumber: normalizedInsuranceNumber,
+      identifier: identifier.text.trim(),
       endDate: endDate,
       assignmentValidFrom: assignment ? assignmentFrom : null,
       assignmentValidUntil: assignment ? assignmentUntil : null,
@@ -432,6 +437,7 @@ class _ClientDialogState extends State<ClientDialog>
           keyboard: TextInputType.phone,
         ),
         intake.billingEmailField(fieldError('billingEmail')),
+        textField(identifier, 'Kennung', errorText: fieldError('identifier')),
         SearchSelect<String>(
           label: 'Kostenträger',
           value: payerId,
