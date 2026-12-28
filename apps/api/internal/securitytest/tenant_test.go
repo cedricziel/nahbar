@@ -56,6 +56,8 @@ func foreignBody(r route, b *tenantFx) any {
 		return map[string]any{"name": "Overwritten by another tenant"}
 	case "PUT /api/v1/chat/rooms/{id}/mute":
 		return map[string]any{"muted": true}
+	case "POST /api/v1/chat/rooms/{id}/messages":
+		return map[string]any{"id": "0b6f2a4e-6d1f-4b0a-9a52-2f7a9c3e1d10", "text": "security probe"}
 	case "PUT /api/v1/users/{id}/role":
 		return map[string]any{"role": roleKeys(obj)[0]}
 	case "PUT /api/v1/users/{id}/roles":
