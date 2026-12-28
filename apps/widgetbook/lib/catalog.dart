@@ -101,6 +101,7 @@ final List<WidgetbookNode> catalog = [
     utilizationViewSwitch(),
     filterPanel(),
     filterDropdown(),
+    columnFilterButton(),
     filterSearchField(),
     filterSearchSelect(),
   ]),

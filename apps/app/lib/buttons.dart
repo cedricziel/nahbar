@@ -205,6 +205,20 @@ class AppIconButton extends StatelessWidget {
     this.size = ButtonSize.medium,
     this.tone = ButtonTone.normal,
   }) : filled = false,
+       selected = null,
+       _buttonKey = key,
+       super(key: null);
+
+  /// A small on/off control beside a heading: teal while [selected], else muted.
+  const AppIconButton.toggle({
+    Key? key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    required bool this.selected,
+  }) : filled = false,
+       size = ButtonSize.small,
+       tone = ButtonTone.normal,
        _buttonKey = key,
        super(key: null);
 
@@ -216,6 +230,7 @@ class AppIconButton extends StatelessWidget {
     this.size = ButtonSize.medium,
     this.tone = ButtonTone.normal,
   }) : filled = true,
+       selected = null,
        _buttonKey = key,
        super(key: null);
 
@@ -227,27 +242,42 @@ class AppIconButton extends StatelessWidget {
   final ButtonSize size;
   final ButtonTone tone;
   final bool filled;
+
+  /// Null for a button that is no toggle.
+  final bool? selected;
   final Key? _buttonKey;
+
+  static const _toggleBox = Size.square(AppIconSize.xl);
 
   @override
   Widget build(BuildContext context) {
     final metrics = size.metrics;
     final colors = context.colors;
-    final glyph = Icon(icon, size: metrics.glyphSize);
-    final box = Size.square(metrics.minHeight);
+    final toggle = selected != null;
+    final glyph = Icon(
+      icon,
+      size: toggle ? metrics.iconSize : metrics.glyphSize,
+    );
+    final box = toggle ? _toggleBox : Size.square(metrics.minHeight);
     if (!filled) {
       return IconButton(
         key: _buttonKey,
         tooltip: tooltip,
         onPressed: onPressed,
+        isSelected: selected,
         icon: glyph,
         style: IconButton.styleFrom(
-          foregroundColor: tone == ButtonTone.normal
-              ? null
-              : _toneColor(colors, tone, colors.ink),
+          foregroundColor: switch (selected) {
+            true => colors.teal,
+            false => colors.muted,
+            null when tone == ButtonTone.normal => null,
+            null => _toneColor(colors, tone, colors.ink),
+          },
           minimumSize: box,
           fixedSize: box,
           padding: EdgeInsets.zero,
+          tapTargetSize: toggle ? MaterialTapTargetSize.shrinkWrap : null,
+          visualDensity: toggle ? VisualDensity.standard : null,
         ),
       );
     }

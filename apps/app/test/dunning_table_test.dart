@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
-import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/nahbar_table.dart';
 import 'package:nahbar/screens/dunning.dart';
@@ -70,19 +69,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> pickLevel(WidgetTester tester, String option) async {
-        await openTableFilters(tester);
-        final filter = inTable(
-          find.byWidgetPredicate(
-            (w) => w is FilterDropdown && w.label == 'Mahnstufe',
-          ),
-        );
-        await tester.ensureVisible(filter);
-        await tester.tap(filter);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(option).last);
-        await tester.pumpAndSettle();
-      }
+      Future<void> pickLevel(WidgetTester tester, String option) =>
+          filterColumn(tester, 'Mahnstufe', option, table: table);
 
       testWidgets('lists the overdue invoices, longest overdue first', (
         tester,

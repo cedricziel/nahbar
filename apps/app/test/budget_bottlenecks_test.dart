@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
-import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/budgets.dart';
 import 'package:nahbar/theme.dart';
@@ -12,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'schedule_publish_test.dart' show makeState;
 import 'support/csv_capture.dart';
 import 'support/me.dart';
+import 'support/table_filters.dart';
 
 Map<String, Object?> _client(
   String id,
@@ -107,14 +107,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final forecast = find.widgetWithText(
-        FilterDropdown,
+      await filterColumn(
+        tester,
         'Prognose Jahresende',
+        'reicht nicht bis Jahresende',
       );
-      await tester.tap(forecast);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('reicht nicht bis Jahresende').last);
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('sort-exhaustedOn')));
       await tester.pumpAndSettle();
 

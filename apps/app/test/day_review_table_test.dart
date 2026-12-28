@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:nahbar/search_select.dart';
 
 import 'support/csv_capture.dart';
 import 'support/day_review_backend.dart';
 import 'support/table_summary.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -194,19 +194,12 @@ void main() {
     );
     await openDayReview(tester, backend, zeitstrahl);
 
-    await tester.enterText(
-      find.descendant(
-        of: table,
-        matching: find.descendant(
-          of: find.byType(SearchSelect<String>),
-          matching: find.byType(TextField),
-        ),
-      ),
-      'Petra',
+    await filterColumn(
+      tester,
+      'Betreuungskraft',
+      'Petra Beispiel',
+      table: table,
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Petra Beispiel'));
-    await tester.pumpAndSettle();
     await sortDescending(tester, 'deviation');
     await tester.tap(find.descendant(of: table, matching: find.text('Export')));
     await tester.pumpAndSettle();

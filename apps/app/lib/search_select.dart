@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'text_match.dart';
 import 'theme.dart';
 
 /// A searchable form field. [options] maps submitted values to visible labels.
@@ -180,9 +181,8 @@ class _SearchSelectState<T extends Object> extends FormFieldState<T> {
             ),
         ],
         filterCallback: (entries, query) {
-          final search = query.toLowerCase();
           final matches = entries
-              .where((entry) => entry.label.toLowerCase().contains(search))
+              .where((entry) => containsText(entry.label, query))
               .toList();
           return matches.isEmpty
               ? [

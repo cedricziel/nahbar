@@ -12,7 +12,10 @@ import 'widgets.dart';
 /// Use a unique [id] per column. A null [compare] means an unsortable column.
 /// A null [filterValue] disables filtering. With [filterValue] alone, options
 /// come from the full input list. Supply [filterOptions] for fixed values,
-/// using nonempty keys. [width] takes precedence over [flex] on wide layouts.
+/// using nonempty keys. [filterMatch] filters by typed text instead, for
+/// values nobody picks from a list, such as a phone number; it gets the row and
+/// the trimmed text, see `text_match.dart`.
+/// [width] takes precedence over [flex] on wide layouts.
 /// Neighbouring columns with the same [group] share a heading band above the
 /// column headings; a narrow layout prefixes each label with its group.
 /// Columns of one group must all have a [width] or all use [flex].
@@ -30,6 +33,7 @@ class NahbarTableColumn<T> {
     this.compare,
     this.filterValue,
     this.filterOptions,
+    this.filterMatch,
     this.alignment,
     this.width,
     this.flex = 1,
@@ -38,7 +42,10 @@ class NahbarTableColumn<T> {
     this.numeric = false,
     this.emphasis = false,
     this.shortLabel,
-  });
+  }) : assert(
+         filterMatch == null || (filterValue == null && filterOptions == null),
+         'A column filters by text or by options, not both',
+       );
 
   /// The trailing column of row actions: no heading, not sortable, and a fixed
   /// [width] with the actions aligned at the start, so they begin at the same
@@ -55,6 +62,7 @@ class NahbarTableColumn<T> {
   final Comparator<T>? compare;
   final String Function(T)? filterValue;
   final Map<String, String>? filterOptions;
+  final bool Function(T row, String query)? filterMatch;
 
   /// Defaults to the start, or to the end for a [numeric] column.
   final AlignmentGeometry? alignment;
@@ -68,6 +76,12 @@ class NahbarTableColumn<T> {
   /// Heading of a column too narrow for its [label], which the tooltip then
   /// spells out.
   final String? shortLabel;
+
+  bool get filterable => filterValue != null || filterMatch != null;
+
+  /// Whether [row] passes the column's filter set to [filter].
+  bool matches(T row, String filter) =>
+      filterMatch?.call(row, filter.trim()) ?? filterValue!(row) == filter;
 
   AlignmentGeometry get cellAlignment =>
       alignment ?? (numeric ? Alignment.centerRight : Alignment.centerLeft);
@@ -88,9 +102,10 @@ class NahbarTableColumn<T> {
 /// the totals of [NahbarTableColumn.summary] under their columns when any
 /// column has one, else it lists [summary]; a narrow layout always lists it.
 ///
-/// [pageFilters] always show. In the narrow layout (below [minTableWidth]),
-/// two or more column filters that likely need a second row fold behind a
-/// „Filter“ button.
+/// [pageFilters] always show above the table. On a wide layout each column
+/// filter opens from an icon in its heading. In the narrow layout (below
+/// [minTableWidth]) they stand above the cards, and two or more column filters
+/// that likely need a second row fold behind a „Filter“ button.
 class NahbarTable<T> extends StatefulWidget {
   const NahbarTable({
     super.key,
@@ -186,8 +201,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     super.didUpdateWidget(oldWidget);
     if (widget.pageSize != oldWidget.pageSize) _limit = widget.pageSize;
     _filters.removeWhere(
-      (id, _) =>
-          !widget.columns.any((col) => col.id == id && col.filterValue != null),
+      (id, _) => !widget.columns.any((col) => col.id == id && col.filterable),
     );
   }
 
@@ -224,8 +238,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           (entry) =>
               (pageFilter?.call(entry.$2) ?? true) &&
               activeColumns.every(
-                (column) =>
-                    column.filterValue!(entry.$2) == _filters[column.id],
+                (column) => column.matches(entry.$2, _filters[column.id]!),
               ),
         )
         .toList();
@@ -240,6 +253,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   }
 
   Map<String, String> _options(NahbarTableColumn<T> column) {
+    if (column.filterMatch != null) return const {};
     final fixed = column.filterOptions;
     if (fixed != null) return fixed;
     final value = column.filterValue!;
@@ -258,6 +272,16 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   ) {
     final value = _filters[column.id];
     final key = ValueKey(column.id);
+    if (column.filterMatch != null) {
+      return FilterSearchField.column(
+        key: key,
+        width: width,
+        label: column.label,
+        value: value ?? '',
+        onChanged: (text) =>
+            _setFilter(column.id, text.trim().isEmpty ? null : text),
+      );
+    }
     if (column.filterOptions != null && options.length <= 5) {
       return FilterDropdown(
         key: key,
@@ -280,6 +304,33 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
         clearLabel: 'Alle',
         onChanged: (value) => _setFilter(column.id, value),
       ),
+    );
+  }
+
+  /// Heading of a wide column with its filter; the icon goes before the label
+  /// of a [NahbarTableColumn.numeric] column, which stays flush with its cells.
+  Widget _filterHeading(
+    NahbarTableColumn<T> column,
+    Map<String, String>? options,
+  ) {
+    final heading = _heading(column, compact: false);
+    if (options == null) return heading;
+    final filter = ColumnFilterButton(
+      key: ValueKey('filter-${column.id}'),
+      label: column.fullLabel,
+      value: _filters[column.id],
+      options: column.filterMatch == null ? options : null,
+      onChanged: (value) => _setFilter(column.id, value),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      // Keeps a tap on the filter from landing on the sort target.
+      spacing: AppSpacing.xs,
+      children: [
+        if (column.numeric) filter,
+        Flexible(child: heading),
+        if (!column.numeric) filter,
+      ],
     );
   }
 
@@ -438,12 +489,25 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   }) {
     final folds = compact && _overflowsRow(width, options.length);
     final columnFilters = [
+      if (compact)
+        for (final entry in options.entries)
+          _filterControl(
+            entry.key,
+            entry.value,
+            folds ? _foldedControlWidth(width) : filterFieldWidth,
+          ),
+    ];
+    final chips = [
       for (final entry in options.entries)
-        _filterControl(
-          entry.key,
-          entry.value,
-          folds ? _foldedControlWidth(width) : filterFieldWidth,
-        ),
+        if (_filters[entry.key.id] case final value?)
+          InputChip(
+            label: Text(
+              '${entry.key.label}: ${entry.value[value] ?? value}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            deleteButtonTooltipMessage: '${entry.key.label} zurücksetzen',
+            onDeleted: () => _setFilter(entry.key.id, null),
+          ),
     ];
     final controls = [
       ...widget.pageFilters,
@@ -464,6 +528,8 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       else
         ...columnFilters,
       if (export != null) export,
+      // In one line with the page filters, so an open column filter stays put.
+      if (!compact) ...chips,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,24 +554,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             children: columnFilters,
           ),
         ],
-        if (_filters.isNotEmpty) ...[
+        if (compact && chips.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
-            children: [
-              for (final entry in options.entries)
-                if (_filters[entry.key.id] case final value?)
-                  InputChip(
-                    label: Text(
-                      '${entry.key.label}: ${entry.value[value] ?? value}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    deleteButtonTooltipMessage:
-                        '${entry.key.label} zurücksetzen',
-                    onDeleted: () => _setFilter(entry.key.id, null),
-                  ),
-            ],
+            children: chips,
           ),
         ],
       ],
@@ -569,7 +623,10 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           );
   }
 
-  Widget _columnHeaders({required bool compact}) {
+  Widget _columnHeaders(
+    Map<NahbarTableColumn<T>, Map<String, String>> options, {
+    required bool compact,
+  }) {
     if (compact) {
       return Wrap(
         spacing: AppSpacing.md,
@@ -582,7 +639,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     final headings = Row(
       children: [
         for (final column in widget.columns)
-          _cell(column, _heading(column, compact: false)),
+          _cell(column, _filterHeading(column, options[column])),
       ],
     );
     return widget.columns.any((column) => column.group != null)
@@ -632,7 +689,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
           );
     final options = {
       for (final column in widget.columns)
-        if (column.filterValue != null) column: _options(column),
+        if (column.filterable) column: _options(column),
     };
     final header = widget.headerBuilder?.call(context, rows, button);
     final empty = switch (widget) {
@@ -677,9 +734,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
                         _dataTableShell(
                           context,
                           controls,
-                          rows.isEmpty
+                          // The headings of a wide table hold its filters, so
+                          // they stay when no row matches.
+                          rows.isEmpty &&
+                                  (compact || !ready || widget.rows.isEmpty)
                               ? null
-                              : _columnHeaders(compact: compact),
+                              : _columnHeaders(options, compact: compact),
                           rows.isEmpty
                               ? SliverToBoxAdapter(child: empty)
                               : SliverList.builder(

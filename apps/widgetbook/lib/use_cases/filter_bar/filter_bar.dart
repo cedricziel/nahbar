@@ -164,6 +164,36 @@ WidgetbookComponent filterDropdown() => component('FilterDropdown', [
   ),
 ]);
 
+Widget _columnFilter(Map<String, String>? options, {String? value}) =>
+    Interactive<String?>(
+      initial: value,
+      builder: (_, value, set) => ColumnFilterButton(
+        label: 'Klient',
+        value: value,
+        options: options,
+        onChanged: set,
+      ),
+    );
+
+WidgetbookComponent columnFilterButton() => component('ColumnFilterButton', [
+  useCase('Freitext', (_) => _columnFilter(null)),
+  useCase(
+    'wenige Werte',
+    (_) => _columnFilter(const {'open': 'Offen', 'closed': 'Geschlossen'}),
+  ),
+  useCase(
+    'lange Liste',
+    (_) => _columnFilter({for (final c in demoClients()) c.id: c.name}),
+  ),
+  useCase(
+    'aktiv',
+    (_) => _columnFilter(const {
+      'open': 'Offen',
+      'closed': 'Geschlossen',
+    }, value: 'open'),
+  ),
+]);
+
 Widget _clientSearch({double width = filterFieldWidth}) => Interactive<String>(
   initial: '',
   builder: (_, query, onChanged) => Column(
@@ -188,6 +218,17 @@ Widget _clientSearch({double width = filterFieldWidth}) => Interactive<String>(
 WidgetbookComponent filterSearchField() => component('FilterSearchField', [
   useCase('Standard', (_) => _clientSearch()),
   useCase('breit', (_) => _clientSearch(width: 240)),
+  useCase(
+    'Spaltenfilter',
+    (_) => Interactive<String>(
+      initial: '0201',
+      builder: (_, value, set) => FilterSearchField.column(
+        label: 'Telefon',
+        value: value,
+        onChanged: set,
+      ),
+    ),
+  ),
 ]);
 
 WidgetbookComponent filterSearchSelect() => component('FilterSearchSelect', [

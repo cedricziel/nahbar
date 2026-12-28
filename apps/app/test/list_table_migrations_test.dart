@@ -36,7 +36,7 @@ void main() {
 
         await _pump(tester, width, const EmployeesPage());
         await searchAndSelect(tester, _field('Team'), 'Team Nord');
-        await searchAndSelect(tester, _field('Beschäftigung'), 'Vollzeit');
+        await filterColumn(tester, 'Beschäftigung', 'Vollzeit');
         final summary = find.text(
           width < 600 ? 'Gesamt: 54 Personen' : '54 Personen',
         );
@@ -136,11 +136,9 @@ void main() {
         );
 
         await _pump(tester, width, InvoicesPage(state: state));
-        await openTableFilters(tester);
         await _reveal(tester, _field('Team'), step: 210);
         await searchAndSelect(tester, _field('Team'), 'Nord');
-        await _reveal(tester, _field('Kostenträger'), step: 210);
-        await searchAndSelect(tester, _field('Kostenträger'), 'Pflegekasse A');
+        await filterColumn(tester, 'Kostenträger', 'Pflegekasse A');
         final summary = find.text(
           width < 600 ? 'Gesamt: 54 Belege' : '54 Belege',
         );
