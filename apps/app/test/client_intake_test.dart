@@ -133,13 +133,11 @@ void main() {
 
         expect(find.text('Erstgespräch'), findsOneWidget);
         expect(
-          find.text('E-Mail für Rechnungen'),
+          find.text('Wegbeschreibung'),
           width < 600 ? findsNothing : findsOneWidget,
         );
         await openSection(tester);
-        expect(find.text('E-Mail für Rechnungen'), findsOneWidget);
         expect(find.text('Wegbeschreibung'), findsOneWidget);
-        expect(find.text('Versicherungsart'), findsOneWidget);
       });
 
       // Story: erstgespraech: Vorgaben für neue Mandanten

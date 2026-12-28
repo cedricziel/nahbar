@@ -227,6 +227,7 @@ class ClientRecord extends StatelessWidget {
                 value: [
                   contact.phone,
                   contact.email,
+                  contact.address,
                 ].where((text) => text.isNotEmpty).join(' · '),
                 icon: Icons.contact_phone_outlined,
                 trailing: contact.authorized

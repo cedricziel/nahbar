@@ -19,7 +19,7 @@ Die Kundenseite war eine lange Seite. Der Auftraggeber und die Teamleitung wolle
 ## Nicht-Ziele
 
 - Die Reiter „Bereiche & Verträge“, „Anträge“ und „Aufgaben“: dafür gibt es noch keine Daten; leere Reiter werden nicht angelegt.
-- Eine Kontaktanschrift der Angehörigen (eigene Änderung).
+- Die Kontaktanschrift der Angehörigen: sie kommt mit `kundenformular-rueckmeldung`; der Reiter Kontakte zeigt sie.
 - Neue Endpunkte, Felder oder Berechtigungen.
 
 ## Impact

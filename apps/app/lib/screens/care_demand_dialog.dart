@@ -145,13 +145,15 @@ class CareDemandDraft {
   }
 
   /// The form fields; [changed] rebuilds the form, [errorFor] gives the
-  /// message of a field the form marks as wrong.
+  /// message of a field the form marks as wrong. [offerTwoCarers] is off where
+  /// the number of carers is decided later.
   List<Widget> fields(
     BuildContext context,
     VoidCallback changed,
-    String? Function(String field) errorFor,
-  ) => [
-    ..._rhythmFields(context, changed, errorFor),
+    String? Function(String field) errorFor, {
+    bool offerTwoCarers = true,
+  }) => [
+    ..._rhythmFields(context, changed, errorFor, offerTwoCarers),
     if (appState.serviceTypes.isNotEmpty)
       SearchSelect<ServiceType>(
         key: const Key('care-service-type'),
@@ -174,6 +176,7 @@ class CareDemandDraft {
     BuildContext context,
     VoidCallback changed,
     String? Function(String field) errorFor,
+    bool offerTwoCarers,
   ) => [
     dropdownField<CareRhythm>(
       label: 'Besuchsrhythmus',
@@ -253,19 +256,20 @@ class CareDemandDraft {
       errorText: errorFor('careDemand.minutes'),
       keyboard: TextInputType.number,
     ),
-    CheckboxListTile(
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      title: const Text('Braucht 2 Kräfte'),
-      subtitle: const Text(
-        'Ein Besuch zählt erst, wenn beide Kräfte geplant sind.',
+    if (offerTwoCarers)
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: const Text('Braucht 2 Kräfte'),
+        subtitle: const Text(
+          'Ein Besuch zählt erst, wenn beide Kräfte geplant sind.',
+        ),
+        value: needsTwo,
+        onChanged: (value) {
+          needsTwo = value ?? false;
+          changed();
+        },
       ),
-      value: needsTwo,
-      onChanged: (value) {
-        needsTwo = value ?? false;
-        changed();
-      },
-    ),
   ];
 }
 

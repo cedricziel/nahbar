@@ -215,6 +215,9 @@ ClientContact _contactFromJson(Json row) => ClientContact(
   relation: row.text('relation'),
   phone: row.text('phone'),
   email: row.text('email'),
+  street: row.text('street'),
+  zip: row.text('zip'),
+  city: row.text('city'),
   authorized: row['authorized'] == true,
 );
 
@@ -288,6 +291,9 @@ Json clientToJson(Client client) => {
         'relation': contact.relation,
         'phone': contact.phone,
         'email': contact.email,
+        'street': contact.street,
+        'zip': contact.zip,
+        'city': contact.city,
         'authorized': contact.authorized,
       },
   ],

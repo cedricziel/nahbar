@@ -44,7 +44,6 @@ class IntakeDraft {
   String insuranceKind;
 
   static const _keys = [
-    'billingEmail',
     'directions',
     'homeCareService',
     'homeCareServiceName',
@@ -57,7 +56,6 @@ class IntakeDraft {
     'healthNote',
     'referral',
     'referralNote',
-    'insuranceKind',
   ];
 
   /// Whether the server rejected one of the Erstgespräch fields, so the
@@ -119,6 +117,26 @@ class IntakeDraft {
     decoration: InputDecoration(labelText: label, errorText: errorText),
   );
 
+  // Part of the intake, but shown with the client's master data.
+  Widget billingEmailField(String? errorText) => textField(
+    billingEmail,
+    'E-Mail für Rechnungen',
+    errorText: errorText,
+    keyboard: TextInputType.emailAddress,
+  );
+
+  Widget insuranceKindField(VoidCallback changed, String? errorText) =>
+      dropdownField<String>(
+        label: 'Versicherungsart',
+        value: insuranceKind,
+        options: {'': 'Nicht erfasst', ...insuranceKindLabels},
+        errorText: errorText,
+        onChanged: (value) {
+          insuranceKind = value ?? '';
+          changed();
+        },
+      );
+
   /// The section: a plain heading on a wide screen, a folded one on a narrow
   /// screen unless asked to open or the server rejected a field.
   Widget section(
@@ -161,14 +179,6 @@ class IntakeDraft {
       child: child,
     );
     return [
-      gap(
-        textField(
-          billingEmail,
-          'E-Mail für Rechnungen',
-          errorText: fieldError('billingEmail'),
-          keyboard: TextInputType.emailAddress,
-        ),
-      ),
       gap(_area(directions, 'Wegbeschreibung', 1000, fieldError('directions'))),
       gap(
         dropdownField<String>(
@@ -259,16 +269,6 @@ class IntakeDraft {
             errorText: fieldError('referralNote'),
           ),
         ),
-      dropdownField<String>(
-        label: 'Versicherungsart',
-        value: insuranceKind,
-        options: {'': 'Nicht erfasst', ...insuranceKindLabels},
-        errorText: fieldError('insuranceKind'),
-        onChanged: (value) {
-          insuranceKind = value ?? '';
-          changed();
-        },
-      ),
     ];
   }
 }

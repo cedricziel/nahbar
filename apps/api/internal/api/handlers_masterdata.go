@@ -601,6 +601,7 @@ func validateClient(req clientRequest) fieldErrors {
 		prefix := "contacts[" + itoa(i) + "]."
 		errs.require(prefix+"name", contact.Name)
 		errs.email(prefix+"email", contact.Email)
+		errs.zip(prefix+"zip", contact.Zip)
 	}
 	if bothWished(req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs) {
 		errs.add("excludedEmployeeIds", "duplicate")
