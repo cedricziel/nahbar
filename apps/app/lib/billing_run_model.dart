@@ -42,6 +42,21 @@ class BillingRunGroup {
   final List<BillingRunClient> clients;
 }
 
+/// The open billing of a month by payer, and how many of its clients signed
+/// their service proof digitally.
+class BillingRunPreview {
+  BillingRunPreview.fromJson(Json data)
+    : groups = [
+        for (final g in jsonRows(data['groups'])) BillingRunGroup.fromJson(g),
+      ],
+      signedProofs = (data['proofs'] as Map?)?['signed'] as int? ?? 0,
+      unsignedProofs = (data['proofs'] as Map?)?['unsigned'] as int? ?? 0;
+
+  final List<BillingRunGroup> groups;
+  final int signedProofs;
+  final int unsignedProofs;
+}
+
 /// What a billing run did for one client: `issued`, `draft` or `failed`.
 class BillingRunItem {
   BillingRunItem.fromJson(Json data)

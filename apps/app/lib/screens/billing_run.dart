@@ -28,7 +28,7 @@ class BillingRunPage extends StatefulWidget {
 class _BillingRunPageState extends State<BillingRunPage> {
   late final AppState _app = widget.state ?? appState;
   late DateTime _month = widget.initialMonth ?? _previousMonth();
-  List<BillingRunGroup>? _groups;
+  BillingRunPreview? _preview;
   Object? _error;
   int _loads = 0;
   final _selected = <String>{};
@@ -50,18 +50,18 @@ class _BillingRunPageState extends State<BillingRunPage> {
   Future<void> _load() async {
     final load = ++_loads;
     setState(() {
-      _groups = null;
+      _preview = null;
       _error = null;
     });
     try {
-      final groups = await _app.billingRunPreview(_month);
+      final preview = await _app.billingRunPreview(_month);
       if (!mounted || load != _loads) return;
       setState(() {
-        _groups = groups;
+        _preview = preview;
         _selected
           ..clear()
           ..addAll([
-            for (final g in groups)
+            for (final g in preview.groups)
               for (final c in g.clients)
                 if (c.blockers.isEmpty) c.clientId,
           ]);
@@ -79,7 +79,7 @@ class _BillingRunPageState extends State<BillingRunPage> {
 
   Future<void> _run() async {
     final ids = [
-      for (final g in _groups ?? const <BillingRunGroup>[])
+      for (final g in _preview?.groups ?? const <BillingRunGroup>[])
         for (final c in g.clients)
           if (_selected.contains(c.clientId)) c.clientId,
     ];
@@ -110,7 +110,7 @@ class _BillingRunPageState extends State<BillingRunPage> {
 
   @override
   Widget build(BuildContext context) {
-    final groups = _groups;
+    final groups = _preview?.groups;
     return SingleChildScrollView(
       padding: context.pagePadding,
       child: Column(
@@ -163,6 +163,16 @@ class _BillingRunPageState extends State<BillingRunPage> {
               const SizedBox(height: 14),
             ],
           const SizedBox(height: 4),
+          if (_preview case final preview?) ...[
+            _SignedProofsCard(
+              preview: preview,
+              onDownload: () => runApiAction(
+                context,
+                () => _app.downloadSignedProofs(_month),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           _BundleCard(
             payers: _bundlePayers(groups ?? const []),
             onDownload: _download,
@@ -332,6 +342,47 @@ class _ResultCard extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The month's digitally signed service proofs as one PDF, saying first who is
+/// missing from it.
+class _SignedProofsCard extends StatelessWidget {
+  const _SignedProofsCard({required this.preview, required this.onDownload});
+
+  final BillingRunPreview preview;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = preview.unsignedProofs;
+    return SectionCard(
+      title: 'Unterschriebene Leistungsnachweise',
+      subtitle:
+          'Alle digital unterschriebenen Nachweise des Monats in einem PDF, '
+          'über alle Kostenträger und auch vor dem Ausstellen der Rechnungen',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${kunden(preview.signedProofs)} mit digitaler Unterschrift',
+            style: AppText.body,
+          ),
+          if (missing > 0)
+            Text(
+              '${kunden(missing)} ohne digitale Unterschrift '
+              '${missing == 1 ? 'fehlt' : 'fehlen'} im PDF',
+              style: AppText.body.copyWith(color: context.colors.rose),
+            ),
+          const SizedBox(height: 8),
+          AppButton.secondary(
+            label: 'Unterschriebene Leistungsnachweise (PDF)',
+            icon: Icons.picture_as_pdf_outlined,
+            onPressed: preview.signedProofs == 0 ? null : onDownload,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BundleCard extends StatelessWidget {
