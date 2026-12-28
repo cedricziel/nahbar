@@ -11,6 +11,7 @@
 ## 3. Datenschutz
 
 - [ ] 3.1 Frist „Schriftverkehr“, Löschjob, Auskunft und Archivierung (Verifikation: Tests in `internal/retention` und `internal/erasure`)
+- [ ] 3.3 Inhalte im Änderungsprotokoll nach Leserecht und Reichweite filtern (Verifikation: Security-Suite mit eigener Rolle ohne `kundennotizen.lesen`)
 - [ ] 3.2 Verarbeitungsverzeichnis ergänzen (Verifikation: Abschnitt nennt Daten, Rollen und Frist)
 
 ## 4. Auslieferung

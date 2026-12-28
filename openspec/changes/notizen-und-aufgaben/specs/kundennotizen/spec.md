@@ -69,3 +69,17 @@ Das System SHALL je Mandant eine Frist „Schriftverkehr“ von 1 bis 30 Jahren 
 
 - **WHEN** ein Kunde mit Rechnung archiviert wird
 - **THEN** bleiben seine Notizen lesbar, bis ihre Frist abläuft, und niemand kann neue anlegen
+
+### Requirement: Notizen im Änderungsprotokoll schützen
+
+Änderungsprotokoll, Versionen und Vergleiche MUST Inhalte einer Notiz nur zeigen, wenn der Zugang neben `aenderungen.lesen` auch `kundennotizen.lesen` hat und den Kunden sehen darf. Das MUST auch für den Assistenten und API-Schlüssel gelten.
+
+#### Scenario: Protokoll ohne Recht auf Notizen
+
+- **WHEN** ein Zugang mit einer eigenen Rolle `aenderungen.lesen`, aber nicht `kundennotizen.lesen` hat und die Versionen einer Notiz abruft
+- **THEN** erhält er weder den heutigen noch einen früheren Text und auch keinen Gesprächspartner
+
+#### Scenario: Notiz eines fremden Kunden im Protokoll
+
+- **WHEN** ein Zugang mit beiden Rechten, aber `klienten.lesen:eigene`, die Versionen einer Notiz zu einem nicht zugeordneten Kunden abruft
+- **THEN** erhält er keinen Inhalt der Notiz

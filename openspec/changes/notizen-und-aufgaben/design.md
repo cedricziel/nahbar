@@ -15,6 +15,8 @@ Die Berechtigungen haben keine eigene Reichweite. Sie gelten für die Kunden, di
 
 Das Feld „Notizen“ der Stammdaten bleibt. Es beschreibt den Kunden dauerhaft; eine Notiz im Verlauf hält einen Vorgang fest.
 
+Das Änderungsprotokoll ist ein zweiter Weg zu denselben Inhalten. Deshalb gilt dort zusätzlich zu `aenderungen.lesen` das Leserecht des jeweiligen Inhalts samt Reichweite der Kunden, in der App, der API und den Werkzeugen des Assistenten. So behandelt Nahbar heute schon Vergütung und Personalakte.
+
 ## Datenschutz und Aufbewahrung
 
 - Notizen enthalten Gesundheitsdaten und Angaben über Angehörige. Das Formular weist darauf hin, nur Nötiges zu erfassen.

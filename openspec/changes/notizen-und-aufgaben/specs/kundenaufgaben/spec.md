@@ -64,3 +64,12 @@ Erledigte Aufgaben MUST der Frist „Schriftverkehr“ ab dem Ende des Kalenderj
 
 - **WHEN** ein Kunde mit zwei offenen Aufgaben archiviert werden soll
 - **THEN** nennt die Vorschau die zwei Aufgaben, und nach der Bestätigung sind sie gelöscht
+
+### Requirement: Aufgaben im Änderungsprotokoll schützen
+
+Änderungsprotokoll, Versionen und Vergleiche MUST Inhalte einer Aufgabe nur zeigen, wenn der Zugang neben `aenderungen.lesen` auch `kundenaufgaben.lesen` hat und den Kunden sehen darf. Das MUST auch für den Assistenten und API-Schlüssel gelten.
+
+#### Scenario: Protokoll ohne Recht auf Aufgaben
+
+- **WHEN** ein Zugang mit `aenderungen.lesen`, aber ohne `kundenaufgaben.lesen`, die Versionen einer Aufgabe abruft
+- **THEN** erhält er weder Titel noch Beschreibung
