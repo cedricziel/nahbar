@@ -75,6 +75,10 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/clients/{id}/assignment-declarations", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
 	{"POST", "/clients/{id}/assignment-declarations", officePDL, "klienten.bearbeiten"},
 	{"POST", "/clients/{id}/assignment-declarations/{declarationId}/withdrawal", officePDL, "klienten.bearbeiten"},
+	{"DELETE", "/clients/{id}/assignment-declarations/{declarationId}", officePDL, "klienten.bearbeiten"},
+	// The handlers admit the client herself and klienten.bearbeiten.
+	{"POST", "/clients/{id}/assignment-declarations/{declarationId}/signature", nil, ""},
+	{"GET", "/clients/{id}/assignment-declarations/{declarationId}/document", nil, ""},
 	{"GET", "/clients/{id}/proof.pdf", officePDLClient, "leistungsnachweise.lesen"},
 	{"GET", "/clients/{id}/budget-account", []string{"office", "pdl", "teamlead", "client"}, "klienten.lesen"},
 	{"GET", "/clients/{id}/contract-end", officePDL, "klienten.bearbeiten"},

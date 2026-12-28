@@ -28,13 +28,22 @@ type AssignmentDeclaration struct {
 	ValidFrom  *string `json:"validFrom"`
 	ValidUntil *string `json:"validUntil"`
 	// DocumentID is the uploaded declaration, null while the document is missing.
-	DocumentID *string   `json:"documentId"`
-	CreatedAt  time.Time `json:"createdAt"`
+	DocumentID *string `json:"documentId"`
+	// Text is what the client signs digitally, SignedAt null while she has not
+	// and SignedVia where she did; all empty on paper.
+	Text      string     `json:"text,omitempty"`
+	SignedAt  *time.Time `json:"signedAt"`
+	SignedVia *string    `json:"signedVia"`
+	CreatedAt time.Time  `json:"createdAt"`
+}
+
+func (d AssignmentDeclaration) awaitsSignature() bool {
+	return d.Source == "digital" && d.SignedAt == nil
 }
 
 const assignmentDeclarationSelect = `
 	SELECT d.id::text, d.client_id::text, d.budget, d.source, to_char(d.valid_from,'YYYY-MM-DD'),
-	       to_char(d.valid_until,'YYYY-MM-DD'), d.document_id::text, d.created_at
+	       to_char(d.valid_until,'YYYY-MM-DD'), d.document_id::text, d.text, d.signed_at, d.signed_via, d.created_at
 	FROM assignment_declarations d`
 
 // latestReliefDeclaration joins as ad the § 45b declaration the client gave
@@ -42,13 +51,13 @@ const assignmentDeclarationSelect = `
 func latestReliefDeclaration(client string) string {
 	return `
 	LEFT JOIN LATERAL (SELECT d.id, d.valid_from, d.valid_until FROM assignment_declarations d
-	                   WHERE d.tenant_id=` + client + `.tenant_id AND d.client_id=` + client + `.id AND d.budget='entlastung'
+	                   WHERE d.tenant_id=` + client + `.tenant_id AND d.client_id=` + client + `.id AND d.budget='entlastung' AND ` + inForce + `
 	                   ORDER BY d.valid_from DESC NULLS LAST, d.created_at DESC LIMIT 1) ad ON true`
 }
 
 func scanAssignmentDeclaration(row interface{ Scan(...any) error }) (AssignmentDeclaration, error) {
 	var d AssignmentDeclaration
-	err := row.Scan(&d.ID, &d.ClientID, &d.Budget, &d.Source, &d.ValidFrom, &d.ValidUntil, &d.DocumentID, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.ClientID, &d.Budget, &d.Source, &d.ValidFrom, &d.ValidUntil, &d.DocumentID, &d.Text, &d.SignedAt, &d.SignedVia, &d.CreatedAt)
 	return d, err
 }
 
@@ -89,6 +98,9 @@ func (e actionEnv) assignmentDeclarations(clientID string) ([]AssignmentDeclarat
 }
 
 type assignmentDeclarationRequest struct {
+	// Source is "paper" for a declaration that is signed already, the default,
+	// and "digital" for one the client is to sign.
+	Source     string  `json:"source"`
 	Budget     string  `json:"budget"`
 	ValidFrom  *string `json:"validFrom"`
 	ValidUntil *string `json:"validUntil"`
@@ -97,11 +109,14 @@ type assignmentDeclarationRequest struct {
 func (req assignmentDeclarationRequest) validate() fieldErrors {
 	errs := fieldErrors{}
 	errs.ensure(slices.Contains(assignmentBudgets, req.Budget), "budget", "invalid")
+	errs.ensure(req.Source == "" || req.Source == "paper" || req.Source == "digital", "source", "invalid")
 	from, until := derefString(req.ValidFrom), derefString(req.ValidUntil)
 	errs.require("validFrom", from)
 	errs.optionalDate("validFrom", from)
 	errs.optionalDate("validUntil", until)
 	errs.ensure(until == "" || until >= from, "validUntil", "out_of_range")
+	// The digital text runs until the client withdraws it.
+	errs.ensure(until == "" || req.Source != "digital", "validUntil", "invalid")
 	return errs
 }
 
@@ -121,7 +136,7 @@ func (s *Server) createAssignmentDeclaration(w http.ResponseWriter, r *http.Requ
 		refusal.write(w)
 		return
 	}
-	d, refusal := e.addPaperDeclaration(clientID, req)
+	d, refusal := e.addDeclaration(clientID, req)
 	if refusal != nil {
 		refusal.write(w)
 		return
@@ -129,20 +144,29 @@ func (s *Server) createAssignmentDeclaration(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusCreated, d)
 }
 
-// addPaperDeclaration records a declaration the client signed on paper. The
-// caller holds the lock on the client.
-func (e actionEnv) addPaperDeclaration(clientID string, req assignmentDeclarationRequest) (AssignmentDeclaration, *actionError) {
+// addDeclaration records a declaration the client signed on paper, or prepares
+// one for her digital signature. The caller holds the lock on the client.
+func (e actionEnv) addDeclaration(clientID string, req assignmentDeclarationRequest) (AssignmentDeclaration, *actionError) {
 	if errs := req.validate(); len(errs) > 0 {
 		return AssignmentDeclaration{}, refuseDeclarationFields(errs)
 	}
 	if refusal := e.refuseDeclarationOverlap(clientID, "", req); refusal != nil {
 		return AssignmentDeclaration{}, refusal
 	}
+	source, text := "paper", ""
+	if req.Source == "digital" {
+		provider, err := e.letterhead()
+		if err != nil {
+			return AssignmentDeclaration{}, refuse(http.StatusInternalServerError, "could not load provider")
+		}
+		source, text = req.Source, declarationText(req.Budget, *req.ValidFrom, provider.Name)
+	}
 	var id string
 	if err := e.Q.QueryRow(e.Ctx, `
-		INSERT INTO assignment_declarations (tenant_id, client_id, budget, valid_from, valid_until, created_by)
-		VALUES ($1,$2,$3,$4::text::date,$5::text::date,NULLIF($6,'')::uuid) RETURNING id::text`,
-		e.Claims.TenantID, clientID, req.Budget, req.ValidFrom, nilIfEmpty(derefString(req.ValidUntil)), e.Claims.UserID).Scan(&id); err != nil {
+		INSERT INTO assignment_declarations (tenant_id, client_id, budget, valid_from, valid_until, created_by, source, text)
+		VALUES ($1,$2,$3,$4::text::date,$5::text::date,NULLIF($6,'')::uuid,$7,$8) RETURNING id::text`,
+		e.Claims.TenantID, clientID, req.Budget, req.ValidFrom, nilIfEmpty(derefString(req.ValidUntil)), e.Claims.UserID,
+		source, text).Scan(&id); err != nil {
 		return AssignmentDeclaration{}, refuse(http.StatusInternalServerError, "could not save assignment declaration")
 	}
 	return e.declarationSaved(id, "create", nil)
@@ -218,6 +242,9 @@ func (e actionEnv) withdrawDeclaration(clientID, id, until string) (AssignmentDe
 	if refusal != nil {
 		return before, refusal
 	}
+	if before.awaitsSignature() {
+		return before, refuse(http.StatusConflict, "assignment declaration is not signed yet")
+	}
 	errs := fieldErrors{}
 	errs.require("validUntil", until)
 	errs.optionalDate("validUntil", until)
@@ -253,17 +280,20 @@ func (e actionEnv) recordReliefDeclaration(clientID string, req clientRequest) *
 	if err != nil {
 		return refuse(http.StatusInternalServerError, "could not load assignment declarations")
 	}
-	i := slices.IndexFunc(declarations, func(d AssignmentDeclaration) bool { return d.Budget == budgetEntlastung })
+	i := slices.IndexFunc(declarations, func(d AssignmentDeclaration) bool { return d.Budget == budgetEntlastung && !d.awaitsSignature() })
 	if from == nil && (i < 0 || declarations[i].ValidFrom != nil) {
 		return refuseDeclarationFields(fieldErrors{"assignmentValidFrom": "required"})
 	}
 	if i < 0 {
-		_, refusal := e.addPaperDeclaration(clientID, assignmentDeclarationRequest{Budget: budgetEntlastung, ValidFrom: from, ValidUntil: until})
+		_, refusal := e.addDeclaration(clientID, assignmentDeclarationRequest{Budget: budgetEntlastung, ValidFrom: from, ValidUntil: until})
 		return refusal
 	}
 	latest := declarations[i]
 	if derefString(latest.ValidFrom) == derefString(from) && derefString(latest.ValidUntil) == derefString(until) {
 		return nil
+	}
+	if latest.SignedAt != nil && derefString(latest.ValidFrom) != derefString(from) {
+		return refuse(http.StatusConflict, "a signed assignment declaration cannot be changed")
 	}
 	_, refusal := e.setDeclarationPeriod(latest, from, until, "update")
 	return refusal

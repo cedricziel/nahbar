@@ -170,8 +170,8 @@ func documentExtension(contentType string) string {
 	return ""
 }
 
-// latestAssignments loads each client's newest Abtretungserklärung, if the
-// caller may read client documents.
+// latestAssignments loads each client's newest Abtretungserklärung for
+// § 45b, if the caller may read client documents.
 func (e actionEnv) latestAssignments(invoices []Invoice) (map[string]pdf.Part, error) {
 	c := e.Claims
 	out := map[string]pdf.Part{}
@@ -183,8 +183,9 @@ func (e actionEnv) latestAssignments(invoices []Invoice) (map[string]pdf.Part, e
 		ids[i] = inv.ClientID
 	}
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT DISTINCT ON (client_id) client_id::text, content_type, data FROM client_documents
+		SELECT DISTINCT ON (client_id) client_id::text, content_type, data FROM client_documents cd
 		WHERE tenant_id=$1 AND kind='abtretung' AND client_id::text = ANY($2)
+		  AND NOT EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.tenant_id=$1 AND d.document_id=cd.id AND d.budget<>'entlastung')
 		ORDER BY client_id, created_at DESC, id`, c.TenantID, ids)
 	if err != nil {
 		return nil, err

@@ -38,7 +38,7 @@ func (e actionEnv) assignmentLines(clientIDs []string, month time.Time) (map[str
 			(2, 'verhinderung', c.verhinderung_in_use),
 			(3, 'umwandlung', c.umwandlung_in_use)) b(position, budget, used)
 		WHERE c.tenant_id=$1 AND c.id = ANY($2::text[]::uuid[]) AND c.billing_mode='assignment' AND b.used
-		  AND EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.tenant_id=$1 AND d.client_id=c.id AND d.budget=b.budget
+		  AND EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.tenant_id=$1 AND d.client_id=c.id AND d.budget=b.budget AND `+inForce+`
 		              AND daterange(d.valid_from, d.valid_until, '[]') && daterange($3::date, $4::date))
 		ORDER BY c.id, b.position`,
 		e.Claims.TenantID, clientIDs, month.Format(dayLayout), month.AddDate(0, 1, 0).Format(dayLayout))
