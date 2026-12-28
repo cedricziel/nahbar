@@ -1,32 +1,29 @@
-# Abtretung bei der Monatsunterschrift
+# Abtretungserklärung je Budget
 
 ## Why
 
-Matthias hat am 15. Dezember 2026 auf dem Planungsboard geschrieben (Änderungswunsch 4):
+Matthias hat am 15. Dezember 2026 auf dem Planungsboard eine Auswahl der Abtretung bei der Monatsunterschrift gewünscht (Änderungswunsch 4). Sie ist mit Migration 091 gebaut.
 
-> „Abtretung bei der Unterschrift auf dem Leistungsnachweis. Auswahlbutton bei der Unterschrift: Abtretung Entlastungsleistung (§ 45b); Abtretung Verhinderungspflege; Kunde kann sie bei der Unterschrift selbst setzen oder herausnehmen. Verwaltung und Leistungsnachweis: Verwaltung kann die Abtretung zentral dauerhaft setzen (Voreinstellung); gewählte Abtretung wird unten auf den digitalen Leistungsnachweis gedruckt; gilt für Leistungserfassung SEN und Tagespflege.“
+Am 28. Dezember 2026 hat er das auf dem Board anders entschieden: Der Kunde unterschreibt die Abtretungserklärung einmal je Budget. Solange sie in den Stammdaten gültig ist, steht ihr Text automatisch auf jedem Leistungsnachweis. Eine Auswahl bei jeder Monatsunterschrift entfällt.
 
-Heute kennt Nahbar nur die Abtretungserklärung am Kunden mit ihrer Gültigkeit. Was die Kundin beim Unterschreiben des Monats will, hält der Leistungsnachweis nicht fest.
+Heute kennt Nahbar nur eine Erklärung am Kunden, ohne Budget. Einen Widerruf, zwei Erklärungen nacheinander und eine Erklärung für die Verhinderungspflege kann es nicht abbilden.
 
 ## What Changes
 
-- **Auswahl bei der Monatsunterschrift.** Zwei Kästchen, „Abtretung Entlastungsleistung (§ 45b)“ und „Abtretung Verhinderungspflege“, vorbelegt aus der Voreinstellung. Die Auswahl gehört zur Unterschrift.
-- **Voreinstellung je Kunde.** Die Verwaltung setzt sie auf der Seite „Unterschriften“. Ohne eigene Einstellung folgt § 45b der Abtretungserklärung; Verhinderungspflege ist nicht gesetzt.
-- **Leistungsnachweis (PDF).** Unter der Monatsunterschrift steht „Abtretung: …“ mit den gewählten Abtretungen.
-- **Hinweis für die Verwaltung.** Die Seite „Unterschriften“ nennt Kundinnen, die § 45b herausgenommen haben, obwohl an die Pflegekasse abgerechnet wird.
+Die Änderung kommt in vier Schritten. Jeder Schritt bringt seinen Teil der Spezifikation mit.
+
+1. **Abtretungserklärung je Budget.** Entlastungsbetrag (§ 45b SGB XI), Verhinderungspflege (§ 39 SGB XI) und Umwandlungsanspruch (§ 45a SGB XI) haben je eine eigene Erklärung mit „gültig ab“ und „gültig bis“. Bestehende Abtretungen werden zu Papiererklärungen für den Entlastungsbetrag.
+2. **Text auf dem Leistungsnachweis aus den Stammdaten.** Der Text erscheint für jedes genutzte Budget mit gültiger Erklärung. Die Auswahl bei der Monatsunterschrift, ihre Voreinstellung und der Hinweis auf eine herausgenommene Abtretung entfallen. Bis zu diesem Schritt gilt die Auswahl weiter.
+3. **Digital unterschreiben.** Der Kunde unterschreibt die Erklärung im eigenen Zugang oder auf einem Gerät der Verwaltung. Nahbar hält den Ort der Unterschrift fest und liefert ein PDF.
+4. **Erklärungen auf der Kundenseite.** Die Verwaltung sieht je Budget Gültigkeit und Dokument, lädt Papiererklärungen hoch und trägt Widerrufe ein.
 
 ## Nicht-Ziele
 
-- Keine Änderung daran, an wen abgerechnet wird. Das entscheiden weiter Abrechnungsart und Abtretungserklärung am Kunden.
+- Keine Änderung daran, an wen abgerechnet wird. Die Rechnung an die Pflegekasse prüft weiter nur die Erklärung für den Entlastungsbetrag. Die Prüfung je Budget kommt mit der Änderung `budgetkaskade`.
+- Keine Übernahme der Voreinstellung „Verhinderungspflege“ als Erklärung. Eine Voreinstellung belegt keine Unterschrift.
+- Keine Änderung an unterschriebenen Nachweisen und ausgestellten Rechnungen.
 - Keine Tagespflege; Nahbar hat dieses Leistungsangebot nicht.
-- Keine Auswahl bei der Unterschrift unter einem einzelnen Einsatz und keine bei Unterschriften auf Papier.
-- Keine Änderung an gesperrten Monaten, an früher unterschriebenen Nachweisen oder an festgeschriebenen Dokumenten.
-- Kein rechtlicher Erklärungstext. Der Nachweis nennt nur, welche Abtretung gewählt wurde.
 
 ## Offene Fragen an Matthias
 
-1. Welcher Wortlaut soll auf dem Nachweis stehen? Gebaut ist neutral „Abtretung: Entlastungsbetrag (§ 45b SGB XI)“ und „Abtretung: Verhinderungspflege (§ 39 SGB XI)“.
-2. Was soll geschehen, wenn eine Kundin § 45b herausnimmt, die Rechnung aber an die Pflegekasse geht? Gebaut ist nur ein Hinweis.
-3. Ersetzt das Kästchen für einen Monat die unterschriebene Abtretungserklärung oder bestätigt es sie nur? Gebaut ist: Es ersetzt sie nicht.
-4. Soll ein solcher Hinweis auch für Verhinderungspflege erscheinen?
-5. Soll es die Auswahl auch geben, wenn die Unterschrift auf Papier vorliegt?
+1. Passt der Wortlaut der digitalen Erklärung? Vorgesehen ist: „Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach § 45b SGB XI ab dem <Datum> bis auf Widerruf an die <Firma> zu zahlen.“ Er muss vor dem Deployment von Schritt 3 bestätigt sein.

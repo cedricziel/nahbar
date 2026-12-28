@@ -6,6 +6,35 @@ Die Kundin entscheidet beim Unterschreiben des Monats, welche Abtretung sie gibt
 
 ## ADDED Requirements
 
+### Requirement: Abtretungserklärung je Budget
+
+Das System MUST je Kunde und Budget (Entlastungsbetrag, Verhinderungspflege, Umwandlungsanspruch) eine Abtretungserklärung mit „gültig ab“ und optional „gültig bis“ führen. Nur wer Kunden bearbeiten darf, MUST sie anlegen und widerrufen können; ein Widerruf MUST „gültig bis“ setzen. Zeiträume desselben Budgets MUST NOT sich überschneiden. Jede Änderung MUST protokolliert werden.
+
+#### Scenario: Widerruf in den Stammdaten
+
+- **WHEN** Nicole die Abtretung für den Entlastungsbetrag von Frau Meier zum 31. März widerruft
+- **THEN** ist sie für März gültig und für April nicht, und der Widerruf steht im Protokoll
+
+#### Scenario: Überschneidende Erklärungen
+
+- **WHEN** für Frau Meier eine Abtretung des Entlastungsbetrags bis zum 31. März gilt und Nicole eine weitere ab dem 31. März anlegt
+- **THEN** lehnt das System sie ab; ab dem 1. April nimmt es sie an, und beide zusammen decken einen Zeitraum über den Wechsel hinweg
+
+#### Scenario: Papiererklärung hochladen
+
+- **WHEN** Nicole die auf Papier unterschriebene Erklärung zu Frau Meiers Abtretung hochlädt
+- **THEN** gehört das Dokument zu dieser Abtretung, und an der Abtretung einer anderen Kundin lehnt das System es ab
+
+#### Scenario: Abtretung im Kundenformular
+
+- **WHEN** Nicole im Kundenformular „Abtretungserklärung liegt unterschrieben vor“ ohne „gültig ab“ speichert und danach mit dem 1. Mai
+- **THEN** fordert das System zuerst den Beginn an und führt danach eine Papiererklärung für den Entlastungsbetrag ab dem 1. Mai
+
+#### Scenario: Bestehende Abtretungen bleiben erhalten
+
+- **WHEN** Frau Meier vor der Umstellung mit unterschriebener Abtretungserklärung an die Pflegekasse abgerechnet wurde und Herr Schulz privat
+- **THEN** hat Frau Meier danach eine Papiererklärung für den Entlastungsbetrag mit derselben Gültigkeit und ihrem hochgeladenen Dokument, und Herr Schulz hat keine
+
 ### Requirement: Voreinstellung der Abtretung je Kunde
 
 Das System MUST je Kunde eine Voreinstellung für „Abtretung Entlastungsleistung (§ 45b)“ und „Abtretung Verhinderungspflege“ führen. Solange die Verwaltung für § 45b nichts gesetzt hat, MUST die Voreinstellung gesetzt sein, wenn die Abtretungserklärung unterschrieben und an mindestens einem Tag des Monats gültig ist. Verhinderungspflege MUST ohne Einstellung nicht gesetzt sein.
