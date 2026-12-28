@@ -39,7 +39,7 @@ var employeeDocumentKinds = []documentKind{
 	{Key: "fuehrerschein", DefaultMonths: months(24)},
 	{Key: "fuehrungszeugnis", DefaultMonths: months(24)},
 	{Key: "erste_hilfe", DefaultMonths: months(24)},
-	{Key: "infektionsschutz"},
+	{Key: "infektionsschutz", DefaultMonths: months(24)},
 	{Key: "krankenversicherungskarte"},
 	{Key: "personalausweis"},
 	{Key: "berufsurkunde"},
