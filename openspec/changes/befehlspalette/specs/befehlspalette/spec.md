@@ -37,12 +37,17 @@ Die Suche SHALL Einträge nach ihrer Trefferqualität ordnen: ein exakter Treffe
 
 ### Requirement: Palette öffnen
 
-Die App SHALL auf jeder Seite des Büro-Bereichs, auch auf Detailseiten, eine Palette als Überlagerung öffnen, wenn ⌘K (macOS), Strg+K oder „/“ gedrückt wird. „/“ MUST nur wirken, wenn kein Textfeld den Fokus hat. Das Suchfeld der Kopfzeile SHALL dieselbe Palette öffnen; auf kleinen Bildschirmen SHALL dort ein Such-Symbol mit Beschriftung stehen.
+Die App SHALL auf jeder Seite des Büro-Bereichs, auch auf Detailseiten, eine Palette als Überlagerung öffnen, wenn ⌘K (macOS), Strg+K oder „/“ gedrückt wird. „/“ MUST nur wirken, wenn kein Textfeld den Fokus hat. Hat die sichtbare Seite eine Tabelle mit Suchfeld, SHALL „/“ statt der Palette dieses Suchfeld fokussieren; ⌘F und Strg+F SHALL es ebenfalls fokussieren und seinen Text markieren. ⌘K und Strg+K öffnen immer die Palette. Das Suchfeld der Kopfzeile SHALL dieselbe Palette öffnen; auf kleinen Bildschirmen SHALL dort ein Such-Symbol mit Beschriftung stehen.
 
 #### Scenario: Kürzel auf einer Detailseite
 
 - **WHEN** eine Bürokraft auf einer Kundenseite Strg+K drückt
 - **THEN** öffnet sich die Palette mit fokussiertem Suchfeld
+
+#### Scenario: Tabellensuche fokussieren
+
+- **WHEN** eine Bürokraft in der Kundenliste „/“ drückt und kein Textfeld den Fokus hat
+- **THEN** hat das Suchfeld der Tabelle den Fokus und die Palette bleibt geschlossen
 
 #### Scenario: Schrägstrich beim Tippen
 
