@@ -46,6 +46,7 @@ Future<void> _pump(WidgetTester tester, double width) async {
               selected: true,
               onSelected: (_) {},
             ),
+            FilterSearchField(hint: 'Name', onChanged: (_) {}),
             FilterSearchSelect(
               label: 'Team',
               value: '',
@@ -91,6 +92,7 @@ void main() {
 
       final controls = {
         'chip': find.widgetWithText(SizedBox, 'Alle').first,
+        'search field': find.byType(FilterSearchField),
         'search select': find.byType(FilterSearchSelect),
         'column search select': find.byType(SearchSelect<String>).last,
         'dropdown': find.byType(FilterDropdown),
@@ -114,6 +116,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('filter fields share width, icon and icon position', (
+    tester,
+  ) async {
+    await _pump(tester, 1280);
+
+    final looks = {
+      for (final (type, icon) in [
+        (FilterSearchField, Icons.search),
+        (FilterSearchSelect, Icons.arrow_drop_down),
+        (FilterDropdown, Icons.arrow_drop_down),
+      ])
+        type: () {
+          final field = find.byType(type).first;
+          final glyph = find
+              .descendant(of: field, matching: find.byIcon(icon))
+              .first;
+          final theme = IconTheme.of(tester.element(glyph));
+          final widget = tester.widget<Icon>(glyph);
+          return (
+            width: tester.getSize(field).width,
+            inset: tester.getRect(field).right - tester.getCenter(glyph).dx,
+            fromTop: tester.getCenter(glyph).dy - tester.getRect(field).top,
+            size: widget.size ?? theme.size,
+            color: widget.color ?? theme.color,
+          );
+        }(),
+    };
+    expect(looks.values.toSet(), hasLength(1), reason: '$looks');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('a filter dropdown renders in the theme font', (tester) async {
     await _pump(tester, 1280);

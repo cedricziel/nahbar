@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/filter_bar.dart';
+import 'package:nahbar/theme.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 import '../../fixtures.dart';
@@ -161,6 +162,32 @@ WidgetbookComponent filterDropdown() => component('FilterDropdown', [
       ),
     ),
   ),
+]);
+
+Widget _clientSearch({double width = filterFieldWidth}) => Interactive<String>(
+  initial: '',
+  builder: (_, query, onChanged) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    spacing: AppSpacing.sm,
+    children: [
+      FilterSearchField(
+        width: width,
+        hint: 'Name oder Ort',
+        onChanged: onChanged,
+      ),
+      for (final client in demoClients())
+        if ('${client.name} ${client.city}'.toLowerCase().contains(
+          query.toLowerCase(),
+        ))
+          Text('${client.name}, ${client.city}'),
+    ],
+  ),
+);
+
+WidgetbookComponent filterSearchField() => component('FilterSearchField', [
+  useCase('Standard', (_) => _clientSearch()),
+  useCase('breit', (_) => _clientSearch(width: 240)),
 ]);
 
 WidgetbookComponent filterSearchSelect() => component('FilterSearchSelect', [

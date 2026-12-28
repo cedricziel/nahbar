@@ -556,6 +556,12 @@ abstract final class AppControlHeight {
   static const filter = 40.0;
 }
 
+/// Inner padding of the labelled controls in a filter row.
+const filterControlPadding = EdgeInsets.symmetric(
+  horizontal: AppSpacing.md,
+  vertical: AppSpacing.sm,
+);
+
 /// Measurements of one button size: the height floor, the side padding of a
 /// filled or outlined button and of a text button, the label size, the icon
 /// beside a label and the glyph of an icon-only button. [AppButton] and

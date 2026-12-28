@@ -222,8 +222,12 @@ class DayStepper extends StatelessWidget {
   }
 }
 
-/// The default width of a [FilterDropdown] and a [FilterSearchSelect].
+/// The default width of the labelled filter controls.
 const filterFieldWidth = 168.0;
+
+/// Width that the arrow of a [SearchSelect] takes on the desktop; the
+/// icons of the other filter controls are centred in the same slot.
+const _filterIconSlot = kMinInteractiveDimension;
 
 /// A labelled drop-down whose first entry, with the empty value, means "all".
 class FilterDropdown extends StatelessWidget {
@@ -253,9 +257,9 @@ class FilterDropdown extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+          contentPadding: filterControlPadding.copyWith(
+            // The outline adds its gap padding of 4.
+            right: (_filterIconSlot - AppIconSize.md) / 2 - 4,
           ),
         ),
         child: DropdownButtonHideUnderline(
@@ -264,6 +268,8 @@ class FilterDropdown extends StatelessWidget {
             isDense: true,
             value: options.containsKey(value) ? value : '',
             style: context.filterControlStyle,
+            iconSize: AppIconSize.md,
+            iconEnabledColor: Theme.of(context).colorScheme.onSurfaceVariant,
             items: [
               const DropdownMenuItem(value: '', child: Text('Alle')),
               for (final entry in options.entries)
@@ -278,6 +284,53 @@ class FilterDropdown extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Free-text filter of a filter row, built like the other filter controls:
+/// label in the border, [AppControlHeight.filter] tall, icon at the end.
+class FilterSearchField extends StatelessWidget {
+  const FilterSearchField({
+    super.key,
+    required this.hint,
+    required this.onChanged,
+    this.width = filterFieldWidth,
+  });
+
+  /// What the search covers, e.g. „Name oder Ort“.
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: AppControlHeight.filter,
+    child: TextField(
+      onChanged: onChanged,
+      style: context.filterControlStyle,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        labelText: 'Suche',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: hint,
+        hintStyle: context.filterControlStyle.copyWith(
+          color: context.colors.muted,
+        ),
+        isDense: true,
+        contentPadding: filterControlPadding,
+        suffixIcon: Icon(
+          Icons.search,
+          size: AppIconSize.md,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        // The height also makes the drawn outline fill the control.
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: _filterIconSlot,
+          minHeight: AppControlHeight.filter,
+        ),
+      ),
+    ),
+  );
 }
 
 class FilterSearchSelect extends StatelessWidget {

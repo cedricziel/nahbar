@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
@@ -47,16 +48,10 @@ class _ClientsPageState extends State<ClientsPage> {
       message: 'Ändere die Suche oder setze einen Filter zurück.',
     ),
     pageFilters: [
-      SizedBox(
-        width: 240,
-        child: TextField(
-          onChanged: (value) =>
-              setState(() => _query = value.trim().toLowerCase()),
-          decoration: const InputDecoration(
-            hintText: 'Suchen …',
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
+      FilterSearchField(
+        hint: 'Name oder Ort',
+        onChanged: (value) =>
+            setState(() => _query = value.trim().toLowerCase()),
       ),
     ],
     pageFilter: (client) =>
