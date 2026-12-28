@@ -319,6 +319,24 @@ void main() {
       expect(tester.widget<TextField>(field('Name')).enabled, isFalse);
     });
 
+    for (final width in [320.0, 1280.0]) {
+      testWidgets('the import opens for who may edit at ${width.toInt()} px', (
+        tester,
+      ) async {
+        signIn('office');
+        await open(tester, '/payers', width: width);
+        await press(tester, find.text('Importieren'));
+        expect(find.text('Kostenträger importieren'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a team lead has no import', (tester) async {
+      signIn('teamlead');
+      await open(tester, '/payers');
+      expect(find.text('Importieren'), findsNothing);
+    });
+
     testWidgets('the payer has a history tab for the office', (tester) async {
       signIn('office');
       await open(tester, '/payers/p1');

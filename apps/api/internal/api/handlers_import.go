@@ -164,6 +164,12 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 			s.ensureVisits(r, c.TenantID, id)
 		}
 		result.Imported = len(plan.assignments)
+	case "payers":
+		updated, err := s.commitImportedPayers(r, plan.plannedPayers)
+		if err != nil {
+			return result, err
+		}
+		result.Imported, result.Updated = len(plan.plannedPayers), updated
 	}
 	s.audit(r, "import", kind.Entity, "", nil, map[string]any{
 		"fileName": req.FileName, "rows": result.Imported, "kind": kind.Key,

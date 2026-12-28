@@ -21,8 +21,8 @@ type importField struct {
 
 // importKind describes what an import creates and who may run it.
 type importKind struct {
-	Key        string // path segment: clients, employees, assignments
-	Entity     string // change-log entity: client, employee, assignment
+	Key        string // path segment: clients, employees, assignments, payers
+	Entity     string // change-log entity: client, employee, assignment, payer
 	Title      string // German plural for messages and the change log
 	Permission string
 	Fields     []importField
@@ -96,9 +96,24 @@ var importKinds = map[string]*importKind{
 			{Key: "notes", Label: "Notizen", Aliases: []string{"Bemerkung", "Kommentar"}},
 		},
 	},
+	"payers": {
+		Key: "payers", Entity: "payer", Title: "Kostenträger", Permission: "kataloge.bearbeiten",
+		Fields: []importField{
+			{Key: "name", Label: "Name", Required: true, Aliases: []string{"Kasse", "Pflegekasse", "Krankenkasse", "Kostenträger"}},
+			{Key: "type", Label: "Art", Required: true, Aliases: []string{"Typ", "Kostenträgerart", "Art des Kostenträgers"}},
+			{Key: "ikNumber", Label: "IK-Nummer", Aliases: []string{"IK", "IKNr", "IK-Nr.", "Institutionskennzeichen"}},
+			{Key: "street", Label: "Straße", Aliases: []string{"Anschrift", "Adresse", "Straße / Hausnummer", "Straße und Hausnummer", "Str."}},
+			{Key: "zip", Label: "PLZ", Aliases: []string{"Postleitzahl"}},
+			{Key: "city", Label: "Ort", Aliases: []string{"Stadt"}},
+			{Key: "phone", Label: "Telefon", Aliases: []string{"Telefonnummer", "Tel.", "Tel.-Nr."}},
+			{Key: "email", Label: "E-Mail für Rechnungen", Aliases: []string{"E-Mail", "E-Mail-Adresse", "Mail", "E-Mail Rechnung", "Rechnungs-E-Mail"}},
+			{Key: "dispatch", Label: "Versandweg", Aliases: []string{"Versand", "Rechnungsversand"}},
+			{Key: "contact", Label: "Ansprechpartner", Aliases: []string{"Hauptansprechpartner", "Kontakt", "Kontaktperson"}},
+		},
+	},
 }
 
-var importKindOrder = []string{"clients", "employees", "assignments"}
+var importKindOrder = []string{"clients", "employees", "assignments", "payers"}
 
 func importKindByKey(key string) *importKind { return importKinds[key] }
 
@@ -124,11 +139,12 @@ func (k *importKind) fieldKeys() []string {
 	return out
 }
 
+var umlauts = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
+
 // normalizedHeader makes a column header or alias comparable: lower case,
 // umlauts folded and everything but letters and digits removed.
 func normalizedHeader(value string) string {
-	replacer := strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
-	value = strings.ToLower(replacer.Replace(strings.TrimSpace(value)))
+	value = strings.ToLower(umlauts.Replace(strings.TrimSpace(value)))
 	var b strings.Builder
 	for _, r := range value {
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {

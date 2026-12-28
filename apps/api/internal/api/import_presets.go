@@ -92,7 +92,7 @@ func importKindFromQuery(r *http.Request) (*importKind, bool) {
 func (s *Server) listImportPresets(w http.ResponseWriter, r *http.Request) {
 	kind, ok := importKindFromQuery(r)
 	if !ok {
-		fail(w, http.StatusBadRequest, "kind must be clients, employees or assignments")
+		fail(w, http.StatusBadRequest, "kind must be clients, employees, assignments or payers")
 		return
 	}
 	if !s.importKindAllowed(w, r, kind) {
@@ -132,7 +132,7 @@ func (s *Server) saveImportPreset(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := importKindByKey(strings.TrimSpace(req.Kind))
 	if kind == nil {
-		fail(w, http.StatusBadRequest, "kind must be clients, employees or assignments")
+		fail(w, http.StatusBadRequest, "kind must be clients, employees, assignments or payers")
 		return
 	}
 	if !s.importKindAllowed(w, r, kind) {
