@@ -341,6 +341,12 @@ const (
 	contractPrivate      = "Privat"
 )
 
+// How the proof names the assignments a client chooses with the month's signature.
+const (
+	AssignmentEntlastung   = "Entlastungsbetrag (§ 45b SGB XI)"
+	AssignmentVerhinderung = "Verhinderungspflege (§ 39 SGB XI)"
+)
+
 // ContractBasis names the Vertragsgrundlage of a document: "Privat" when the
 // recipient is the client herself; otherwise Verhinderungspflege as its own
 // and every other service category under § 45b SGB XI, in that order. The
@@ -430,8 +436,8 @@ func agreementNotes(proof ServiceProof) []string {
 }
 
 // releaseNotes are the lines under the grid: the add-on agreements, then how
-// the month was released: the client's signatures, the month's signature, the
-// paper note.
+// the month was released: the client's signatures, the month's signature with
+// the assignments chosen with it, the paper note.
 func releaseNotes(proof ServiceProof) []string {
 	notes := agreementNotes(proof)
 	signed, counted := 0, 0
@@ -449,6 +455,9 @@ func releaseNotes(proof ServiceProof) []string {
 	}
 	if !proof.MonthSignedOn.IsZero() {
 		notes = append(notes, "Monatsunterschrift vom "+proof.MonthSignedOn.Format("02.01.2006"))
+	}
+	if len(proof.Assignments) > 0 {
+		notes = append(notes, "Abtretung: "+strings.Join(proof.Assignments, ", "))
 	}
 	if !proof.PaperNoteOn.IsZero() {
 		notes = append(notes, "Unterschrift auf Papier vermerkt am "+proof.PaperNoteOn.Format("02.01.2006"))
