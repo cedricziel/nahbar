@@ -147,3 +147,106 @@ class ClientBudgetHint extends StatelessWidget {
         : Text(text, style: context.smallText);
   }
 }
+
+/// The budgets of a client in short: what is left of each with a traffic light
+/// and the outlook to the end of the year.
+class ClientBudgetSummary extends StatelessWidget {
+  const ClientBudgetSummary(this.client, {super.key});
+  final Client client;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = client.account;
+    final verhinderung = account.verhinderungYearlyCents;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (client.reliefEntitlement > 0) ...[
+          _BudgetLight(
+            label: 'Entlastungsbetrag',
+            restCents: client.remainingCents,
+            totalCents: account.availableCents,
+            percent: client.budgetPercent,
+          ),
+          Text(client.reliefLabel, style: context.smallText),
+          const SizedBox(height: AppSpacing.sm),
+        ] else
+          InfoRow(
+            label: 'Entlastungsbetrag',
+            value: client.reliefLabel,
+            icon: Icons.volunteer_activism_outlined,
+          ),
+        if (verhinderung > 0)
+          _BudgetLight(
+            label: 'Verhinderungspflege',
+            restCents: account.verhinderungAvailableCents,
+            totalCents: verhinderung,
+            percent: usagePercent(
+              verhinderung - account.verhinderungAvailableCents,
+              verhinderung,
+            ),
+          ),
+        if (account.forecast case final forecast?) _forecast(context, forecast),
+      ],
+    );
+  }
+
+  Widget _forecast(BuildContext context, BudgetForecast forecast) {
+    final exhaustedOn = forecast.exhaustedOn;
+    return InfoRow(
+      label: 'Prognose § 45b',
+      value: !forecast.falls
+          ? 'reicht bis Jahresende, '
+                '${euro(forecast.restCents, precise: true)} übrig'
+          : exhaustedOn == null
+          ? 'reicht nicht bis Jahresende'
+          : 'reicht bis ${dateDe(exhaustedOn)}',
+      icon: forecast.falls ? Icons.warning_amber_rounded : Icons.trending_up,
+    );
+  }
+}
+
+/// What is left of one budget with its state in words and colour.
+class _BudgetLight extends StatelessWidget {
+  const _BudgetLight({
+    required this.label,
+    required this.restCents,
+    required this.totalCents,
+    required this.percent,
+  });
+  final String label;
+  final int restCents;
+  final int totalCents;
+  final double percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final color = percent >= 100
+        ? colors.rose
+        : percent >= 80
+        ? colors.amber
+        : colors.green;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label, style: context.smallText)),
+              StatusChip(budgetUsageLabel(percent), color),
+            ],
+          ),
+          Text(
+            'Rest ${euroSigned(restCents, precise: true)} '
+            'von ${euro(totalCents < 0 ? 0 : totalCents, precise: true)}',
+            style: AppText.infoValue,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SoftProgress(value: percent, color: color),
+        ],
+      ),
+    );
+  }
+}

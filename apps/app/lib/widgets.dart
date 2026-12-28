@@ -123,7 +123,10 @@ class PageHeader extends StatelessWidget {
        avatar = null,
        meta = const [],
        chips = const [],
-       compactActions = null;
+       compactActions = null,
+       titleNote = '',
+       compactMeta = const [],
+       recordAvatar = null;
 
   /// The header of a detail page: a back button, an optional [avatar], the
   /// [title] with its [meta] lines and [chips], and the [actions]. The actions
@@ -138,7 +141,34 @@ class PageHeader extends StatelessWidget {
     this.chips = const [],
     this.actions = const [],
     this.compactActions,
-  }) : subtitle = '';
+  }) : subtitle = '',
+       titleNote = '',
+       compactMeta = const [],
+       recordAvatar = null;
+
+  /// The header of a person's record: one tinted band with a large round
+  /// [recordAvatar], the [title] with its [titleNote], the [meta] lines and, on
+  /// the right, the status [chips] above the [actions]. Where [recordIsWide]
+  /// is false it shrinks to the title, the [compactMeta] lines, the chips and
+  /// the [compactActions].
+  const PageHeader.record({
+    super.key,
+    required this.title,
+    required VoidCallback this.back,
+    required Widget Function(double size) this.recordAvatar,
+    this.titleNote = '',
+    this.meta = const [],
+    this.compactMeta = const [],
+    this.chips = const [],
+    this.actions = const [],
+    this.compactActions,
+  }) : subtitle = '',
+       avatar = null;
+
+  /// Whether [PageHeader.record] shows all its lines at this page [width].
+  static bool recordIsWide(BuildContext context, double width) =>
+      width >= detailHeaderWideWidth &&
+      MediaQuery.heightOf(context) >= recordHeaderMinHeight;
 
   final String title;
   final String subtitle;
@@ -148,9 +178,13 @@ class PageHeader extends StatelessWidget {
   final List<String> meta;
   final List<Widget> chips;
   final List<Widget>? compactActions;
+  final String titleNote;
+  final List<String> compactMeta;
+  final Widget Function(double size)? recordAvatar;
 
   @override
   Widget build(BuildContext context) {
+    if (recordAvatar != null) return _buildRecord(context);
     if (back != null) return _buildDetail(context);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -193,6 +227,128 @@ class PageHeader extends StatelessWidget {
       },
     );
   }
+
+  Widget _buildRecord(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final colors = context.colors;
+      final wide = recordIsWide(context, constraints.maxWidth);
+      final backButton = AppIconButton(
+        tooltip: 'Zurück',
+        onPressed: back,
+        icon: Icons.arrow_back,
+      );
+      final chipWrap = Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        children: chips,
+      );
+      Widget line(String text, {int maxLines = 1}) => Tooltip(
+        message: text,
+        child: Text(
+          text,
+          maxLines: maxLines,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.body.copyWith(color: colors.ink),
+        ),
+      );
+      final Widget content;
+      if (wide) {
+        content = Row(
+          children: [
+            backButton,
+            recordAvatar!(72),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: title,
+                      style: AppText.h2,
+                      children: [
+                        if (titleNote.isNotEmpty)
+                          TextSpan(
+                            text: ' · $titleNote',
+                            style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  for (final text in meta) line(text, maxLines: 2),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.lg),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  chipWrap,
+                  if (chips.isNotEmpty && actions.isNotEmpty)
+                    const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: actions,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      } else {
+        content = Row(
+          children: [
+            backButton,
+            recordAvatar!(44),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.detailTitle,
+                  ),
+                  for (final text in compactMeta) line(text),
+                  if (chips.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    chipWrap,
+                  ],
+                ],
+              ),
+            ),
+            ...compactActions ?? actions,
+          ],
+        );
+      }
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: wide ? AppSpacing.md : AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: colors.tealSoft,
+          border: Border(bottom: BorderSide(color: colors.teal)),
+        ),
+        child: content,
+      );
+    },
+  );
 
   Widget _buildDetail(BuildContext context) {
     return Container(
@@ -364,6 +520,7 @@ class SectionCard extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.action,
+    this.inlineAction = false,
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.table = false,
@@ -373,6 +530,9 @@ class SectionCard extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? action;
+
+  /// Keeps a short [action] beside the title however narrow the card is.
+  final bool inlineAction;
   final Widget child;
   final EdgeInsets padding;
   final bool table;
@@ -405,7 +565,7 @@ class SectionCard extends StatelessWidget {
                   ],
                 );
                 if (action == null) return heading;
-                if (constraints.maxWidth < 480) {
+                if (constraints.maxWidth < 480 && !inlineAction) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -732,6 +892,7 @@ class Avatar extends StatelessWidget {
     this.color,
     this.size = 38,
     this.photo,
+    this.round = false,
   });
 
   /// The avatar of a client: the photo when [hasPhoto], fetched once per
@@ -743,11 +904,13 @@ class Avatar extends StatelessWidget {
     required bool hasPhoto,
     required String photoVersion,
     double size = 38,
+    bool round = false,
     AppState? state,
   }) => Avatar(
     key: key,
     initials: initials,
     size: size,
+    round: round,
     photo: (state ?? appState).clientPhoto(
       clientId,
       hasPhoto: hasPhoto,
@@ -765,16 +928,20 @@ class Avatar extends StatelessWidget {
   /// per photo version, so a rebuild does not fetch it again.
   final Future<Uint8List>? photo;
 
+  /// A circle on an opaque tile, for the tinted band of [PageHeader.record].
+  final bool round;
+
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? context.colors.teal;
-    final radius = BorderRadius.circular(size / 2.6);
+    final radius = BorderRadius.circular(size / (round ? 2 : 2.6));
     final letters = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: round ? context.colors.surface : color.withValues(alpha: 0.12),
+        border: round ? Border.all(color: color) : null,
         borderRadius: radius,
       ),
       child: Text(

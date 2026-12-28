@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nahbar/buttons.dart';
 import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -26,6 +27,22 @@ WidgetbookComponent sectionCard() => component('SectionCard', [
       child: Text(
         '${annaBerger.name} · ${annaBerger.city}',
         style: AppText.body,
+      ),
+    ),
+  ),
+  useCase(
+    'Aktion neben dem Titel',
+    (context) => SizedBox(
+      width: 300,
+      child: SectionCard(
+        title: 'Budget 2026',
+        inlineAction: true,
+        action: AppButton.tertiary(
+          onPressed: tapped(context, 'Details'),
+          label: 'Details',
+          size: ButtonSize.small,
+        ),
+        child: Text(annaBerger.reliefLabel, style: AppText.body),
       ),
     ),
   ),

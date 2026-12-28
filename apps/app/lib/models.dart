@@ -139,6 +139,10 @@ const reliefUseLabels = {
   'unknown': 'nicht erfasst',
 };
 
+/// The business area Nahbar covers today; the client's one status is the status
+/// in this area.
+const clientArea = 'Seniorenservice';
+
 class Client {
   Client({
     required this.id,
@@ -245,11 +249,7 @@ class Client {
   double get budgetPercent => usagePercent(usedCents, account.availableCents);
   int get remainingCents => account.availableCents - usedCents;
 
-  String get budgetLabel => budgetPercent >= 100
-      ? 'Überschritten'
-      : budgetPercent >= 80
-      ? 'Fast ausgeschöpft'
-      : 'Im Rahmen';
+  String get budgetLabel => budgetUsageLabel(budgetPercent);
   final String? payerId;
   final bool assignmentSigned;
   final List<ClientContact> contacts;
@@ -1968,6 +1968,13 @@ class BudgetWarning {
   final int usedCents;
   double get percent => usagePercent(usedCents, budgetCents);
 }
+
+/// The state of a budget at [percent] use, in words.
+String budgetUsageLabel(double percent) => percent >= 100
+    ? 'Überschritten'
+    : percent >= 80
+    ? 'Fast ausgeschöpft'
+    : 'Im Rahmen';
 
 /// [used] as a share of [available]; anything used of nothing counts as 100 %.
 double usagePercent(int used, int available) => available > 0

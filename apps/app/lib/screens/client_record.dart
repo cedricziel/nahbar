@@ -11,10 +11,10 @@ import '../models.dart';
 import '../record_tabs.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'client_absences.dart';
 import 'client_addon_prices.dart';
 import 'client_documents.dart';
 import 'client_intake_card.dart';
+import 'client_overview.dart';
 import 'history.dart';
 
 /// The tabs of the client page (the "Kundenakte"). A tab whose content the
@@ -52,34 +52,30 @@ class ClientRecord extends StatelessWidget {
       ),
     );
     return RecordTabs(
-      scrollable: true,
       selected: tab,
       onSelected: (id) => _show(context, id),
       tabs: [
         RecordTab(
           id: 'uebersicht',
           label: 'Übersicht',
-          child: page([
-            if (client.careHints.isNotEmpty)
-              WarningNotice(
-                client.careHints,
-                title: 'Besonderheiten des Kunden',
-                icon: Icons.priority_high_outlined,
-              ),
-            _Pair(_keyData(), _shortBudget(context)),
-            _ClientVisits(key: ValueKey(client.id), client: client),
-            SectionCard(
-              title: 'Einsatzbedarf',
-              child: CareSlotList(client: client, canEdit: canEditCareDemand),
-            ),
-            if (appState.connected && appState.can('dienstplan.bearbeiten'))
-              ClientAbsencesCard(client: client),
-          ]),
+          child: ClientOverview(
+            client: client,
+            onOpenBudgets: () => _show(context, 'budgets'),
+          ),
         ),
         RecordTab(
           id: 'stammdaten',
           label: 'Stammdaten',
-          child: page([_masterData(), ClientIntakeCard(client: client)]),
+          child: page([
+            _masterData(),
+            SectionCard(
+              title: 'Einsatzbedarf',
+              child: CareSlotList(client: client, canEdit: canEditCareDemand),
+            ),
+            if (appState.connected && appState.can('rechnungen.lesen'))
+              ClientAddonPricesCard(client: client),
+            ClientIntakeCard(client: client),
+          ]),
         ),
         RecordTab(
           id: 'kontakte',
@@ -89,11 +85,7 @@ class ClientRecord extends StatelessWidget {
         RecordTab(
           id: 'budgets',
           label: 'Budgets',
-          child: page([
-            _budget(context),
-            if (appState.connected && appState.can('rechnungen.lesen'))
-              ClientAddonPricesCard(client: client),
-          ]),
+          child: page([_budget(context)]),
         ),
         if (appState.can('kundendokumente.lesen'))
           RecordTab(
@@ -108,55 +100,6 @@ class ClientRecord extends StatelessWidget {
       ],
     );
   }
-
-  Widget _keyData() => SectionCard(
-    title: 'Auf einen Blick',
-    child: Column(
-      children: [
-        InfoRow(
-          label: 'Anschrift',
-          value: client.address,
-          icon: Icons.location_on_outlined,
-        ),
-        InfoRow(
-          label: 'Telefon',
-          value: client.phone,
-          icon: Icons.phone_outlined,
-        ),
-        InfoRow(
-          label: 'Geburtsdatum',
-          value: dateDe(client.birthDate),
-          icon: Icons.cake_outlined,
-        ),
-        InfoRow(
-          label: 'Kostenträger',
-          value: client.payer,
-          icon: Icons.account_balance_outlined,
-        ),
-      ],
-    ),
-  );
-
-  Widget _shortBudget(BuildContext context) => SectionCard(
-    title: 'Budget kurz',
-    action: AppButton.tertiary(
-      onPressed: () => _show(context, 'budgets'),
-      label: 'Details',
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClientBudgetHint(client),
-        const SizedBox(height: AppSpacing.sm),
-        InfoRow(
-          label: 'Entlastungsbetrag',
-          value: client.reliefLabel,
-          icon: Icons.volunteer_activism_outlined,
-        ),
-        PlanActualLine(client),
-      ],
-    ),
-  );
 
   Widget _masterData() => SectionCard(
     title: 'Stammdaten',
@@ -193,6 +136,12 @@ class ClientRecord extends StatelessWidget {
           value: client.billingMode,
           icon: Icons.receipt_outlined,
         ),
+        if (client.careHints.isNotEmpty)
+          InfoRow(
+            label: 'Besonderheiten',
+            value: client.careHints,
+            icon: Icons.priority_high_outlined,
+          ),
         if (!appState.connected)
           const InfoRow(
             label: 'Vertragsbeginn',
@@ -215,6 +164,8 @@ class ClientRecord extends StatelessWidget {
 
   List<Widget> _contacts(BuildContext context) {
     final intake = client.intake;
+    final hasDoctor = intake.gpName.isNotEmpty || intake.gpPhone.isNotEmpty;
+    final hasHomeCare = intake.homeCareService == 'yes';
     return [
       SectionCard(
         title: 'Angehörige',
@@ -239,16 +190,29 @@ class ClientRecord extends StatelessWidget {
           ],
         ),
       ),
-      if (intake.gpName.isNotEmpty || intake.gpPhone.isNotEmpty)
+      if (hasDoctor || hasHomeCare)
         SectionCard(
-          title: 'Ärztliche Versorgung',
-          child: InfoRow(
-            label: 'Hausarzt',
-            value: [
-              intake.gpName,
-              intake.gpPhone,
-            ].where((text) => text.isNotEmpty).join(' · '),
-            icon: Icons.medical_services_outlined,
+          title: 'Ärzte und andere Dienste',
+          child: Column(
+            children: [
+              if (hasDoctor)
+                InfoRow(
+                  label: 'Hausarzt',
+                  value: [
+                    intake.gpName,
+                    intake.gpPhone,
+                  ].where((text) => text.isNotEmpty).join(' · '),
+                  icon: Icons.medical_services_outlined,
+                ),
+              if (hasHomeCare)
+                InfoRow(
+                  label: 'Ambulanter Dienst',
+                  value: intake.homeCareServiceName.isEmpty
+                      ? 'vorhanden, Name nicht erfasst'
+                      : intake.homeCareServiceName,
+                  icon: Icons.home_work_outlined,
+                ),
+            ],
           ),
         ),
     ];
@@ -309,123 +273,6 @@ class ClientRecord extends StatelessWidget {
   }
 }
 
-/// Two cards side by side on a wide page, else one below the other.
-class _Pair extends StatelessWidget {
-  const _Pair(this.first, this.second);
-  final Widget first;
-  final Widget second;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (constraints.maxWidth < wideWidth) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            first,
-            const SizedBox(height: AppSpacing.lg),
-            second,
-          ],
-        );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: first),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(child: second),
-        ],
-      );
-    },
-  );
-}
-
-/// The next planned and the last visits of a client.
-class _ClientVisits extends StatefulWidget {
-  const _ClientVisits({super.key, required this.client});
-  final Client client;
-
-  @override
-  State<_ClientVisits> createState() => _ClientVisitsState();
-}
-
-class _ClientVisitsState extends State<_ClientVisits> {
-  late Future<List<Visit>> _visits = _load();
-
-  Future<List<Visit>> _load() {
-    final now = DateTime.now();
-    return appState.visitsOfClient(
-      widget.client,
-      DateTime(now.year, now.month - 3, now.day),
-      DateTime(now.year, now.month + 2, now.day),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Visit>>(
-    future: _visits,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return LoadError(
-          title: 'Die Einsätze konnten nicht geladen werden.',
-          error: snapshot.error,
-          onRetry: () => setState(() => _visits = _load()),
-        );
-      }
-      final visits = snapshot.data;
-      if (visits == null) return const SoftProgress.loading();
-      final now = DateTime.now();
-      final next =
-          visits
-              .where(
-                (v) =>
-                    v.end.isAfter(now) &&
-                    (v.status == 'planned' || v.status == 'in_progress'),
-              )
-              .toList()
-            ..sort((a, b) => a.start.compareTo(b.start));
-      final last =
-          visits
-              .where((v) => !next.contains(v) && v.start.isBefore(now))
-              .toList()
-            ..sort((a, b) => b.start.compareTo(a.start));
-      Widget card(
-        String title,
-        List<Visit> rows,
-        String empty, {
-        Widget? action,
-      }) => SectionCard(
-        title: title,
-        action: action,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final visit in rows.take(4)) _VisitHistory(visit),
-            if (rows.isEmpty) Text(empty, style: context.smallText),
-          ],
-        ),
-      );
-      return _Pair(
-        card('Nächste Einsätze', next, 'Keine Einsätze geplant.'),
-        card(
-          'Letzte Einsätze',
-          last,
-          'Noch keine Einsätze erfasst.',
-          action: AppButton.tertiary(
-            onPressed: () => context.go(
-              Uri(
-                path: '/termine',
-                queryParameters: {'client': widget.client.id},
-              ).toString(),
-            ),
-            label: 'Alle anzeigen',
-          ),
-        ),
-      );
-    },
-  );
-}
-
 class _ServiceLine extends StatelessWidget {
   const _ServiceLine({
     required this.name,
@@ -479,71 +326,4 @@ class _ServiceLine extends StatelessWidget {
       ),
     );
   }
-}
-
-class _VisitHistory extends StatelessWidget {
-  const _VisitHistory(this.visit);
-  final Visit visit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              dateDe(visit.start),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              '${visit.serviceName} · ${visit.employeeName}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ),
-          Flexible(
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 14,
-              runSpacing: AppSpacing.xs,
-              children: [
-                Text(
-                  '${timeDe(visit.start)}–${timeDe(visit.end)}',
-                  style: context.smallText,
-                ),
-                switch (visit.status) {
-                  'completed' => StatusChip(
-                    'Abgeschlossen',
-                    context.colors.green,
-                  ),
-                  'in_progress' => StatusChip('Läuft', context.colors.amber),
-                  'cancelled' => StatusChip('Abgesagt', context.colors.muted),
-                  'missed' => StatusChip('Ausgefallen', context.colors.rose),
-                  _ => StatusChip('Geplant', context.colors.blue),
-                },
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The month's planned (Soll) and completed (Ist) hours of a client with the
-/// difference between them.
-class PlanActualLine extends StatelessWidget {
-  const PlanActualLine(this.client, {super.key});
-  final Client client;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    '${hours(client.plannedHours)} Soll · ${hours(client.actualHours)} Ist · '
-    'Abweichung ${signedHours(client.actualHours - client.plannedHours)}',
-    key: const Key('plan-actual'),
-  );
 }

@@ -32,9 +32,11 @@ class ClientPhotoAvatar extends StatelessWidget {
     required this.client,
     this.state,
     this.pick = pickPhotoFile,
+    this.size = 44,
   });
 
   final Client client;
+  final double size;
 
   /// Defaults to the global app state.
   final AppState? state;
@@ -48,7 +50,8 @@ class ClientPhotoAvatar extends StatelessWidget {
       initials: initials(client.firstName, client.lastName),
       hasPhoto: client.hasPhoto,
       photoVersion: client.photoVersion,
-      size: 44,
+      size: size,
+      round: true,
       state: app,
     );
     if (!app.can('kundendokumente.hochladen')) return avatar;
