@@ -209,16 +209,27 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *stri
 		eventWhere = "(a.entity <> '" + wageEntity + "' OR " + wageEventReach(arg(*wageTeam)) + ") AND " + eventWhere
 	}
 	eventWhere = chatEventReach("a", rooms) + " AND " + eventWhere
+	limit := " LIMIT " + strconv.Itoa(f.limit+1)
+	// Without a filter each side ends after a page of its own, so both walk their
+	// index from the newest entry instead of reading the whole history. A filter
+	// keeps the whole sides: one that matches rarely would make that walk read
+	// every tenant's entries.
+	eventPage, changePage := "", ""
+	if len(change) == 0 {
+		eventPage, changePage = " ORDER BY a.seq DESC"+limit, " ORDER BY c.seq DESC"+limit
+	}
 	return `
 		SELECT kind, seq FROM (
-			SELECT 'event' AS kind, a.seq FROM audit_log a
+			(SELECT 'event' AS kind, a.seq FROM audit_log a
 			WHERE a.tenant_id = $1 AND ` + eventWhere + cursorEvent + `
+			` + eventPage + `)
 			UNION ALL
-			SELECT 'change', c.seq FROM entity_changes c
+			(SELECT 'change', c.seq FROM entity_changes c
 			WHERE c.tenant_id = $1` + changeWhere + cursorChange + `
 			  AND NOT EXISTS (SELECT 1 FROM audit_log a2 WHERE a2.tenant_id = c.tenant_id AND a2.tx_id = c.tx_id
 				AND ` + chatEventReach("a2", rooms) + `)
-		) page ORDER BY seq DESC LIMIT ` + strconv.Itoa(f.limit+1), args
+			` + changePage + `)
+		) page ORDER BY seq DESC` + limit, args
 }
 
 // changeReader reads the change history for a request or an MCP tool call.

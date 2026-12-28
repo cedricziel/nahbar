@@ -66,11 +66,12 @@ func chatChangeReach(alias, roomsParam string) string {
 }
 
 // chatEventMember is whether the reader belongs to the room of the business
-// event.
+// event. The event names that room, so the message is looked up only for one
+// that does not.
 func chatEventMember(alias, roomsParam string) string {
 	return "COALESCE(" + alias + ".entity IN ('chat_room', 'chat_room_member', 'chat_message') AND CASE WHEN " + alias + ".entity = 'chat_room' THEN " + alias + ".entity_id::text ELSE COALESCE(" +
-		"(SELECT m.room_id::text FROM chat_messages m WHERE m.tenant_id = " + alias + ".tenant_id AND m.id = " + alias + ".entity_id)," +
-		" COALESCE(" + alias + ".after, " + alias + ".before) ->> 'roomId') END = ANY(" + roomsParam + "::text[]), false)"
+		"COALESCE(" + alias + ".after, " + alias + ".before) ->> 'roomId', " +
+		"(SELECT m.room_id::text FROM chat_messages m WHERE m.tenant_id = " + alias + ".tenant_id AND m.id = " + alias + ".entity_id)) END = ANY(" + roomsParam + "::text[]), false)"
 }
 
 // chatEventReach is chatChangeReach for business events. It drops for everyone
