@@ -8,6 +8,7 @@
 - [x] 1.4 Vorschau und Ausführung der Löschung mit Namensbestätigung; archivierte Datensätze aus Listen, Planung und Rechnungslauf ausgeschlossen und nur lesbar; Integrationstests bestehen
 - [x] 1.5 Fristen in `GET /tenant` und `PUT /tenant/retention` (nur `office`); Integrationstests bestehen
 - [x] 1.6 Neue Routen in der Sicherheits-Routentabelle; Sicherheitssuite und E2E-Lauf über die `verify`-Skill bestehen
+- [x] 1.7 Abrechnungsfrist 8 Jahre als Standard und Minimum, bestehende Mandanten unverändert, Anonymisierung wartet auf festgeschriebene Rechnungen; Verifikation: Migrations- und Integrationstests
 
 ## 2. Löschjob
 

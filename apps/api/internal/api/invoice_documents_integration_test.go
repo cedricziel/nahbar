@@ -161,7 +161,7 @@ func TestBackfillFreezesInvoicesIssuedBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	detail := e.expect(t, 200, "GET", "/api/v1/invoices/"+id, office, nil)
-	if doc := documentOf(t, detail, "invoice"); doc["backfilled"] != true || doc["retainUntil"] != "2030-12-31" {
+	if doc := documentOf(t, detail, "invoice"); doc["backfilled"] != true || doc["retainUntil"] != "2028-12-31" {
 		t.Errorf("backfilled invoice document %v", doc)
 	}
 	documentOf(t, detail, "proof")

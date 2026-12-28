@@ -395,7 +395,7 @@ type retentionRequest struct {
 }
 
 // updateRetention sets the tenant's retention periods. Billing records are
-// kept at least ten years (§ 147 AO, § 257 HGB).
+// kept at least eight years (§ 147 AO, § 257 HGB).
 func (s *Server) updateRetention(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	var req retentionRequest
@@ -405,7 +405,7 @@ func (s *Server) updateRetention(w http.ResponseWriter, r *http.Request) {
 	}
 	errs := fieldErrors{}
 	errs.ensure(req.CareRecordRetentionYears >= 1 && req.CareRecordRetentionYears <= 30, "careRecordRetentionYears", "out_of_range")
-	errs.ensure(req.BillingRecordRetentionYears >= 10 && req.BillingRecordRetentionYears <= 30, "billingRecordRetentionYears", "out_of_range")
+	errs.ensure(req.BillingRecordRetentionYears >= 8 && req.BillingRecordRetentionYears <= 30, "billingRecordRetentionYears", "out_of_range")
 	if len(errs) > 0 {
 		failValidation(w, errs)
 		return

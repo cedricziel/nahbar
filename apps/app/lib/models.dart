@@ -2237,4 +2237,4 @@ class ErasurePlan {
 /// Retention periods of the tenant in years.
 typedef RetentionPeriods = ({int careYears, int billingYears});
 
-const RetentionPeriods defaultRetention = (careYears: 3, billingYears: 10);
+const RetentionPeriods defaultRetention = (careYears: 3, billingYears: 8);

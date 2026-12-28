@@ -230,7 +230,7 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 
 	plan := e.expect(t, 200, "GET", path, fx.Tokens["pdl"], nil)
 	year := time.Now().Year()
-	if plan["mode"] != "archive" || plan["billingRecordsUntil"] != itoa(year+10)+"-12-31" || plan["careRecordsUntil"] != itoa(year+3)+"-12-31" {
+	if plan["mode"] != "archive" || plan["billingRecordsUntil"] != itoa(year+8)+"-12-31" || plan["careRecordsUntil"] != itoa(year+3)+"-12-31" {
 		t.Fatalf("plan = %v", plan)
 	}
 	e.expect(t, 200, "POST", path, fx.Tokens["pdl"], map[string]string{"confirmName": "Karl Kunde"})
@@ -393,10 +393,11 @@ func TestRetentionSettings(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	got := e.expect(t, 200, "GET", "/api/v1/tenant", fx.Tokens["pdl"], nil)
-	if got["careRecordRetentionYears"] != 3.0 || got["billingRecordRetentionYears"] != 10.0 {
+	if got["careRecordRetentionYears"] != 3.0 || got["billingRecordRetentionYears"] != 8.0 {
 		t.Errorf("defaults = %v / %v", got["careRecordRetentionYears"], got["billingRecordRetentionYears"])
 	}
 	e.expect(t, 422, "PUT", "/api/v1/tenant/retention", fx.Tokens["office"], map[string]int{"careRecordRetentionYears": 3, "billingRecordRetentionYears": 5})
+	e.expect(t, 422, "PUT", "/api/v1/tenant/retention", fx.Tokens["office"], map[string]int{"careRecordRetentionYears": 3, "billingRecordRetentionYears": 7})
 	e.expect(t, 422, "PUT", "/api/v1/tenant/retention", fx.Tokens["office"], map[string]int{"careRecordRetentionYears": 0, "billingRecordRetentionYears": 10})
 	e.expect(t, 403, "PUT", "/api/v1/tenant/retention", fx.Tokens["pdl"], map[string]int{"careRecordRetentionYears": 5, "billingRecordRetentionYears": 12})
 	got = e.expect(t, 200, "PUT", "/api/v1/tenant/retention", fx.Tokens["office"], map[string]int{"careRecordRetentionYears": 5, "billingRecordRetentionYears": 12})
