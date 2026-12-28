@@ -1,5 +1,6 @@
 #!/bin/sh
-# Moves every file of a Flutter web build except the entry points under
+# Moves every file of a Flutter web build except the entry points and the
+# fallback fonts, which are versioned by their own names, under
 # v/<content hash>/, which nginx serves as immutable, and points the bootstrap
 # and the service worker cache there, and stores a gzip copy of each compressible
 # file next to it for nginx's gzip_static. Prints the hash.
@@ -8,8 +9,9 @@ set -eu
 cd "${1:?usage: version-web.sh <build dir>}"
 
 # These keep their URLs: the page, what it and the manifest name, and the
-# files the browser or the app look up by name.
-keep=" index.html 50x.html flutter_bootstrap.js sw.js manifest.json favicon.png favicon.svg icons version.json flutter_service_worker.js .last_build_id "
+# files the browser or the app look up by name. The fallback fonts keep theirs
+# so that a copy a browser holds stays good after the next build.
+keep=" index.html 50x.html flutter_bootstrap.js sw.js manifest.json favicon.png favicon.svg icons version.json flutter_service_worker.js .last_build_id fallback-fonts "
 set --
 for f in * .last_build_id; do
   case "$keep" in *" $f "*) ;; *) [ -e "$f" ] && set -- "$@" "$f" ;; esac

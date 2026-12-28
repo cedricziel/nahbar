@@ -107,6 +107,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn
+      - name: The build serves the emoji fonts this Flutter asks for
+        run: tool/emoji_fonts.sh build/web/fallback-fonts
       - uses: actions/upload-artifact@v7
         with:
           name: web-build
@@ -277,6 +279,10 @@ jobs:
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-startup.sh
       - name: Check the versioned web build layout
         run: deploy/hive/test/version-web.sh
+      - name: Check the service worker keeps emoji fonts
+        run: node deploy/hive/test/service-worker.mjs
+      - name: Check nginx headers and font paths
+        run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-headers.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
       - uses: actions/setup-go@v7

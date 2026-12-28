@@ -68,6 +68,15 @@ status() {
 }
 expect "$entry is served" "$(status "$entry")" "200"
 expect "a build no longer deployed answers 404" "$(status /v/0000000000000000/main.dart.js)" "404"
+# The emoji fonts keep their address across builds, and one that is not there
+# must not answer with the app's HTML.
+font="/$(docker exec "$name-web" sh -c 'cd /usr/share/nginx/html && find fallback-fonts -name "*.woff2" | head -1')"
+missing=/fallback-fonts/notocoloremoji/v0/missing.woff2
+expect "$font is served" "$(status "$font")" "200"
+expect "$font has the font type" "$(header "$font" Content-Type)" "font/woff2"
+expect "$font Cache-Control" "$(header "$font" Cache-Control)" "public, max-age=31536000, immutable"
+expect "a missing font answers 404" "$(status "$missing")" "404"
+expect "a missing font is not kept" "$(header "$missing" Cache-Control)" "no-cache"
 # As a browser behind Pangolin asks for them.
 gzip=(-H 'Accept-Encoding: gzip, br' -H 'Via: 1.1 pangolin')
 wasm="/v/$build/canvaskit/canvaskit.wasm"
