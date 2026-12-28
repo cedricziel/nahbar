@@ -18,7 +18,8 @@
 
 ## 4. Erklärungen in der App
 
-- [ ] 4.1 Bereich „Abtretungen“ auf der Kundenseite und Unterschrift in der Kundenansicht; Verifikation: Widgettests bei 320 px und 1280 px
+- [x] 4.1 Unterschrift in der Kundenansicht; Verifikation: `apps/app/test/assignment_declarations_test.dart` bei 320 px und 1280 px
+- [ ] 4.2 Bereich „Abtretungserklärungen“ auf der Kundenseite; Verifikation: `apps/app/test/assignment_declarations_test.dart` bei 320 px und 1280 px
 
 ## 5. Auslieferung
 

@@ -13,6 +13,7 @@ import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
 import 'client_absence_model.dart';
+import 'assignment_declaration_model.dart';
 import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'demo_data.dart';
@@ -926,6 +927,24 @@ class AppState extends ChangeNotifier implements ImportService {
     await refresh();
     return result;
   }
+
+  /// The client's Abtretungserklärungen; demo mode keeps none.
+  Future<List<AssignmentDeclaration>> assignmentDeclarations(
+    String clientId,
+  ) async => connected ? _api.assignmentDeclarations(clientId) : const [];
+
+  /// The client record repeats the § 45b declaration, so it is reloaded.
+  Future<void> signAssignmentDeclaration(
+    String clientId,
+    String id,
+    String signatureData,
+  ) async {
+    await _api.signAssignmentDeclaration(clientId, id, signatureData);
+    await refresh();
+  }
+
+  Future<void> downloadAssignmentDeclaration(String clientId, String id) =>
+      download('/clients/$clientId/assignment-declarations/$id/document');
 
   final Map<String, List<ClientAddonPrice>> _clientAddonPrices = {};
 
