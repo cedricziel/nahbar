@@ -127,7 +127,8 @@ RegExp mentionPattern(Iterable<String> names) {
 sealed class ChatEntry {
   const ChatEntry({required this.id, required this.at});
 
-  /// Unique among the entries of its kind.
+  /// Unique among all entries of a room, and the same for as long as the entry
+  /// exists.
   final String id;
   final DateTime at;
 }
@@ -143,6 +144,8 @@ class ChatRoomNoteView extends ChatEntry {
   final String text;
 }
 
+/// A message keeps its [id] from waiting to sent: it must not come back under
+/// another one, or the reader's place and the row's state are lost.
 class ChatMessageView extends ChatEntry {
   const ChatMessageView({
     required super.id,

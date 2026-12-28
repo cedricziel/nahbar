@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/chat_models.dart';
@@ -62,6 +64,65 @@ Future<void> _toOldest(WidgetTester tester) async {
 
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
+
+/// The texts of the messages in view, from the top down.
+List<String> _inView(WidgetTester tester) {
+  final texts = [
+    for (final widget in tester.widgetList<ChatMessage>(
+      find.byType(ChatMessage).hitTestable(),
+    ))
+      widget.message.text,
+  ];
+  return texts..sort((a, b) => _top(tester, a).compareTo(_top(tester, b)));
+}
+
+/// Shows [before], scrolls [up] pixels, shows [after] and expects what was in
+/// view to stand where it stood.
+Future<void> _expectHeld(
+  WidgetTester tester,
+  List<ChatEntry> before,
+  List<ChatEntry> after, {
+  double up = 1500,
+}) async {
+  await pumpChat(tester, ChatTimeline(entries: before));
+  await tester.drag(find.byType(ChatTimeline), Offset(0, up));
+  await tester.pumpAndSettle();
+  final read = _inView(tester)[1];
+  final top = _top(tester, read);
+
+  await pumpChat(tester, ChatTimeline(entries: after));
+  await tester.pumpAndSettle();
+  expect(_top(tester, read), top);
+}
+
+/// A room of [total] messages whose timeline gets [page] more on each ask.
+class _Pages extends StatefulWidget {
+  const _Pages({required this.total, required this.page, required this.asks});
+
+  final int total;
+  final int page;
+
+  /// Gets the oldest loaded message of every ask.
+  final List<int> asks;
+
+  @override
+  State<_Pages> createState() => _PagesState();
+}
+
+class _PagesState extends State<_Pages> {
+  late var _from = widget.total - widget.page;
+
+  @override
+  Widget build(BuildContext context) => ChatTimeline(
+    entries: _many(widget.total, from: _from),
+    onLoadOlder: _from == 0
+        ? null
+        : () {
+            widget.asks.add(_from);
+            setState(() => _from = max(0, _from - widget.page));
+          },
+  );
+}
 
 void main() {
   setUpAll(initChatTests);
@@ -531,6 +592,181 @@ void main() {
     await pumpChat(tester, thread(replies: 41));
     await tester.pumpAndSettle();
     expect(find.text('Nachricht r40').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a waiting message that changes its id does not move what is '
+      'read', (tester) async {
+    await _expectHeld(
+      tester,
+      [..._many(80), _message('w', hour: 9, delivery: ChatDelivery.waiting)],
+      [..._many(80), _message('srv', hour: 9)],
+    );
+  });
+
+  testWidgets('messages arriving above a rejected one do not move what is '
+      'read', (tester) async {
+    final rejected = _message('r', hour: 12, delivery: ChatDelivery.rejected);
+    await _expectHeld(
+      tester,
+      [..._many(80), rejected],
+      [..._many(83), rejected],
+    );
+  });
+
+  testWidgets('a fling goes on as before when messages arrive', (tester) async {
+    /// Where the fling ends: the first message in view and its place.
+    Future<(String, double)> fling({required bool arrive}) async {
+      final key = UniqueKey();
+      await pumpChat(tester, ChatTimeline(key: key, entries: _many(80)));
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(ChatTimeline), const Offset(0, 200), 1500);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await pumpChat(
+        tester,
+        ChatTimeline(key: key, entries: _many(arrive ? 83 : 80)),
+      );
+      await tester.pumpAndSettle();
+      final first = _inView(tester).first;
+      return (first, _top(tester, first));
+    }
+
+    final undisturbed = await fling(arrive: false);
+    final disturbed = await fling(arrive: true);
+    expect(disturbed.$1, undisturbed.$1);
+    expect(disturbed.$2, moreOrLessEquals(undisturbed.$2, epsilon: 8));
+  });
+
+  testWidgets('holds the place when the screen lays it out itself', (
+    tester,
+  ) async {
+    Widget timeline(int count) => LayoutBuilder(
+      builder: (context, constraints) => ChatTimeline(entries: _many(count)),
+    );
+    await pumpChat(tester, timeline(80));
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    final read = _inView(tester)[1];
+    final top = _top(tester, read);
+    await pumpChat(tester, timeline(83));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_top(tester, read), top);
+  });
+
+  testWidgets('a reaction below the view does not move what is read', (
+    tester,
+  ) async {
+    final entries = _many(80);
+    await _expectHeld(tester, entries, up: 100, [
+      ...entries.take(79),
+      ChatMessageView(
+        id: '79',
+        author: _nicole,
+        at: DateTime(2026, 12, 14, 8, 19),
+        text: 'Nachricht 79',
+        reactions: const [ChatReaction(emoji: '👍', count: 1)],
+      ),
+    ]);
+    // Its neighbour below, just out of view.
+    await _expectHeld(tester, entries, up: 100, [
+      for (final entry in entries)
+        if (entry.id == '78')
+          ChatMessageView(
+            id: '78',
+            author: _nicole,
+            at: entry.at,
+            text: 'Nachricht 78',
+            reactions: const [ChatReaction(emoji: '👍', count: 1)],
+          )
+        else
+          entry,
+    ]);
+  });
+
+  testWidgets('keeps the menu of a message open while others arrive', (
+    tester,
+  ) async {
+    Widget timeline(int count) => ChatTimeline(
+      entries: _many(count),
+      actions: ChatActions(onCopyLink: (_) {}),
+    );
+    await pumpChat(tester, timeline(80));
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    final read = _inView(tester)[3];
+    await tester.longPress(find.text(read));
+    await tester.pumpAndSettle();
+    await pumpChat(tester, timeline(83));
+    await tester.pumpAndSettle();
+    expect(find.text('Link kopieren'), findsOneWidget);
+  });
+
+  testWidgets('pages on while the loaded messages do not fill the window', (
+    tester,
+  ) async {
+    final asks = <int>[];
+    await pumpChat(
+      tester,
+      _Pages(total: 200, page: 3, asks: asks),
+      height: 1400,
+    );
+    await tester.pumpAndSettle();
+    expect(asks.length, greaterThan(3));
+    expect(asks.toSet().length, asks.length);
+    expect(
+      find.text('Nachricht ${asks.last - 3}', skipOffstage: false),
+      findsOneWidget,
+    );
+    final filled = asks.length;
+    await tester.pump(const Duration(seconds: 1));
+    expect(asks.length, filled);
+  });
+
+  testWidgets('asks again once a failure is cleared without a page', (
+    tester,
+  ) async {
+    var asked = 0;
+    Widget timeline({required bool failed}) => ChatTimeline(
+      entries: _many(3),
+      olderFailed: failed,
+      onLoadOlder: () => asked++,
+    );
+    await pumpChat(tester, timeline(failed: false));
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    await pumpChat(tester, timeline(failed: true));
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    await pumpChat(tester, timeline(failed: false));
+    await tester.pumpAndSettle();
+    expect(asked, 2);
+    await pumpChat(tester, timeline(failed: false));
+    await tester.pumpAndSettle();
+    expect(asked, 2);
+  });
+
+  testWidgets('a note and a message of one id get one „Neu“', (tester) async {
+    await pumpChat(
+      tester,
+      ChatTimeline(
+        entries: [
+          _message('a'),
+          ChatRoomNoteView(
+            id: '7',
+            at: DateTime(2026, 12, 14, 7, 1),
+            text: 'Aylin kam dazu',
+          ),
+          _message('7', minute: 2),
+        ],
+        firstUnreadId: '7',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Neu'), findsOneWidget);
   });
 
   testWidgets('shows the empty, loading and failed states', (tester) async {
