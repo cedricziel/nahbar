@@ -222,8 +222,12 @@ class DayStepper extends StatelessWidget {
   }
 }
 
-/// The default width of a [FilterDropdown] and a [FilterSearchSelect].
+/// The default width of the labelled filter controls.
 const filterFieldWidth = 168.0;
+
+/// Width that the arrow of a [SearchSelect] takes on the desktop; the
+/// icons of the other filter controls are centred in the same slot.
+const _filterIconSlot = kMinInteractiveDimension;
 
 /// A labelled drop-down whose first entry, with the empty value, means "all".
 class FilterDropdown extends StatelessWidget {
@@ -253,9 +257,9 @@ class FilterDropdown extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+          contentPadding: filterControlPadding.copyWith(
+            // The outline adds its gap padding of 4.
+            right: (_filterIconSlot - AppIconSize.md) / 2 - 4,
           ),
         ),
         child: DropdownButtonHideUnderline(
@@ -264,6 +268,8 @@ class FilterDropdown extends StatelessWidget {
             isDense: true,
             value: options.containsKey(value) ? value : '',
             style: context.filterControlStyle,
+            iconSize: AppIconSize.md,
+            iconEnabledColor: Theme.of(context).colorScheme.onSurfaceVariant,
             items: [
               const DropdownMenuItem(value: '', child: Text('Alle')),
               for (final entry in options.entries)
@@ -278,6 +284,108 @@ class FilterDropdown extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Free-text filter of a filter row, built like the other filter controls:
+/// label in the border, [AppControlHeight.filter] tall, icon at the end. The
+/// search shortcuts of `PaletteHost` focus it through [focusOnPage].
+class FilterSearchField extends StatefulWidget {
+  const FilterSearchField({
+    super.key,
+    required this.hint,
+    required this.onChanged,
+    this.width = filterFieldWidth,
+  });
+
+  /// What the search covers, e.g. „Name oder Ort“.
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final double width;
+
+  static final _mounted = <_FilterSearchFieldState>[];
+
+  /// Focuses the search field of the page on top and selects its text. False
+  /// when that page has none, or a dialog covers it.
+  static bool focusOnPage() {
+    final field = _mounted.where((field) => field._onTop).lastOrNull;
+    field?._focusAndSelect();
+    return field != null;
+  }
+
+  @override
+  State<FilterSearchField> createState() => _FilterSearchFieldState();
+}
+
+class _FilterSearchFieldState extends State<FilterSearchField> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    FilterSearchField._mounted.add(this);
+  }
+
+  @override
+  void dispose() {
+    FilterSearchField._mounted.remove(this);
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Whether every route around the field, the shell's included, is the
+  /// current one of its navigator.
+  bool get _onTop {
+    var route = ModalRoute.of(context);
+    while (route != null) {
+      if (!route.isCurrent) return false;
+      final navigator = route.navigator;
+      route = navigator == null ? null : ModalRoute.of(navigator.context);
+    }
+    return true;
+  }
+
+  void _focusAndSelect() {
+    _focus.requestFocus();
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: widget.width,
+    height: AppControlHeight.filter,
+    child: TextField(
+      controller: _controller,
+      focusNode: _focus,
+      onChanged: widget.onChanged,
+      style: context.filterControlStyle,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        labelText: 'Suche',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: widget.hint,
+        hintStyle: context.filterControlStyle.copyWith(
+          color: context.colors.muted,
+        ),
+        isDense: true,
+        contentPadding: filterControlPadding,
+        suffixIcon: Icon(
+          Icons.search,
+          size: AppIconSize.md,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        // The height also makes the drawn outline fill the control.
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: _filterIconSlot,
+          minHeight: AppControlHeight.filter,
+        ),
+      ),
+    ),
+  );
 }
 
 class FilterSearchSelect extends StatelessWidget {

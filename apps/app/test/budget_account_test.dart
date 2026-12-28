@@ -32,16 +32,16 @@ const _budget2026 = {
 const _budget2027 = {
   'year': 2027,
   'monthlyRateCents': 13100,
-  'accruedCents': 39300,
+  'accruedCents': 26200,
   'billedCents': 10000,
   'carryOverRemainingCents': 0,
   'carryOverExpiresOn': '2027-06-30',
-  'availableCents': 29300,
+  'availableCents': 16200,
   'verhinderungYearlyCents': 165000,
   'verhinderungAvailableCents': 165000,
   'quarter': {
-    'cents': 39300,
-    'availableCents': 29300,
+    'cents': 26200,
+    'availableCents': 16200,
     'lapsedCents': 0,
     'expiresOn': '2027-03-31',
   },
@@ -168,10 +168,10 @@ void main() {
       appState = await _state(tester, 'office', budget: _budget2027);
       await _pump(tester, width, BudgetsPage(state: appState));
 
-      expect(find.text('${_eur(39300)} / Quartal'), findsOne);
+      expect(find.text('${_eur(13100)} / Monat'), findsOne);
       expect(find.textContaining('PG 3: ${euro(165000)}'), findsOne);
       expect(find.textContaining('verfällt am 31.03.2027'), findsWidgets);
-      for (final old in ['/ Monat', 'Folgejahres', 'Gemeinsamer']) {
+      for (final old in ['Folgejahres', 'Gemeinsamer']) {
         expect(find.textContaining(old), findsNothing);
       }
 
@@ -183,11 +183,11 @@ void main() {
 
       expect(
         find.text(
-          'noch ${_eur(29300)} von ${_eur(39300)}, verfällt am 31.03.2027',
+          'noch ${_eur(16200)} von ${_eur(26200)}, verfällt am 31.03.2027',
         ),
         findsOne,
       );
-      expect(find.textContaining('je Monat'), findsNothing);
+      expect(find.text('${_eur(26200)} (${_eur(13100)} je Monat)'), findsOne);
       expect(find.text('Übertrag aus 2026'), findsNothing);
       expect(tester.takeException(), isNull);
     });

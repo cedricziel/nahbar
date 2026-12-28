@@ -1,9 +1,8 @@
 // Package budget computes a client's yearly budget account: the
 // Entlastungsbetrag (§ 45b SGB XI) accrues monthly and its unused remainder
-// carries over until 30 June of the following year, or, in years with the
-// quarterly rule, three monthly amounts are available from the first day of a
-// quarter and lapse at its end. Verhinderungspflege is counted against its
-// yearly amount. The account is derived from rates and billed amounts on every
+// carries over until 30 June of the following year; in years with the
+// quarterly rule it lapses at the end of each quarter instead.
+// Verhinderungspflege is counted against its yearly amount. The account is derived from rates and billed amounts on every
 // call and never stored.
 package budget
 
@@ -70,7 +69,7 @@ func (l LevelRates) For(careLevel int) Schedule {
 	return out
 }
 
-// Period is how the Entlastungsbetrag accrues and lapses.
+// Period is how long the monthly Entlastungsbetrag adds up before it lapses.
 type Period string
 
 const (
@@ -120,8 +119,9 @@ func (r MonthRow) fromYear() int {
 	return r.BilledCents + r.ExternalCents - r.FromCarryOverCents - r.UncoveredCents
 }
 
-// Quarter is the Entlastungsbetrag of the cut-off month's quarter, without any
-// carry-over. LapsedCents lapsed at the ends of the year's earlier quarters.
+// Quarter is what accrued in the cut-off month's quarter up to that month, and
+// what is left of it, without any carry-over. LapsedCents lapsed at the ends of
+// the year's earlier quarters.
 type Quarter struct {
 	Cents          int    `json:"cents"`
 	AvailableCents int    `json:"availableCents"`
@@ -139,9 +139,8 @@ type Verhinderung struct {
 
 // Account is one calendar year. Summary figures are as of the cut-off month:
 // the as-of month in the current year, December for past years, January for
-// future years. Billed and uncovered amounts cover the whole year. In a
-// quarterly year AccruedCents runs to the end of the cut-off month's quarter
-// and Quarter is set.
+// future years. Billed and uncovered amounts cover the whole year. Quarter
+// is set in a quarterly year.
 type Account struct {
 	Year                    int          `json:"year"`
 	MonthlyRateCents        int          `json:"monthlyRateCents"`
@@ -185,7 +184,7 @@ func (in Input) CarriesInto(year int) bool { return !in.quarterly(year - 1) }
 
 func quarterStart(m YM) YM { return m - m%3 }
 
-// quarterAmount is the amount of m's quarter: the monthly amounts of its
+// quarterAmount is all that m's quarter accrues: the monthly amounts of its
 // months within the contract.
 func (in Input) quarterAmount(m YM) int {
 	first := quarterStart(m)
@@ -207,6 +206,12 @@ func (in Input) yearlyRespite(year int) int {
 // after June. It returns the rows, the remainder carried into next year and
 // the lapsed carry-over.
 func (in Input) entlastungYear(year, carry int) ([]MonthRow, int, int) {
+	return in.runYear(year, carry, false)
+}
+
+// runYear is entlastungYear; with pooled, a quarter's later months pay for its
+// earlier ones, as the forecast sees it.
+func (in Input) runYear(year, carry int, pooled bool) ([]MonthRow, int, int) {
 	carry = in.carryInto(year, carry)
 	quarterly := in.quarterly(year)
 	rows := make([]MonthRow, 12)
@@ -215,7 +220,10 @@ func (in Input) entlastungYear(year, carry int) ([]MonthRow, int, int) {
 		m := YM(year*12 + i)
 		row := MonthRow{Month: m.String(), AccruedCents: in.monthlyRate(m), BilledCents: in.EntlastungUsed[m],
 			ExternalCents: in.EntlastungExternal[m]}
-		if !quarterly {
+		if quarterly && m == quarterStart(m) {
+			current = 0
+		}
+		if !pooled {
 			current += row.AccruedCents
 		} else if m == max(quarterStart(m), Of(in.Start)) {
 			current = in.quarterAmount(m)
@@ -283,18 +291,12 @@ func Compute(in Input, year int, asOf time.Time) Account {
 	if a.MonthlyRateCents == 0 && in.MonthlyOverride == nil {
 		a.MonthlyRateCents = in.Entlastung.At(YM(year*12 + cutoff).first())
 	}
-	accruedThrough := cutoff
-	if in.quarterly(year) {
-		accruedThrough = cutoff - cutoff%3 + 2
-	}
 	for i, row := range rows {
 		a.BilledCents += row.BilledCents
 		a.ExternalCents += row.ExternalCents
 		a.UncoveredCents += row.UncoveredCents
-		if i <= accruedThrough {
-			a.AccruedCents += row.AccruedCents
-		}
 		if i <= cutoff {
+			a.AccruedCents += row.AccruedCents
 			a.CarryOverUsedCents += row.FromCarryOverCents
 		}
 	}
@@ -304,26 +306,22 @@ func Compute(in Input, year int, asOf time.Time) Account {
 		a.CarryOverRemainingCents = carry - a.CarryOverUsedCents
 	}
 	if in.quarterly(year) {
-		a.Quarter = in.quarterOf(YM(year*12+cutoff), rows)
+		a.Quarter = quarterOf(YM(year*12+cutoff), rows)
 	}
 	return a
 }
 
 // quarterOf sums up the quarter of the cut-off month m from the rows of its year.
-func (in Input) quarterOf(m YM, rows []MonthRow) *Quarter {
-	q := &Quarter{Cents: in.quarterAmount(m),
-		ExpiresOn: (quarterStart(m) + 3).first().AddDate(0, 0, -1).Format("2006-01-02")}
+func quarterOf(m YM, rows []MonthRow) *Quarter {
+	q := &Quarter{ExpiresOn: (quarterStart(m) + 3).first().AddDate(0, 0, -1).Format("2006-01-02")}
 	cutoff := int(m % 12)
 	first := int(quarterStart(m) % 12)
 	for _, row := range rows[:first] {
 		q.LapsedCents += row.AccruedCents - row.fromYear()
 	}
-	if m < Of(in.Start) {
-		return q
-	}
-	q.AvailableCents = q.Cents
 	for _, row := range rows[first : cutoff+1] {
-		q.AvailableCents -= row.fromYear()
+		q.Cents += row.AccruedCents
+		q.AvailableCents += row.AccruedCents - row.fromYear()
 	}
 	return q
 }

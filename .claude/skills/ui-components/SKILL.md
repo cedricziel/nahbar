@@ -42,8 +42,8 @@ and consolidate any copy into the shared implementation.
 | `EllipsisText`                                     | `widgets.dart`       | One line of text that ends in an ellipsis and shows the full text in a tooltip when it does not fit; the text of table cells and the label of `StatusChip` |
 | `Cell`                                            | `widgets.dart`       | Flexible cell used by legacy layouts                         |
 | `MobileCard`                                       | `widgets.dart`       | List row for narrow layouts                                  |
-| `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the compact width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
-| `KpiGrid`                                          | `kpi.dart`           | Statistics in rows of equal height: four columns from `wideWidth`, three from `compactWidth`, else two (fewer when a card would get narrower than `KpiGrid.minCardWidth`); compact cards below `compactWidth`; a short last row keeps the column width |
+| `KpiCard` / `KpiDelta` / `KpiLayout` / `KpiDirection` | `kpi.dart`          | One statistic. `icon` and `color` are optional (no icon, no tile); `KpiLayout.stacked` puts the tile above the value, `KpiLayout.compact` beside it with a smaller number (the grid picks it below the wide width); `info` adds an info icon with a tooltip behind the label; `delta` is a typed `KpiDelta` (text, `KpiDirection` up/down/flat, `goodWhenUp`, optional `comparison` as tooltip; green when good, rose when bad, muted when flat); `footnote`, `warning` tints it as a warning and `onTap` makes it a link |
+| `KpiGrid`                                          | `kpi.dart`           | Statistics in rows of equal height: four columns when each card keeps `KpiGrid.fourColumnCardWidth`, three from `compactWidth`, else two (fewer when a card would get narrower than `KpiGrid.minCardWidth`); compact cards below `wideWidth`; a short last row keeps the column width |
 | `StatusChip`, `CareLevelChip`, `InvoiceStatusChip` | `widgets.dart`       | Status chips; `StatusChip.filter` for selectable filters, `StatusChip.fortnightly` for „alle 14 Tage“, `StatusChip.doubleStaffed(partnerName)` for „2 Kräfte · <Vorname>“, `StatusChip.partnerMissing` for „2. Kraft fehlt“, `StatusChip.unplanned` for „Ungeplant – Feiertag“, `StatusChip.proof(status)` for the state of a service proof (open, signed, released); the client view uses it |
 | `QuickPickChips` / `QuickPick`                    | `widgets.dart`       | Tappable suggestions under a text field; a tap hands the pick to `onPick`, `QuickPick.appendTo(current)` adds its text behind a comma. The field of the carer's Besonderheit uses it |
 | `VisitBesonderheiten`                              | `screens/visit_besonderheiten.dart` | Read-only block with the office's and the carer's Besonderheit of a visit, each with author and time; the schedule's visit dialog uses it |
@@ -81,6 +81,7 @@ and consolidate any copy into the shared implementation.
 | `Legend` / `LegendEntry`                          | `legend.dart`        | Wrap of small marks with a muted label under or beside a chart or calendar; the entry's constructor names the mark: `dot` (category), `bar` and `outline` (calendar day, outline for an open request), `swatch` (shaded background, `large` for a planner cell) and `badge` (lettered planner cell, `outlined` for a request). The week schedule, the vacation calendar and `YearPlanner` use it |
 | `FilterPanel`                                      | `filter_bar.dart`    | Collapsible „Filter“ card with „N aktiv“ and „Zurücksetzen“ around its filter controls, open while one is set; the week schedule uses it |
 | `FilterDropdown`                                   | `filter_bar.dart`    | Filter with a few fixed values, `AppControlHeight.filter` tall; `width` overrides the default 168 px |
+| `FilterSearchField`                                | `filter_bar.dart`    | Free-text filter in a filter row: same height, text style, floating label and end icon as the selects; `hint` names what it searches, `width` overrides the default 168 px. „/“ and ⌘F/Ctrl+F focus it on the page on top; ⌘K/Ctrl+K stay with the palette. A free-text search over a table is always this field, so the shortcuts work everywhere |
 | `FilterSearchSelect`                               | `filter_bar.dart`    | Filter with a long or data-driven list; `width` overrides the default 168 px |
 | `UtilizationChart`                                | `utilization_chart.dart` | Utilization per carer as bars, the most noteworthy first (by distance from Soll, in percent from the 70–100 % corridor). `mode: UtilizationMode.hours` (default) pairs a Soll bar (`colors.tealMuted`, ≥ 3:1 on the surface in both themes) with an Ist bar; `UtilizationMode.percent` draws Ist ÷ Soll as one bar with a 100 % line and the shaded corridor and puts the hours into the tooltip. Ist is amber below and rose above Soll. The axis ends at a round step above the highest bar, ticks carry their unit, the chart is clipped, a `Legend` names the colours and the widget sizes itself (`height` is the plot). `limit` keeps the first carers and adds „8 von N“, with `onShowAll` also „Alle anzeigen“; no rows shows a short note. The dashboard (percent) and the monthly utilization (hours) use it |
 | `YearPlanner`                                     | `year_planner.dart`  | One row per employee, one column per day of a year under month headings; weekends and holidays shaded, absences marked U/K/S (open requests only outlined), names pinned while the days scroll, legend included; `absenceKindColor` is the colour of a kind |
@@ -203,6 +204,11 @@ A table is done when it has the following features.
   from the rows. Set `filterOptions` for fixed values. Up to five fixed values
   use `FilterDropdown`. Active filters are visible as chips and can be reset.
   The page-level filter widgets and the column filters must compose.
+- **Filters on small screens.** `NahbarTable` does this, never the screen:
+  `pageFilters` (search, period, team) always show; in the card layout, when
+  the controls need more than one row, the column filters fold behind a „Filter“
+  button with the number of active ones, and active filters stay as chips. Put
+  a filter in `pageFilters` only when people need it at all times.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
 - **All four states.** Loading (`LoadingState`), empty (`EmptyState`),
@@ -215,7 +221,7 @@ A table is done when it has the following features.
 Use `KpiCard` for every statistic and lay several out with `KpiGrid`, never in
 a `Wrap` or a row of `SizedBox(width: …)`. The grid gives every card of a row
 the height of the tallest, picks the column count from the width it gets and
-renders compact cards below the compact width. A new need (trend, progress,
+renders compact cards below the wide width. A new need (trend, progress,
 comparison) is a variant of `KpiCard` or a composition with `SoftProgress`, not
 a new card class and not a local `Container`.
 

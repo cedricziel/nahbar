@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/palette/palette_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nahbar/screens/global_search.dart';
@@ -10,9 +11,13 @@ import 'package:nahbar/theme.dart';
 
 import 'support/palette_app.dart';
 
-Future<void> chord(WidgetTester tester, LogicalKeyboardKey modifier) async {
+Future<void> chord(
+  WidgetTester tester,
+  LogicalKeyboardKey modifier, [
+  LogicalKeyboardKey key = LogicalKeyboardKey.keyK,
+]) async {
   await tester.sendKeyDownEvent(modifier);
-  await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+  await tester.sendKeyEvent(key);
   await tester.sendKeyUpEvent(modifier);
   await tester.pumpAndSettle();
 }
@@ -45,6 +50,71 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.slash);
       await tester.pumpAndSettle();
       expect(find.byType(PalettePanel), findsOneWidget);
+    });
+
+    group('on a page with a table search', () {
+      EditableText search(WidgetTester tester) => tester.widget(
+        find.descendant(
+          of: find.byType(FilterSearchField),
+          matching: find.byType(EditableText),
+        ),
+      );
+
+      // Story: befehlspalette: Tabellensuche fokussieren
+      testWidgets('a slash focuses the table search', (tester) async {
+        await pumpPaletteApp(tester, at: '/clients');
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pumpAndSettle();
+        expect(search(tester).focusNode.hasFocus, isTrue);
+        expect(find.byType(PalettePanel), findsNothing);
+      });
+
+      for (final modifier in [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        testWidgets('${modifier.keyLabel}+F focuses it and selects its text', (
+          tester,
+        ) async {
+          await pumpPaletteApp(tester, at: '/clients');
+          await tester.enterText(find.byType(FilterSearchField), 'berger');
+          await tester.tap(find.byKey(const Key('page-field')));
+          await tester.pump();
+          await chord(tester, modifier, LogicalKeyboardKey.keyF);
+          expect(search(tester).focusNode.hasFocus, isTrue);
+          expect(
+            search(tester).controller.selection,
+            const TextSelection(baseOffset: 0, extentOffset: 6),
+          );
+        });
+      }
+
+      testWidgets('Ctrl+K still opens the palette', (tester) async {
+        await pumpPaletteApp(tester, at: '/clients');
+        await chord(tester, LogicalKeyboardKey.controlLeft);
+        expect(find.byType(PalettePanel), findsOneWidget);
+      });
+
+      testWidgets('a covered table keeps its focus out of reach', (
+        tester,
+      ) async {
+        final router = await pumpPaletteApp(tester, at: '/clients');
+        router.push('/clients/c1');
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pumpAndSettle();
+        expect(find.byType(PalettePanel), findsOneWidget);
+      });
+    });
+
+    testWidgets('Ctrl+F stays unhandled without a table search', (
+      tester,
+    ) async {
+      await pumpPaletteApp(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyF), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(find.byType(PalettePanel), findsNothing);
     });
 
     // Story: befehlspalette: Schrägstrich beim Tippen

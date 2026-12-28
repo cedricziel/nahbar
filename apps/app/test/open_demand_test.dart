@@ -14,6 +14,7 @@ import 'package:nahbar/theme.dart';
 import 'support/csv_capture.dart';
 import 'support/search_select.dart';
 import 'support/table_summary.dart';
+import 'support/table_filters.dart';
 
 OpenDemand _open(
   String name,
@@ -594,6 +595,7 @@ void main() {
             columns: {'name': '2 Kunden · 3 Einsätze'},
           );
 
+          await openTableFilters(tester);
           await searchAndSelect(
             tester,
             find.descendant(

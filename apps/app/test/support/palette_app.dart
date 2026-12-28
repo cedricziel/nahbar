@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/palette/palette_host.dart';
 import 'package:nahbar/theme.dart';
 
@@ -34,6 +35,8 @@ GoRouter fakeRouter(String initial) => GoRouter(
             children: [
               Text('at ${state.uri}'),
               const TextField(key: Key('page-field')),
+              if (path == '/clients')
+                FilterSearchField(hint: 'Name', onChanged: (_) {}),
               Builder(
                 builder: (context) => TextButton(
                   onPressed: () => openPalette(context),

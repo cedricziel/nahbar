@@ -4,14 +4,17 @@ import 'package:go_router/go_router.dart';
 
 import '../access.dart';
 import '../app_state.dart';
+import '../filter_bar.dart';
 import 'palette_panel.dart';
 
 export 'palette_panel.dart' show openPalette;
 
 const _outsideOffice = {'login', 'passwort-festlegen', 'field', 'betreuung'};
 
-/// Opens the palette on ⌘K, Ctrl+K and, outside text fields, “/”, on every
-/// page the office roles see: the shell pages and the detail pages alike.
+/// The search shortcuts on every page the office roles see: the shell pages
+/// and the detail pages alike. ⌘K and Ctrl+K open the palette. “/” (outside
+/// text fields) and ⌘F or Ctrl+F focus the [FilterSearchField] of the page;
+/// without one, “/” opens the palette and ⌘F stays with the browser.
 class PaletteHost extends StatefulWidget {
   const PaletteHost({super.key, required this.router, required this.child});
 
@@ -50,18 +53,27 @@ class _PaletteHostState extends State<PaletteHost> {
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent || paletteIsOpen) return false;
     final keyboard = HardwareKeyboard.instance;
-    final chord =
-        event.logicalKey == LogicalKeyboardKey.keyK &&
-        (keyboard.isMetaPressed || keyboard.isControlPressed);
+    final command = keyboard.isMetaPressed || keyboard.isControlPressed;
+    final chord = command && event.logicalKey == LogicalKeyboardKey.keyK;
+    final find =
+        command &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        event.logicalKey == LogicalKeyboardKey.keyF;
     final slash =
         (event.logicalKey == LogicalKeyboardKey.slash ||
             event.character == '/') &&
-        !keyboard.isMetaPressed &&
-        !keyboard.isControlPressed &&
+        !command &&
         !keyboard.isAltPressed &&
         !_typing;
     final context = widget.router.routerDelegate.navigatorKey.currentContext;
-    if (!(chord || slash) || context == null || !_onOfficePage) return false;
+    if (!(chord || find || slash) || context == null || !_onOfficePage) {
+      return false;
+    }
+    if (find || slash) {
+      if (FilterSearchField.focusOnPage()) return true;
+      if (find) return false;
+    }
     openPalette(context);
     return true;
   }

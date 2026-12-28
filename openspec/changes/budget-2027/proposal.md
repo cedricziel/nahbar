@@ -6,14 +6,14 @@ Ab dem 01.01.2027 gelten für das Budgetkonto neue Regeln aus dem Pflegeneuordnu
 
 **Status: Verkündung noch offen.** Der Bundestag hat das Gesetz am 11.12.2026 beschlossen, der Bundesrat am 18.12.2026. Am 22.12.2026 war es noch nicht im Bundesgesetzblatt verkündet.
 
-- **Entlastungsbetrag (§ 45b SGB XI):** bis zu 393,00 € je Kalendervierteljahr (3 × 131,00 €) statt 131,00 € je Monat. Nicht genutztes Geld verfällt am Quartalsende. Der Rest aus 2026 bleibt bis zum 30.06.2027 nutzbar.
+- **Entlastungsbetrag (§ 45b SGB XI):** 131,00 € je Monat, nur noch innerhalb des Kalendervierteljahrs ansparbar (höchstens 393,00 €). Nicht genutztes Geld verfällt am Quartalsende. Der Rest aus 2026 bleibt bis zum 30.06.2027 nutzbar.
 - **Verhinderungspflege:** Höchstbetrag je Kalenderjahr nach Pflegegrad: PG 2 1.100,00 €, PG 3 1.650,00 €, PG 4 2.375,00 €, PG 5 3.000,00 €.
 
 Quellen sind sekundär: VdK, pflege.de und dco-care.de. Matthias hat dieselben Beträge am 13.12.2026 auf dem Planungsboard genannt. Der Gesetzestext ist nach der Verkündung gegenzuprüfen.
 
 ## What Changes
 
-- Der Entlastungsbetrag wird ab 2027 je Kalenderquartal gewährt. Nahbar gibt ihn auf Wunsch von Matthias monatlich mit 131,00 € frei; Ungenutztes bleibt bis zum Quartalsende nutzbar und verfällt dann. Aus 2027 geht nichts nach 2028 über.
+- Der Entlastungsbetrag sammelt sich ab 2027 Monat für Monat innerhalb des Quartals an, verfällt am Quartalsende und beginnt im neuen Quartal wieder beim Betrag des ersten Monats. Aus 2027 geht nichts nach 2028 über.
 - Verhinderungspflege hat ab 2027 einen Höchstbetrag je Pflegegrad.
 - Pflegegrad 1 behält den Entlastungsbetrag nur, wenn er vor dem 01.01.2027 bestand, und nur bis zum 30.06.2028. Dafür führt Nahbar das Datum „Pflegegrad seit“.
 - Der CSV-Import der Kunden übernimmt „Pflegegrad seit“ und das Restbudget § 45b aus 2026.

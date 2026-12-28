@@ -508,7 +508,7 @@ abstract final class AppTable {
 const compactWidth = 600.0;
 
 /// Width of the available area from which a layout shows its wide variant,
-/// e.g. four statistics per row instead of three.
+/// e.g. roomy instead of compact statistics.
 const wideWidth = 900.0;
 
 /// Width of an `InfoRow` label on a wide layout.
@@ -555,6 +555,12 @@ abstract final class AppControlHeight {
   /// Filter selects, filter chips and the export button of a filter row.
   static const filter = 40.0;
 }
+
+/// Inner padding of the labelled controls in a filter row.
+const filterControlPadding = EdgeInsets.symmetric(
+  horizontal: AppSpacing.md,
+  vertical: AppSpacing.sm,
+);
 
 /// Measurements of one button size: the height floor, the side padding of a
 /// filled or outlined button and of a text button, the label size, the icon

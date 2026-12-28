@@ -446,7 +446,7 @@ void main() {
       final lines = find
           .descendant(
             of: find.byKey(const Key('sidebar')),
-            matching: find.byKey(const Key('nav-divider')),
+            matching: find.byType(Divider),
           )
           .evaluate()
           .map((e) => tester.getCenter(find.byWidget(e.widget)).dy)
@@ -458,6 +458,19 @@ void main() {
       expect(lineBetween('Mahnwesen', 'Mitarbeitende'), isTrue);
       expect(lineBetween('Kunden', 'Budgetsteuerung'), isFalse);
       expect(lineBetween('Tagesprüfung', 'Unterschriften'), isFalse);
+    });
+
+    testWidgets('the icon rail survives navigating between groups', (
+      tester,
+    ) async {
+      playRole('buero');
+      await showRouter(tester, 1000, '/dashboard');
+      for (final label in ['Kunden', 'Mitarbeitende', 'Übersicht']) {
+        await tester.tap(find.byTooltip(label));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: label);
+        expect(find.byTooltip(label), findsOne);
+      }
     });
 
     // Story: navigation-gruppen: Schublade auf dem Handy
