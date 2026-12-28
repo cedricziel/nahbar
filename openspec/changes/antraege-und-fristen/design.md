@@ -20,6 +20,8 @@ Bewilligt, abgelehnt und zurückgezogen schließen den Antrag. Ein Widerspruch i
 
 Die Teamleitung sieht heute auch keine Kundendokumente; Anträge folgen dem. Beide Berechtigungen gehören zum Modul `kundendokumente`. Eigene Rollen können sie frei vergeben. Sie gelten für die Kunden, die der Zugang sehen darf.
 
+Das Änderungsprotokoll ist ein zweiter Weg zu denselben Inhalten. Deshalb gilt dort zusätzlich zu `aenderungen.lesen` das Leserecht des jeweiligen Inhalts samt Reichweite der Kunden, in der App, der API und den Werkzeugen des Assistenten. So behandelt Nahbar heute schon Vergütung und Personalakte.
+
 ## Datenschutz und Aufbewahrung
 
 - Anträge und Bescheide enthalten Gesundheits- und Sozialdaten. Der Hinweis auf eine Wiedervorlage nennt nur Kunde und Art des Antrags.

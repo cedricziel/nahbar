@@ -73,3 +73,12 @@ Geschlossene Anträge MUST der Frist „Schriftverkehr“ folgen. Sie MUST am En
 
 - **WHEN** ein Antrag im Dezember 2026 bewilligt wurde und der Zeitraum am 31.12.2027 endete
 - **THEN** löscht ihn der Löschjob ab dem 01.01.2034 und nicht früher
+
+### Requirement: Anträge im Änderungsprotokoll schützen
+
+Änderungsprotokoll, Versionen und Vergleiche MUST Inhalte eines Antrags nur zeigen, wenn der Zugang neben `aenderungen.lesen` auch `antraege.lesen` hat und den Kunden sehen darf. Das MUST auch für den Assistenten und API-Schlüssel gelten.
+
+#### Scenario: Protokoll ohne Recht auf Anträge
+
+- **WHEN** ein Zugang mit `aenderungen.lesen`, aber ohne `antraege.lesen`, die Versionen eines Antrags abruft
+- **THEN** erhält er weder Art noch Status, Bemerkung oder Bescheid

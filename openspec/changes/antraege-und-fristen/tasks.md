@@ -2,6 +2,7 @@
 
 - [ ] 1.1 Datenbank, API und Berechtigungen (Verifikation: Story-Tests zu `antraege`, Security-Suite)
 - [ ] 1.2 Reiter „Dokumente & Anträge“ und Kachel der Übersicht (Verifikation: Widget-Tests bei 320 px und 1280 px)
+- [ ] 1.3 Anträge im Änderungsprotokoll nach Leserecht und Reichweite filtern (Verifikation: Security-Suite mit eigener Rolle ohne `antraege.lesen`)
 
 ## 2. Fristen
 
