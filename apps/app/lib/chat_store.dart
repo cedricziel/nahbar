@@ -1,0 +1,562 @@
+/// The chat of one signed-in person: rooms, counters, open conversations and
+/// what they have written but not yet sent. Everything lives in memory and goes
+/// with [ChatStore.dispose] at the end of the session.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import 'api_client.dart' show ApiError;
+import 'chat_api.dart';
+import 'chat_models.dart';
+
+export 'chat_api.dart';
+export 'chat_models.dart';
+
+/// How often an open conversation is asked for news, and the counters.
+const chatPollInterval = Duration(seconds: 5);
+const chatCountersInterval = Duration(seconds: 60);
+
+const _pageSize = 50;
+const _pageMax = 200;
+
+/// A room, or with [threadId] the replies below one of its messages.
+typedef ChatKey = ({String roomId, String? threadId});
+
+/// A message the server has not confirmed yet.
+class _Pending {
+  _Pending(this.key, this.draft, this.message);
+
+  final ChatKey key;
+  final ChatDraft draft;
+  ChatMessageView message;
+}
+
+/// [message] under the same id, as far as sending it has got.
+ChatMessageView _delivered(
+  ChatMessageView message,
+  ChatDelivery delivery, {
+  DateTime? at,
+  String? rejection,
+}) => ChatMessageView(
+  id: message.id,
+  author: message.author,
+  at: at ?? message.at,
+  text: message.text,
+  mentions: message.mentions,
+  visit: message.visit,
+  delivery: delivery,
+  rejection: rejection,
+);
+
+class ChatStore extends ChangeNotifier {
+  ChatStore(
+    this.api, {
+    required this.me,
+    String Function()? newId,
+    DateTime Function()? now,
+  }) : _newId = newId ?? const Uuid().v4,
+       _now = now ?? DateTime.now;
+
+  final ChatApi api;
+
+  /// The signed-in person, as the author of their own messages.
+  final ChatPerson me;
+  final String Function() _newId;
+  final DateTime Function() _now;
+
+  /// Null until [loadRooms] answered once, in the server's order.
+  List<ChatRoom>? get rooms => _rooms;
+  List<ChatRoom>? _rooms;
+
+  /// Why the latest [loadRooms] failed, or null.
+  Object? get roomsError => _roomsError;
+  Object? _roomsError;
+
+  /// Unread mentions and replies to own messages, over all rooms: the number
+  /// beside „Chat“.
+  int get mentions => _mentions;
+  int _mentions = 0;
+
+  final _conversations = <ChatKey, ChatConversation>{};
+  final _outbox = <_Pending>[];
+  final _drafts = <ChatKey, ChatDraft>{};
+
+  Timer? _countersTimer;
+  Timer? _pollTimer;
+  var _started = false;
+  var _foreground = true;
+  var _sending = false;
+  var _disposed = false;
+
+  ChatRoom? room(String id) => _rooms?.where((r) => r.id == id).firstOrNull;
+
+  Future<void> loadRooms() async {
+    try {
+      final rooms = await api.rooms();
+      _rooms = rooms;
+      _roomsError = null;
+    } catch (error) {
+      _roomsError = error;
+    }
+    notifyListeners();
+  }
+
+  /// Takes over the counters; a failure keeps what is shown.
+  Future<void> refreshCounters() async {
+    final ChatCounters counters;
+    try {
+      counters = await api.counters();
+    } catch (_) {
+      return;
+    }
+    if (_disposed) return;
+    final rooms = _rooms;
+    final changed =
+        rooms != null &&
+        (counters.rooms.keys.any((id) => room(id)?.joined != true) ||
+            rooms.any((r) {
+              if (!r.joined) return false;
+              final now = counters.rooms[r.id];
+              return now == null ||
+                  now.unread != r.unread ||
+                  now.mentions != r.mentions;
+            }));
+    if (_mentions != counters.mentions) {
+      _mentions = counters.mentions;
+      notifyListeners();
+    }
+    // The last message of the list changed with them.
+    if (changed) await loadRooms();
+  }
+
+  /// Asks for the counters now and every [chatCountersInterval].
+  void start() {
+    if (_started || _disposed) return;
+    _started = true;
+    _schedule();
+    if (_foreground) unawaited(refreshCounters());
+  }
+
+  void stop() {
+    _started = false;
+    _schedule();
+  }
+
+  /// Nothing is asked for while the app is not on screen.
+  set foreground(bool value) {
+    if (value == _foreground || _disposed) return;
+    _foreground = value;
+    _schedule();
+    if (!value) return;
+    if (_started) unawaited(refreshCounters());
+    _tick();
+  }
+
+  void _schedule() {
+    final counters = _started && _foreground && !_disposed;
+    if (!counters) {
+      _countersTimer?.cancel();
+      _countersTimer = null;
+    } else {
+      _countersTimer ??= Timer.periodic(
+        chatCountersInterval,
+        (_) => unawaited(refreshCounters()),
+      );
+    }
+    final polling =
+        _foreground &&
+        !_disposed &&
+        (_outbox.any((p) => p.message.delivery == ChatDelivery.waiting) ||
+            _conversations.values.any((c) => c._open > 0 && !c.gone));
+    if (!polling) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+    } else {
+      _pollTimer ??= Timer.periodic(chatPollInterval, (_) => _tick());
+    }
+  }
+
+  void _tick() {
+    unawaited(_flush());
+    for (final conversation in _conversations.values.toList()) {
+      if (conversation._open > 0 && !conversation.gone) {
+        unawaited(conversation.refresh(poll: true));
+      }
+    }
+  }
+
+  /// The conversation of a room or thread, loaded and polled until [close].
+  /// Each call needs its own [close].
+  ChatConversation open(String roomId, {String? threadId}) {
+    final key = (roomId: roomId, threadId: threadId);
+    final conversation = _conversations[key] ??= ChatConversation._(this, key);
+    if (conversation._open++ == 0) {
+      conversation._firstUnreadId = null;
+      unawaited(conversation.refresh());
+    }
+    _schedule();
+    return conversation;
+  }
+
+  /// The history stays in memory for the next [open].
+  void close(ChatConversation conversation) {
+    if (conversation._open > 0) conversation._open--;
+    _schedule();
+  }
+
+  /// What was typed and not sent, kept per room and thread.
+  ChatDraft? draft(String roomId, {String? threadId}) =>
+      _drafts[(roomId: roomId, threadId: threadId)];
+
+  void saveDraft(String roomId, ChatDraft draft, {String? threadId}) {
+    final key = (roomId: roomId, threadId: threadId);
+    if (draft.text.isEmpty && draft.visit == null) {
+      _drafts.remove(key);
+    } else {
+      _drafts[key] = draft;
+    }
+  }
+
+  Future<List<ChatPerson>> members(String roomId) => api.members(roomId);
+
+  Future<void> mute(String roomId, bool muted) async {
+    await api.mute(roomId, muted);
+    _rooms = [
+      for (final room in _rooms ?? const <ChatRoom>[])
+        room.id == roomId ? room.withMuted(muted) : room,
+    ];
+    notifyListeners();
+  }
+
+  /// The visits to offer for linking: last week to four weeks ahead.
+  Future<List<ChatVisitView>> linkableVisits() {
+    final today = _now();
+    return api.visits(
+      DateTime(today.year, today.month, today.day - 7),
+      DateTime(today.year, today.month, today.day + 28),
+    );
+  }
+
+  void _queue(ChatKey key, ChatDraft draft) {
+    _outbox.add(
+      _Pending(
+        key,
+        draft,
+        ChatMessageView(
+          id: _newId(),
+          author: me,
+          at: _now(),
+          text: draft.text,
+          mentions: draft.mentions,
+          visit: draft.visit,
+          delivery: ChatDelivery.waiting,
+        ),
+      ),
+    );
+    _conversations[key]?.notifyListeners();
+    _schedule();
+    unawaited(_flush());
+  }
+
+  /// Sends what waits, oldest first and one at a time. A message that could not
+  /// reach the server holds back the later ones until the next try.
+  Future<void> _flush() async {
+    if (_sending) return;
+    _sending = true;
+    try {
+      while (!_disposed) {
+        final next = _outbox
+            .where((p) => p.message.delivery == ChatDelivery.waiting)
+            .firstOrNull;
+        if (next == null || !await _deliver(next)) break;
+      }
+    } finally {
+      _sending = false;
+      _schedule();
+    }
+  }
+
+  /// False when the server could not be reached.
+  Future<bool> _deliver(_Pending pending) async {
+    final (:roomId, :threadId) = pending.key;
+    final waiting = pending.message;
+    try {
+      final at = await api.send(
+        roomId,
+        waiting.id,
+        pending.draft,
+        threadId: threadId,
+      );
+      if (_disposed) return false;
+      _outbox.remove(pending);
+      _conversations[pending.key]?._put(
+        _delivered(waiting, ChatDelivery.sent, at: at),
+      );
+      if (_rooms != null) unawaited(loadRooms());
+      return true;
+    } catch (error) {
+      final refusal = _refusal(error, waiting);
+      if (refusal == null || _disposed) return false;
+      pending.message = _delivered(
+        waiting,
+        ChatDelivery.rejected,
+        rejection: refusal,
+      );
+      _conversations[pending.key]?.notifyListeners();
+      return true;
+    }
+  }
+
+  /// Why the server refused the message, or null when trying again may work.
+  static String? _refusal(Object error, ChatMessageView message) {
+    if (error is! ApiError) return null;
+    return switch (error.status) {
+      null || 401 || 408 || 429 => null,
+      >= 500 => null,
+      403 || 404 => 'Du gehörst nicht mehr zu diesem Raum.',
+      409 => 'Der Raum ist archiviert.',
+      422 when message.text.runes.length > 4000 => 'Die Nachricht ist zu lang.',
+      _ => error.message,
+    };
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _schedule();
+    for (final conversation in _conversations.values) {
+      conversation.dispose();
+    }
+    _conversations.clear();
+    _outbox.clear();
+    _drafts.clear();
+    _rooms = null;
+    super.dispose();
+  }
+}
+
+/// One room or thread as a `ChatTimeline` shows it.
+class ChatConversation extends ChangeNotifier {
+  ChatConversation._(this._store, this.key);
+
+  final ChatStore _store;
+  final ChatKey key;
+
+  var _history = <ChatEntry>[];
+  var _open = 0;
+  var _disposed = false;
+  var _refreshing = false;
+
+  /// Counts the changes made here, so that an answer asked for before one of
+  /// them does not undo it.
+  var _changes = 0;
+  String? _readUpTo;
+
+  /// Whether a page has arrived; until then [error] or loading is shown.
+  bool get loaded => _loaded;
+  var _loaded = false;
+
+  /// Why nothing could be loaded, or null.
+  Object? get error => _error;
+  Object? _error;
+
+  /// The person left the room or it is gone; nothing more is asked for.
+  bool get gone => _gone;
+  var _gone = false;
+
+  /// The message a thread hangs under.
+  ChatMessageView? get root => _root;
+  ChatMessageView? _root;
+
+  bool get hasOlder => _hasOlder;
+  var _hasOlder = false;
+  bool get loadingOlder => _loadingOlder;
+  var _loadingOlder = false;
+  bool get olderFailed => _olderFailed;
+  var _olderFailed = false;
+
+  /// Where „Neu“ stands; fixed from opening until closing.
+  String? get firstUnreadId => _firstUnreadId;
+  String? _firstUnreadId;
+
+  /// Oldest first, what is still waiting or was refused at the end. In a thread
+  /// these are the replies without the [root].
+  List<ChatEntry> get entries {
+    if (_store._outbox.isEmpty) return _history;
+    final known = {for (final entry in _history) entry.id};
+    return [
+      ..._history,
+      for (final pending in _store._outbox)
+        if (pending.key == key && !known.contains(pending.message.id))
+          pending.message,
+    ];
+  }
+
+  /// Asks for the newest entries. [poll] is for the app's own repetition.
+  Future<void> refresh({bool poll = false}) async {
+    if (_refreshing || _disposed) return;
+    _refreshing = true;
+    final changes = _changes;
+    try {
+      final page = await _store.api.messages(
+        key.roomId,
+        threadId: key.threadId,
+        // As many as are shown, so that reactions and deletions arrive.
+        limit: _history.length.clamp(_pageSize, _pageMax),
+        poll: poll && _loaded,
+      );
+      if (_disposed) return;
+      if (changes != _changes) {
+        // Asked before a change made here: ask again.
+        _refreshing = false;
+        return await refresh(poll: poll);
+      }
+      _merge(page);
+      if (!poll) _firstUnreadId ??= page.firstUnreadId;
+      _error = null;
+      _gone = false;
+      _loaded = true;
+      notifyListeners();
+      await _markRead();
+    } catch (error) {
+      if (_disposed) return;
+      if (error is ApiError && (error.status == 403 || error.status == 404)) {
+        _gone = true;
+        _history = [];
+        _root = null;
+        _error = error;
+        _store._schedule();
+        notifyListeners();
+      } else if (!_loaded) {
+        _error = error;
+        notifyListeners();
+      }
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  /// Puts the newest page over what is shown and keeps older entries, unless
+  /// more arrived than a page holds.
+  void _merge(ChatPage page) {
+    _root = page.root ?? _root;
+    final first = page.entries.firstOrNull?.id;
+    final at = _history.indexWhere((entry) => entry.id == first);
+    if (at > 0) {
+      _history = [..._history.take(at), ...page.entries];
+    } else {
+      _history = [...page.entries];
+      _hasOlder = page.hasOlder;
+    }
+  }
+
+  Future<void> _markRead() async {
+    final newest = _history.lastOrNull?.id;
+    if (newest == null || newest == _readUpTo) return;
+    if (_open == 0 || !_store._foreground) return;
+    try {
+      await _store.api.markRead(key.roomId, newest);
+    } catch (_) {
+      return;
+    }
+    _readUpTo = newest;
+    await _store.refreshCounters();
+  }
+
+  /// Loads the page before the oldest entry.
+  Future<void> loadOlder() async {
+    final oldest = _history.firstOrNull?.id;
+    if (oldest == null || !_hasOlder || _loadingOlder) return;
+    _loadingOlder = true;
+    _olderFailed = false;
+    notifyListeners();
+    try {
+      final page = await _store.api.messages(
+        key.roomId,
+        threadId: key.threadId,
+        before: oldest,
+      );
+      if (_disposed) return;
+      _changes++;
+      final known = {for (final entry in _history) entry.id};
+      _history = [
+        ...page.entries.where((entry) => !known.contains(entry.id)),
+        ..._history,
+      ];
+      _hasOlder = page.hasOlder;
+    } catch (_) {
+      _olderFailed = true;
+    }
+    _loadingOlder = false;
+    notifyListeners();
+  }
+
+  /// Shows the message as waiting at once and sends it.
+  void send(ChatDraft draft) => _store._queue(key, draft);
+
+  /// Tries a refused or waiting message again.
+  void retry(String id) {
+    for (final pending in _store._outbox) {
+      if (pending.message.id == id) {
+        pending.message = _delivered(pending.message, ChatDelivery.waiting);
+      }
+    }
+    notifyListeners();
+    _store._schedule();
+    unawaited(_store._flush());
+  }
+
+  /// Drops a waiting or refused message.
+  void discard(String id) {
+    _store._outbox.removeWhere((pending) => pending.message.id == id);
+    notifyListeners();
+    _store._schedule();
+  }
+
+  /// Sets or takes back a reaction on a message or the [root]. Throws when the
+  /// server refuses.
+  Future<void> react(String messageId, String emoji) async =>
+      _put(await _store.api.react(key.roomId, messageId, emoji));
+
+  /// Removes the content of a message for good. Throws when the server refuses.
+  Future<void> delete(String messageId) async {
+    _put(await _store.api.delete(key.roomId, messageId));
+    if (_store._rooms != null) unawaited(_store.loadRooms());
+  }
+
+  /// Puts a message in place of the one of its id, or at the end.
+  void _put(ChatMessageView message) {
+    if (_disposed) return;
+    _changes++;
+    if (_root?.id == message.id) {
+      _root = message;
+    } else {
+      final at = _history.indexWhere((entry) => entry.id == message.id);
+      if (at >= 0) {
+        _history = [..._history]..[at] = message;
+      } else if (_loaded) {
+        _history = [..._history, message];
+      }
+    }
+    notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

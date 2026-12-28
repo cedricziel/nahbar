@@ -40,6 +40,8 @@ Die bestehende Warteschlange kennt nur Einsätze und sendet streng der Reihe nac
 
 Büro-App: Seite `/chat` mit den Routen `/chat/:raum` und `/chat/:raum/:nachricht`. Feld-App: vierter Reiter zwischen „Woche“ und „Profil“, Raum und Antworten als eigene Seiten unter `/field/chat`, `/field/chat/:raum` und `/field/chat/:raum/:nachricht`. Ein geteilter Link öffnet je nach Rolle die passende Ansicht. „Neuer Raum“ ist ein kurzer Dialog mit durchsuchbarer Personenauswahl.
 
+Die Abfrage eines geöffneten Raums holt die neuesten Einträge erneut, so viele wie angezeigt werden (50 bis 200), damit Reaktionen und Löschungen ankommen. Älteres ändert sich erst beim erneuten Öffnen. In der Raumliste steht vor der letzten Nachricht der Vorname. Zum Verknüpfen stehen die eigenen sichtbaren, veröffentlichten und nicht abgesagten Einsätze der letzten 7 und der nächsten 28 Tage zur Wahl. Die Demo ohne Server hat keinen Chat.
+
 ## Datenschutz und Aufbewahrung
 
 - Freitext ist nicht mit einer Kundin oder einem Kunden verknüpft. Berechtigte für Datenschutz brauchen deshalb eine Suche über alle Räume, die nur diesem Zweck dient und protokolliert wird.
