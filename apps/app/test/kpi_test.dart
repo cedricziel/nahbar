@@ -53,7 +53,12 @@ Color? _textColor(WidgetTester tester, String text) =>
 
 void main() {
   group('KpiGrid', () {
-    for (final (width, columns) in [(320.0, 2), (800.0, 3), (1280.0, 4)]) {
+    for (final (width, columns) in [
+      (320.0, 2),
+      (700.0, 3),
+      (800.0, 4),
+      (1280.0, 4),
+    ]) {
       testWidgets('lays out $columns columns at $width px without overflow', (
         tester,
       ) async {
@@ -105,22 +110,23 @@ void main() {
       );
     });
 
-    testWidgets('stacks the cards from the medium width on', (tester) async {
-      await _pumpGrid(tester, 4, 800);
+    testWidgets('stacks the cards from the wide width on', (tester) async {
+      await _pumpGrid(tester, 4, 900);
       final icon = tester.getCenter(find.byIcon(_icon).first);
       final value = tester.getCenter(find.text('1'));
       expect(icon.dy, lessThan(value.dy));
     });
 
-    testWidgets('turns the cards compact below the medium width', (
-      tester,
-    ) async {
-      await _pumpGrid(tester, 4, 360);
-      final icon = tester.getCenter(find.byIcon(_icon).first);
-      final value = tester.getCenter(find.text('1'));
-      expect(icon.dx, lessThan(value.dx));
-      expect(tester.takeException(), isNull);
-    });
+    for (final width in [360.0, 896.0]) {
+      testWidgets('turns the cards compact at $width px', (tester) async {
+        await _pumpGrid(tester, 4, width);
+        final icon = tester.getRect(find.byIcon(_icon).first);
+        final value = tester.getRect(find.text('1'));
+        expect(icon.right, lessThan(value.left));
+        expect(icon.bottom, greaterThan(value.top));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('renders nothing without cards', (tester) async {
       await _pumpGrid(tester, 0, 800);
