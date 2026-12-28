@@ -43,6 +43,7 @@ Status je Punkt:
 | Punkt                                                                                                 | Status                                                                             |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Kundenakte: Übersicht, Stammdaten, Kontakte, Budgets, Dokumente, Verlauf; letzte und nächste Einsätze | gebaut: `kundenakte-reiter`                                                        |
+| Kundenakte: Kundenkopf, gleich breite Reiter, Übersicht als Kacheln mit Ampel und Fristen              | gebaut: `kundenakte-kopf`                                                          |
 | Kundenakte: Bereiche und Verträge, Anträge, Aufgaben, Vorlagen, Verlauf des Pflegegrads               | offen                                                                              |
 | Status Interessent, Warteliste, Aktiv, Pausiert, Beendet mit Gründen                                  | offen                                                                              |
 | Ablage in SharePoint                                                                                  | offen                                                                              |

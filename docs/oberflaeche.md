@@ -37,6 +37,16 @@ und links einen kleinen, gedämpften Pfad wie „Abrechnung › Rechnungen“ au
 Texte in Schaltflächen leitest du aus dem Theme ab (`textTheme.labelLarge`),
 nicht aus einem nackten `TextStyle`; sonst fehlt die Schriftfamilie.
 
+## Kundenkopf
+
+Die Kundenakte verwendet `PageHeader.record`: ein farbiges Band mit rundem Foto,
+den Angaben zur Person, dem Status und den Aktionen. Kopf und Reiter
+(`RecordTabs`) stehen über dem Scroll-Bereich und bleiben sichtbar. Unter
+`detailHeaderWideWidth` (760 Pixel) Breite oder `recordHeaderMinHeight`
+(600 Pixel) Höhe erscheint die kompakte Form. Was sie weglässt, steht dann
+zuoberst in der Übersicht. Die Reiter sind gleich breit; unter
+`recordTabMinWidth` (116 Pixel) je Reiter lässt sich die Leiste verschieben.
+
 ## Auswahlfelder
 
 Verwende in der Flutter-App `SearchSelect<T>`, sobald ein Feld mehr als fünf mögliche Optionen hat. Das gilt auch für datenabhängige Listen und Filter, die bei kleinen Datenbeständen gerade weniger Einträge zeigen.
