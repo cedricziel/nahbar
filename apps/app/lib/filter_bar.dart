@@ -287,8 +287,9 @@ class FilterDropdown extends StatelessWidget {
 }
 
 /// Free-text filter of a filter row, built like the other filter controls:
-/// label in the border, [AppControlHeight.filter] tall, icon at the end.
-class FilterSearchField extends StatelessWidget {
+/// label in the border, [AppControlHeight.filter] tall, icon at the end. The
+/// search shortcuts of `PaletteHost` focus it through [focusOnPage].
+class FilterSearchField extends StatefulWidget {
   const FilterSearchField({
     super.key,
     required this.hint,
@@ -301,18 +302,72 @@ class FilterSearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final double width;
 
+  static final _mounted = <_FilterSearchFieldState>[];
+
+  /// Focuses the search field of the page on top and selects its text. False
+  /// when that page has none, or a dialog covers it.
+  static bool focusOnPage() {
+    final field = _mounted.where((field) => field._onTop).lastOrNull;
+    field?._focusAndSelect();
+    return field != null;
+  }
+
+  @override
+  State<FilterSearchField> createState() => _FilterSearchFieldState();
+}
+
+class _FilterSearchFieldState extends State<FilterSearchField> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    FilterSearchField._mounted.add(this);
+  }
+
+  @override
+  void dispose() {
+    FilterSearchField._mounted.remove(this);
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Whether every route around the field, the shell's included, is the
+  /// current one of its navigator.
+  bool get _onTop {
+    var route = ModalRoute.of(context);
+    while (route != null) {
+      if (!route.isCurrent) return false;
+      final navigator = route.navigator;
+      route = navigator == null ? null : ModalRoute.of(navigator.context);
+    }
+    return true;
+  }
+
+  void _focusAndSelect() {
+    _focus.requestFocus();
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: width,
+    width: widget.width,
     height: AppControlHeight.filter,
     child: TextField(
-      onChanged: onChanged,
+      controller: _controller,
+      focusNode: _focus,
+      onChanged: widget.onChanged,
       style: context.filterControlStyle,
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
         labelText: 'Suche',
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        hintText: hint,
+        hintText: widget.hint,
         hintStyle: context.filterControlStyle.copyWith(
           color: context.colors.muted,
         ),
