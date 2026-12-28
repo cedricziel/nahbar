@@ -292,7 +292,7 @@ func (s *Server) loadPersonnelSheets(r *http.Request, ids []string) ([]personnel
 	if err != nil {
 		return nil, err
 	}
-	wages, err := s.wageHistories(r, ids)
+	wages, err := s.env(r).wageHistories(ids)
 	if err != nil {
 		return nil, err
 	}
@@ -306,11 +306,11 @@ func (s *Server) loadPersonnelSheets(r *http.Request, ids []string) ([]personnel
 }
 
 // wageHistories are the wage entries of the employees, newest first.
-func (s *Server) wageHistories(r *http.Request, ids []string) (map[string][]Wage, error) {
-	rows, err := s.q(r).Query(r.Context(), `
+func (e actionEnv) wageHistories(ids []string) (map[string][]Wage, error) {
+	rows, err := e.Q.Query(e.Ctx, `
 		SELECT employee_id::text, valid_from, hourly_cents, allowance_45b_cents, monthly_cents FROM employee_wages
 		WHERE tenant_id=$1 AND employee_id = ANY($2::uuid[]) ORDER BY employee_id, valid_from DESC`,
-		claimsFrom(r.Context()).TenantID, ids)
+		e.Claims.TenantID, ids)
 	if err != nil {
 		return nil, err
 	}

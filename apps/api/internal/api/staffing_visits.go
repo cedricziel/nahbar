@@ -95,7 +95,7 @@ func (e actionEnv) movePartner(p *partnerOfVisit, start, end, day time.Time, cli
 			return nil, refuse(http.StatusInternalServerError, "could not notify the employees")
 		}
 	}
-	e.audit("reschedule", "visit", p.id, nil, map[string]any{"startTime": start, "endTime": end, "warnings": warnings})
+	e.audit("reschedule", "visit", p.id, nil, map[string]any{"startTime": start, "endTime": end, "warnings": withoutWageAmounts(warnings)})
 	return warnings, nil
 }
 
@@ -200,7 +200,7 @@ func (e actionEnv) addSecondEmployee(id, employeeID string) (visitMoveResult, *a
 			return visitMoveResult{}, refuse(http.StatusInternalServerError, "could not notify the employee")
 		}
 	}
-	e.audit("second_employee", "visit", id, nil, map[string]any{"partner": partnerID, "employeeId": employeeID, "warnings": warnings})
+	e.audit("second_employee", "visit", id, nil, map[string]any{"partner": partnerID, "employeeId": employeeID, "warnings": withoutWageAmounts(warnings)})
 	item, refusal := e.loadVisit(partnerID)
 	if refusal != nil {
 		return visitMoveResult{}, refusal

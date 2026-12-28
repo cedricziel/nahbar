@@ -135,7 +135,7 @@ func invoiceResult(inv Invoice, key string) map[string]any {
 }
 
 func visitMoveToolResult(result visitMoveResult, key string) map[string]any {
-	return map[string]any{key: true, "visit": result.Visit, "warnings": result.Warnings}
+	return map[string]any{key: true, "visit": result.Visit, "warnings": withoutWageAmounts(result.Warnings)}
 }
 
 func runListDraftInvoices(tc *ToolContext, _ map[string]any) (any, error) {

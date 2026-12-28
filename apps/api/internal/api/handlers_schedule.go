@@ -42,6 +42,8 @@ type assignmentRequest struct {
 	// second carer; pairID is the pair a new series joins.
 	SecondEmployeeID string `json:"secondEmployeeId"`
 	pairID           string
+	// splits is set when the series continues another one from ValidFrom on.
+	splits bool
 	// CareSlotID is the care demand slot of the client the series belongs to
 	// ("Bedarfseinsatz"); "" on update takes the series out of its slot, and a
 	// request that leaves it out keeps the stored one.
@@ -597,6 +599,7 @@ func (s *Server) splitAssignment(w http.ResponseWriter, r *http.Request) {
 		IntervalWeeks: old.IntervalWeeks, AnchorWeek: old.AnchorWeek,
 		Pattern: old.Pattern, Weekdays: old.Weekdays, DailyKind: old.DailyKind, IntervalDays: old.IntervalDays,
 		MonthOrdinal: old.MonthOrdinal, SkipHolidays: old.SkipHolidays, CareSlotID: old.CareSlotID,
+		splits: true,
 	}
 	if old.ValidTo != "" {
 		next.ValidTo = &old.ValidTo
@@ -813,6 +816,12 @@ func (s *Server) validateAssignment(r *http.Request, req assignmentRequest, excl
 	end, _ := time.Parse("15:04", req.EndTime)
 	w, err := s.env(r).seriesWeekHoursWarning(req.EmployeeID, week, end.Sub(start).Hours()*float64(daysInWeek), excludeID)
 	if err != nil {
+		return nil, nil, err
+	}
+	if w != "" {
+		warnings = append(warnings, w)
+	}
+	if w, err = s.env(r).minijobSeriesWarning(req.EmployeeID, pattern, end.Sub(start).Hours(), excludeID, req.splits); err != nil {
 		return nil, nil, err
 	}
 	if w != "" {

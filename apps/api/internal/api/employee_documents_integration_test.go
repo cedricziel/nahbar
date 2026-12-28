@@ -271,6 +271,18 @@ func TestAReviewIntervalOutOfRangeIsRefusedAndKeepsTheOldOne(t *testing.T) {
 	e.expect(t, 403, "GET", "/api/v1/tenant/document-intervals", fx.Tokens["teamlead"], nil)
 }
 
+// Story: mitarbeiter-dokumente: Infektionsschutz nach zwei Jahren
+func TestInfectionProtectionComesUpAfterTwoYearsByDefault(t *testing.T) {
+	kind, ok := documentKindByKey("infektionsschutz")
+	if !ok {
+		t.Fatal("unknown kind")
+	}
+	checked := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	if got := resubmissionDate(checked, nil, kind.DefaultMonths); got == nil || dateText(*got) != "2028-03-01" {
+		t.Errorf("resubmission %v, want 2028-03-01", got)
+	}
+}
+
 func TestResubmissionDateAndMonthArithmetic(t *testing.T) {
 	d := func(s string) time.Time { v, _ := time.Parse("2006-01-02", s); return v }
 	for _, c := range []struct {

@@ -24,7 +24,7 @@ Abgleich mit dem Code:
 ## Nicht-Ziele
 
 - Minijob als eigene Angabe: Matthias hat A18 dazu nicht beantwortet; Kontrollkästchen und Ableitung bleiben, wie sie sind.
-- Prüfabstände für Erste Hilfe und Infektionsschutzbelehrung: Matthias prüft sie noch. Die heutigen Vorgaben (Erste Hilfe 24 Monate, Infektionsschutz keiner) bleiben unverändert.
+- Prüfabstände für Erste Hilfe und Infektionsschutzbelehrung: Matthias prüfte sie noch, diese Änderung ließ beide unverändert (Erste Hilfe 24 Monate, Infektionsschutz keiner). Seit dem Board vom 28.12.2026 gilt auch für Infektionsschutz die Vorgabe 24 Monate.
 - Der Führerschein-Abstand ändert sich nicht (24 Monate sind schon Vorgabe).
 - Digitale Personalakte („digitaler Mitarbeiter“): ausdrücklich später.
 - Ein Führungszeugnis hochladen durch die Kraft selbst in der Feld-App.
