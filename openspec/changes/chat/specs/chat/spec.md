@@ -208,6 +208,14 @@ Das System SHALL das Löschen nur Zugängen mit der Berechtigung, Nachrichten zu
 
 Änderungsprotokoll, Verlauf, Versionen, Versionsvergleich und die zugehörigen Werkzeuge MUST Personen, die nicht Mitglied eines Raums sind, von ihm nur Name, Art und Archivstatus zeigen. Für sie MUST ein Eintrag zum Raum nur diese enthalten und MUST NOT Zweck, Rollen oder ausgewählte Personen; Einträge zu den ausgewählten Personen und Änderungen, die weder Name noch Art noch Archivstatus betreffen, MUST fehlen. Wer einen Raum angelegt und wer ihn übernommen hat, MAY für alle sichtbar bleiben, die das Änderungsprotokoll lesen dürfen. Von Nachrichten MUST für sie nur die Löschung erscheinen, mit Raum, löschender Person und Zeitpunkt, ohne Verfasser:in und Text; Anlegen und Ändern MUST fehlen. Mitglieder, die das Änderungsprotokoll lesen dürfen, SHALL die Einträge ihrer Räume sehen, ohne den Text der Nachrichten. Bei ausgeschaltetem Modul `chat` gilt dafür niemand als Mitglied. Wer einen Raum stummgeschaltet, gelesen oder geöffnet hat, MUST NOT dort erscheinen, auch nicht für Mitglieder.
 
+Zugriffsprotokoll und das zugehörige Werkzeug MUST Personen, die nicht Mitglied eines Raums sind, weder die Kennung des Raums noch die seiner Nachrichten nennen, und eine Filterung nach einer solchen Kennung MUST NOT die Einträge des Chats finden. Bei ausgeschaltetem Modul `chat` gilt dafür niemand als Mitglied.
+
+#### Scenario: Zugriffsprotokoll ohne Mitgliedschaft
+
+- **GIVEN** Petra hat in einem Raum geschrieben, in dem Admin nicht Mitglied ist
+- **WHEN** Admin das Zugriffsprotokoll abruft
+- **THEN** stehen dort Petras Anfragen ohne Raum und Nachricht
+
 #### Scenario: Änderungsprotokoll ohne Mitgliedschaft
 
 - **GIVEN** ein Raum mit ausgewählten Personen, in dem Admin nicht Mitglied ist

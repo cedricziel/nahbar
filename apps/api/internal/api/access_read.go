@@ -109,7 +109,9 @@ func decodeAccessCursor(s string) (time.Time, string, bool) {
 	return at, id, true
 }
 
-func (f accessFilter) query() (string, []any) {
+// query selects the page; chatMessage says that the entity filter names a
+// message the reader must not find in chat entries.
+func (f accessFilter) query(chatMessage bool) (string, []any) {
 	var args []any
 	arg := func(v any) string {
 		args = append(args, v)
@@ -121,6 +123,9 @@ func (f accessFilter) query() (string, []any) {
 	}
 	if f.entityID != "" {
 		where = append(where, "a.entity_ids @> ARRAY["+arg(f.entityID)+"]::uuid[]")
+	}
+	if chatMessage {
+		where = append(where, "a.tool IS NULL AND a.route NOT LIKE '/api/v1/chat/%' AND a.route NOT LIKE '/api/v1/history/%'")
 	}
 	if f.entity != "" {
 		where = append(where, "a.entity = "+arg(f.entity))
@@ -154,7 +159,24 @@ func (f accessFilter) query() (string, []any) {
 // accessFeed returns one page of the access log, newest first, and the cursor
 // of the next page.
 func (cr changeReader) accessFeed(f accessFilter) ([]accessEntryView, *string, error) {
-	query, args := f.query()
+	cr, err := cr.withChatRooms()
+	if err != nil {
+		return nil, nil, err
+	}
+	chatMessage := false
+	if f.entityID != "" {
+		rooms, messages, err := cr.hiddenChatIDs([]string{f.entityID})
+		if err != nil {
+			return nil, nil, err
+		}
+		// Finding entries by a hidden id would give it away.
+		id := strings.ToLower(f.entityID)
+		if rooms[id] {
+			return []accessEntryView{}, nil, nil
+		}
+		chatMessage = messages[id]
+	}
+	query, args := f.query(chatMessage)
 	rows, err := cr.q.Query(cr.ctx, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -179,7 +201,7 @@ func (cr changeReader) accessFeed(f accessFilter) ([]accessEntryView, *string, e
 		cursor := encodeAccessCursor(last.At, last.ID)
 		next = &cursor
 	}
-	return items, next, nil
+	return items, next, cr.redactAccess(items)
 }
 
 // viewer is a person who opened a record, with how often and when last.
