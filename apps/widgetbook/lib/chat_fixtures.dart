@@ -45,6 +45,24 @@ final fixtureRooms = [
   ),
 ];
 
+/// A colleague's visit: no client for someone who may not open it.
+final fixtureVisit = ChatVisitView(
+  id: 'visit-1',
+  start: _on(17, 14, 0),
+  end: _on(17, 16, 0),
+  service: 'Hauswirtschaft',
+);
+
+/// The same kind of visit for someone who may open it.
+final fixtureClientVisit = ChatVisitView(
+  id: 'visit-2',
+  start: _on(18, 8, 30),
+  end: _on(18, 10, 0),
+  service: 'Einzelbetreuung',
+  client: 'Anna Berger',
+  address: 'Aachener Straße 18, 40223 Düsseldorf',
+);
+
 /// A room the person manages but is not in.
 const fixtureClosedRoom = ChatRoomView.notJoined(
   id: 'leitung',
