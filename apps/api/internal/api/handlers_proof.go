@@ -56,17 +56,27 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "month must be YYYY-MM")
 		return
 	}
-	end := start.AddDate(0, 1, 0)
-	visits, err := s.env(r).proofVisits("v.client_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4",
-		c.TenantID, id, start, end)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not load visits")
-		return
-	}
-	provider, err := s.env(r).letterhead()
+	provider, err := e.letterhead()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load provider")
 		return
+	}
+	body, err := e.monthProofPDF(provider, insured, id, start)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not render pdf")
+		return
+	}
+	writePDF(w, "Leistungsnachweis_"+month, body)
+}
+
+// monthProofPDF renders the Leistungsnachweis of a client for the month that
+// begins at start.
+func (e actionEnv) monthProofPDF(provider pdf.Provider, insured pdf.Insured, clientID string, start time.Time) ([]byte, error) {
+	end := start.AddDate(0, 1, 0)
+	visits, err := e.proofVisits("v.client_id=$2 AND v.planned_start >= $3 AND v.planned_start < $4",
+		e.Claims.TenantID, clientID, start, end)
+	if err != nil {
+		return nil, err
 	}
 	proof := pdf.ServiceProof{
 		Insured: insured,
@@ -75,16 +85,10 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		From:    start,
 		To:      end.AddDate(0, 0, -1),
 	}
-	if err := e.completeProof(&proof, id, "", start); err != nil {
-		fail(w, http.StatusInternalServerError, "could not load proof")
-		return
+	if err := e.completeProof(&proof, clientID, "", start); err != nil {
+		return nil, err
 	}
-	body, err := pdf.ServiceProofPDF(provider, proof)
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "could not render pdf")
-		return
-	}
-	writePDF(w, "Leistungsnachweis_"+month, body)
+	return pdf.ServiceProofPDF(provider, proof)
 }
 
 // completeProof adds what the Monatsblatt names besides the visits: the
