@@ -1,4 +1,5 @@
 import 'api_mapping.dart';
+import 'work_day_model.dart';
 
 /// One visit in the day review: what was planned, what happened and whether
 /// the team lead released it.
@@ -140,22 +141,31 @@ class ReviewVisit {
 
 /// A carer's work day that started on the reviewed day.
 class ReviewWorkDay {
-  ReviewWorkDay({
-    required this.employeeId,
-    required this.employeeName,
-    required this.start,
-    this.end,
-  });
-
   ReviewWorkDay.fromJson(Json data)
-    : employeeId = data['employeeId'] as String? ?? '',
+    : id = data['id'] as String? ?? '',
+      startOrt = data['startOrt'] as String? ?? '',
+      backfilled = data['backfilled'] == true,
+      corrected = data['corrected'] == true,
+      employeeId = data['employeeId'] as String? ?? '',
       employeeName = data['employeeName'] as String? ?? '',
       start = ReviewVisit._time(data['startedAt'])!,
       end = ReviewVisit._time(data['endedAt']);
 
+  final String id;
   final String employeeId;
   final String employeeName;
   final DateTime start;
+
+  /// `home` or `office`.
+  final String startOrt;
+
+  /// The carer entered the start afterwards.
+  final bool backfilled;
+
+  /// The team lead or the office changed the times or the start place.
+  final bool corrected;
+
+  String get startOrtLabel => startPlaceLabels[startOrt] ?? startOrt;
 
   /// Null while the work day is still running.
   final DateTime? end;

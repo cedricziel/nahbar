@@ -5,6 +5,7 @@ import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'work_day_dialogs.dart';
 
 /// The carer's working time on the day plan: one tap starts it from home or
 /// the office, and it runs over every visit until she ends it.
@@ -38,6 +39,8 @@ class WorkDayCard extends StatelessWidget {
                       '(${day.startOrtLabel})',
                       style: context.smallText,
                     ),
+                    if (day.backfilled)
+                      StatusChip('nachgetragen', context.colors.amber),
                     AppButton.secondary(
                       label: 'Arbeitstag beenden',
                       onPressed: busy
@@ -75,6 +78,14 @@ class WorkDayCard extends StatelessWidget {
                                     context,
                                     () => appState.startWorkDay(place),
                                   ),
+                            size: ButtonSize.large,
+                          ),
+                        if (day == null)
+                          AppButton.tertiary(
+                            label: 'Start nachtragen',
+                            onPressed: busy
+                                ? null
+                                : () => showBackfillStartDialog(context),
                             size: ButtonSize.large,
                           ),
                       ],

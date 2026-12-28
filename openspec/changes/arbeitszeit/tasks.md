@@ -14,13 +14,13 @@
 ## 2. App
 
 - [x] 2.1 Tagesplan: „Von zu Hause starten“, „Vom Büro starten“, laufende Arbeitszeit, „Arbeitstag beenden“; Verifikation: Widget-Test bei 320 px und 1280 px
-- [ ] 2.2 „Start nachtragen“ mit Uhrzeit und Startort; Verifikation: Widget-Test
-- [ ] 2.3 Start und Ende laufen über die Offline-Warteschlange mit Idempotenzschlüssel; Verifikation: Test der Warteschlange mit Neustart
-- [ ] 2.4 Liste der Arbeitstage für Teamleitung mit „nachgetragen“, „korrigiert“ und Dialog „Korrigieren“ mit Pflichtgrund; Verifikation: Widget-Test bei 320 px und 1280 px
+- [x] 2.2 „Start nachtragen“ mit Uhrzeit und Startort; Verifikation: Widget-Test
+- [x] 2.3 Start und Ende laufen über die Offline-Warteschlange mit Idempotenzschlüssel; Verifikation: Test der Warteschlange mit Neustart
+- [x] 2.4 Liste der Arbeitstage für Teamleitung mit „nachgetragen“, „korrigiert“ und Dialog „Korrigieren“ mit Pflichtgrund; Verifikation: Widget-Test bei 320 px und 1280 px
 
 ## 3. Story-Tests
 
-- [ ] 3.1 `pending` in `story_arbeitszeit_test.go` und `arbeitszeit_test.dart` durch echte Tests ersetzen; Verifikation: `make score` zeigt S3 AK1, AK2, AK4, AK5 und S5 AK3 als erfüllt
+- [x] 3.1 `pending` in `story_arbeitszeit_test.go` und `arbeitszeit_test.dart` durch echte Tests ersetzen; Verifikation: `make score` zeigt S3 AK1, AK2, AK4, AK5 und S5 AK3 als erfüllt
 
 ## 4. Verifikation und Auslieferung
 

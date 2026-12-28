@@ -122,3 +122,22 @@ Das System SHALL Zugängen mit der Berechtigung `arbeitszeit.korrigieren` erlaub
 
 - **WHEN** eine Teamleitung die Arbeitszeit einer Mitarbeiterin aus einem anderen Team korrigieren will
 - **THEN** antwortet die API mit `403 Forbidden`, und der Arbeitstag bleibt unverändert
+
+### Requirement: Arbeitszeit in der App vollständig bedienbar
+
+Die App SHALL Petra „Start nachtragen“ mit Uhrzeit und Startort und Nicole „Korrigieren“ mit Pflichtgrund anbieten. Start und Ende MUST auch ohne Netz erfassbar sein und mit dem Zeitpunkt des Tippens genau einmal übertragen werden, sobald wieder Netz besteht.
+
+#### Scenario: Start in der App nachtragen
+
+- **WHEN** Petra den Tagesplan öffnet, ohne ihren Arbeitstag gestartet zu haben, und „Start nachtragen“ mit 08:45 und „Zuhause“ speichert
+- **THEN** läuft ihr Arbeitstag seit 08:45 mit dem Kennzeichen „nachgetragen“
+
+#### Scenario: Arbeitszeit in der App korrigieren
+
+- **WHEN** Nicole in der Tagesprüfung bei Petra „Korrigieren“ wählt, 07:30 und einen Grund eingibt
+- **THEN** zeigt die Tagesprüfung den Start 07:30 mit „korrigiert“
+
+#### Scenario: Start ohne Netz
+
+- **WHEN** Petra um 08:00 ohne Netz startet, die App schließt und um 09:00 mit Netz wieder öffnet
+- **THEN** beginnt ihr Arbeitstag um 08:00, und es gibt ihn genau einmal

@@ -5,13 +5,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_mapping.dart';
 
-enum VisitAction { checkIn, checkOut, attachment, statementSignature, notes }
+enum VisitAction {
+  checkIn,
+  checkOut,
+  attachment,
+  statementSignature,
+  notes,
+  workDayStart,
+  workDayEnd,
+}
 
-/// A check-in, check-out, attachment or travel statement signature captured on
-/// the device and not yet acknowledged by the server. For a
-/// [VisitAction.statementSignature], [visitId] is the id of the statement,
-/// [clientName] names it and [visitStart] is its month. [key] is the Idempotency-Key: it is minted once, so every retry
-/// of the same capture is recognised by the server as a duplicate.
+/// How long after the tap a work day change still counts at the server's
+/// time. Sent later, it was captured without a network and carries its own.
+const _sentOnTheTap = Duration(seconds: 10);
+
+/// A check-in, check-out, attachment, travel statement signature or the start
+/// or end of a work day captured on the device and not yet acknowledged by the
+/// server. For a [VisitAction.statementSignature], [visitId] is the id of the
+/// statement, [clientName] names it and [visitStart] is its month. For a work
+/// day [visitId] is its id, a local one until the server gave it its own, and
+/// [visitStart] is its start. [key] is the Idempotency-Key: it is minted once,
+/// so every retry of the same capture is recognised by the server as a
+/// duplicate.
 class QueuedMutation {
   QueuedMutation({
     required this.key,
@@ -41,12 +56,36 @@ class QueuedMutation {
   final Json payload;
   final DateTime queuedAt;
 
+  bool get isWorkDay =>
+      action == VisitAction.workDayStart || action == VisitAction.workDayEnd;
+
+  /// The time of the capture in local time.
+  DateTime get capturedAt =>
+      DateTime.parse(payload['timestamp'] as String).toLocal();
+
+  /// The start the carer entered for a day she forgot to start, if any.
+  DateTime? get enteredStart =>
+      DateTime.tryParse(payload['startedAt'] as String? ?? '')?.toLocal();
+
+  /// The same change for the work day [id], once the server named it.
+  QueuedMutation forWorkDay(String id) => QueuedMutation(
+    key: key,
+    action: action,
+    visitId: id,
+    clientName: clientName,
+    visitStart: visitStart,
+    payload: payload,
+    queuedAt: queuedAt,
+  );
+
   String get path => switch (action) {
     VisitAction.checkIn => '/visits/$visitId/checkin',
     VisitAction.checkOut => '/visits/$visitId/checkout',
     VisitAction.attachment => '/visits/$visitId/attachments',
     VisitAction.statementSignature => '/travel-statements/$visitId/sign',
     VisitAction.notes => '/visits/$visitId/notes',
+    VisitAction.workDayStart => '/work-days/start',
+    VisitAction.workDayEnd => '/work-days/$visitId/end',
   };
 
   /// The notes are a replacement of one field, so they go out as PUT.
@@ -57,6 +96,26 @@ class QueuedMutation {
   Json get body =>
       action == VisitAction.notes ? {'notes': payload['notes']} : payload;
 
+  /// What goes over the wire for a work day at [now]. The server only takes a
+  /// tap of the same day, so a start sent on a later day goes out as one
+  /// entered afterwards.
+  Json workDayBody(DateTime now) {
+    final late = now.difference(capturedAt) > _sentOnTheTap;
+    if (action == VisitAction.workDayEnd) {
+      return {if (late) 'timestamp': payload['timestamp']};
+    }
+    final sameDay = apiDate(capturedAt) == apiDate(now);
+    return {
+      'startOrt': payload['startOrt'],
+      if (enteredStart != null)
+        'startedAt': payload['startedAt']
+      else if (!sameDay)
+        'startedAt': payload['timestamp']
+      else if (late)
+        'timestamp': payload['timestamp'],
+    };
+  }
+
   String get actionLabel => switch (action) {
     VisitAction.checkIn => 'Einsatz starten',
     VisitAction.checkOut => 'Einsatz abschließen',
@@ -64,6 +123,8 @@ class QueuedMutation {
       payload['kind'] == 'voice' ? 'Sprachmemo senden' : 'Foto senden',
     VisitAction.statementSignature => 'Unterschrift senden',
     VisitAction.notes => 'Besonderheit senden',
+    VisitAction.workDayStart => 'Arbeitstag starten',
+    VisitAction.workDayEnd => 'Arbeitstag beenden',
   };
 
   Json toJson() => {

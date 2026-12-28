@@ -24,7 +24,7 @@ func TestVisitReviewCarriesKilometresAndWorkDays(t *testing.T) {
 	}
 	e.exec(t, `INSERT INTO trips (tenant_id, employee_id, visit_id, trip_date, distance_km, amount_cents)
 		VALUES ($1,$2,$3,$4,9.9,297)`, fx.ID, fx.teamBEmployee, foreign, day.Format(dayLayout))
-	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,$3,$4,'home')`,
+	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place, backfilled) VALUES ($1,$2,$3,$4,'home',true)`,
 		fx.ID, fx.EmployeeID, at(8, 40), at(13, 30))
 	e.exec(t, `INSERT INTO work_days (tenant_id, employee_id, started_at, ended_at, start_place) VALUES ($1,$2,$3,$4,'home')`,
 		fx.ID, fx.teamBEmployee, at(8, 0), at(12, 0))
@@ -59,6 +59,10 @@ func TestVisitReviewCarriesKilometresAndWorkDays(t *testing.T) {
 	}
 	if got["employeeId"] != fx.EmployeeID || !started.Equal(at(8, 40)) || !ended.Equal(at(13, 30)) {
 		t.Fatalf("work day = %v, want %s 08:40–13:30", got, fx.EmployeeID)
+	}
+
+	if id, _ := got["id"].(string); !mustUUID(id) || got["startOrt"] != "home" || got["backfilled"] != true || got["corrected"] != false {
+		t.Fatalf("work day = %v, want its id, the start from home and the mark backfilled", got)
 	}
 
 	all := e.expect(t, 200, "GET", "/api/v1/visit-review?date=2027-01-12", fx.Tokens["office"], nil)

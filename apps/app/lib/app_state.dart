@@ -51,17 +51,20 @@ class AppState extends ChangeNotifier implements ImportService {
     OfflineStore? store,
     DeviceFiles? files,
     AppearanceStore? appearances,
+    DateTime Function()? now,
   }) : _api = api ?? ApiClient(),
        _saver = saver ?? saveDownload,
        _store = store ?? OfflineStore(),
        _files = files ?? deviceFiles,
-       _appearances = appearances ?? AppearanceStore();
+       _appearances = appearances ?? AppearanceStore(),
+       _now = now ?? DateTime.now;
 
   final ApiClient _api;
   final FileSaver _saver;
   final OfflineStore _store;
   final DeviceFiles _files;
   final AppearanceStore _appearances;
+  final DateTime Function() _now;
   Future<void> _fileWipe = Future.value();
   ApiUser? currentUser;
 
@@ -780,14 +783,28 @@ class AppState extends ChangeNotifier implements ImportService {
   /// demo.
   WorkDay? workDay;
 
-  /// Starts the work day from `home` or `office` with one tap.
-  Future<void> startWorkDay(String startOrt) async {
+  /// Starts the work day from `home` or `office` with one tap, or at
+  /// [startedAt] when the carer forgot the tap. Queued like a check-in, so it
+  /// works without a network and reaches the server once.
+  Future<void> startWorkDay(String startOrt, {DateTime? startedAt}) async {
     if (!connected) return;
     final key = const Uuid().v4();
-    await _save(
-      'work-day',
-      () => _api.startWorkDay(startOrt, key),
-      (day) => workDay = day,
+    final now = _now();
+    await _enqueueWorkDay(
+      QueuedMutation(
+        key: key,
+        action: VisitAction.workDayStart,
+        visitId: 'lokal-$key',
+        clientName: 'Arbeitszeit',
+        visitStart: startedAt ?? now,
+        payload: {
+          'timestamp': now.toUtc().toIso8601String(),
+          'startOrt': startOrt,
+          if (startedAt != null)
+            'startedAt': startedAt.toUtc().toIso8601String(),
+        },
+        queuedAt: now,
+      ),
     );
   }
 
@@ -795,13 +812,38 @@ class AppState extends ChangeNotifier implements ImportService {
   Future<void> endWorkDay() async {
     final day = workDay;
     if (!connected || day == null || !day.open) return;
-    final key = const Uuid().v4();
-    await _save(
-      'work-day',
-      () => _api.endWorkDay(day.id, key),
-      (ended) => workDay = ended,
+    final now = _now();
+    await _enqueueWorkDay(
+      QueuedMutation(
+        key: const Uuid().v4(),
+        action: VisitAction.workDayEnd,
+        visitId: day.id,
+        clientName: 'Arbeitszeit',
+        visitStart: day.startedAt,
+        payload: {'timestamp': now.toUtc().toIso8601String()},
+        queuedAt: now,
+      ),
     );
   }
+
+  Future<void> _enqueueWorkDay(QueuedMutation mutation) =>
+      _enqueue(mutation, lock: 'work-day');
+
+  /// Corrects the work day [id] with a [reason]; what is left out keeps its
+  /// value.
+  Future<void> correctWorkDay(
+    String id, {
+    DateTime? startedAt,
+    DateTime? endedAt,
+    String? startOrt,
+    required String reason,
+  }) => _api.correctWorkDay(
+    id,
+    startedAt: startedAt,
+    endedAt: endedAt,
+    startOrt: startOrt,
+    reason: reason,
+  );
 
   final Map<String, List<ClientAbsence>> _clientAbsences = {};
 
@@ -2852,8 +2894,13 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   /// Queues [mutation], shows its effect and sends it when the network allows.
-  Future<void> _enqueue(QueuedMutation mutation, {Uint8List? file}) async {
-    final id = mutation.visitId;
+  /// [lock] keeps a second change of the same thing out meanwhile.
+  Future<void> _enqueue(
+    QueuedMutation mutation, {
+    Uint8List? file,
+    String? lock,
+  }) async {
+    final id = lock ?? mutation.visitId;
     final user = currentUser!;
     if (!_pending.add(id)) {
       throw const ApiError('Diese Änderung wird bereits gespeichert.');
@@ -2964,6 +3011,10 @@ class AppState extends ChangeNotifier implements ImportService {
         }
         continue;
       }
+      if (mutation.isWorkDay) {
+        _overlayWorkDay(mutation);
+        continue;
+      }
       final index = visits.indexWhere((v) => v.id == mutation.visitId);
       if (index < 0) continue;
       final visit = visits[index];
@@ -2989,6 +3040,19 @@ class AppState extends ChangeNotifier implements ImportService {
         ),
         _ => visit,
       };
+    }
+  }
+
+  void _overlayWorkDay(QueuedMutation mutation) {
+    if (mutation.action == VisitAction.workDayStart) {
+      workDay = WorkDay(
+        id: mutation.visitId,
+        startedAt: mutation.enteredStart ?? mutation.capturedAt,
+        startOrt: mutation.payload['startOrt'] as String,
+        backfilled: mutation.enteredStart != null,
+      );
+    } else if (workDay case final day? when day.id == mutation.visitId) {
+      workDay = day.endedOn(mutation.capturedAt);
     }
   }
 
@@ -3066,6 +3130,9 @@ class AppState extends ChangeNotifier implements ImportService {
         await _store.deleteFile(user.id, mutation.key);
         if (mutation.action == VisitAction.statementSignature) {
           await _reloadStatements();
+        } else if (mutation.isWorkDay) {
+          _refuseEndOf(mutation);
+          await _reloadWorkDay(user);
         } else {
           await _reloadVisit(mutation.visitId);
         }
@@ -3077,7 +3144,39 @@ class AppState extends ChangeNotifier implements ImportService {
     }
   }
 
+  /// Takes the end of a refused start out of the queue: the server knows no
+  /// day it could end.
+  void _refuseEndOf(QueuedMutation start) {
+    if (start.action != VisitAction.workDayStart) return;
+    final ends = queue
+        .where((m) => m != start && m.visitId == start.visitId)
+        .toList();
+    for (final end in ends) {
+      queue.remove(end);
+      conflicts.add(
+        SyncConflict(
+          mutation: end,
+          reason: 'start_refused',
+          message: 'Der Start dieses Arbeitstags wurde nicht übernommen.',
+          detectedAt: _now(),
+        ),
+      );
+    }
+  }
+
   Future<void> _send(QueuedMutation mutation, ApiUser user) async {
+    if (mutation.isWorkDay) {
+      final day = await _api.sendWorkDay(mutation, _now());
+      if (!identical(currentUser, user)) return;
+      workDay = day;
+      // An end captured without a network only knows the local id.
+      for (final (i, queued) in queue.indexed) {
+        if (queued != mutation && queued.visitId == mutation.visitId) {
+          queue[i] = queued.forWorkDay(day.id);
+        }
+      }
+      return;
+    }
     if (mutation.action == VisitAction.statementSignature) {
       final statement = await _api.sendStatementSignature(mutation);
       if (identical(currentUser, user)) {
@@ -3113,6 +3212,15 @@ class AppState extends ChangeNotifier implements ImportService {
         status >= 400 &&
         status < 500 &&
         !const {401, 408, 429}.contains(status);
+  }
+
+  Future<void> _reloadWorkDay(ApiUser user) async {
+    try {
+      final day = await _api.todaysWorkDay(user.employeeId!);
+      if (identical(currentUser, user)) workDay = day;
+    } on ApiError {
+      // The next full load brings it back.
+    }
   }
 
   Future<void> _reloadStatements() async {

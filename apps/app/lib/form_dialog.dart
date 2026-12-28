@@ -5,6 +5,7 @@ import 'app_state.dart';
 import 'buttons.dart';
 import 'screens/history.dart';
 import 'theme.dart';
+import 'widgets.dart' show NoticeKind, showNotice;
 
 /// Runs [action] and returns the API error instead of throwing, so a dialog
 /// can mark the fields the server rejected.
@@ -16,6 +17,43 @@ Future<ApiError?> tryApi(Future<void> Function() action) async {
     return error;
   }
 }
+
+/// Shows [dialog] and confirms with [done] in a snackbar once it saved.
+Future<bool> showSavedDialog(
+  BuildContext context,
+  Widget dialog,
+  String done,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => dialog,
+  );
+  if (saved ?? false)
+    showNotice(context, done, kind: NoticeKind.success, messenger: messenger);
+  return saved ?? false;
+}
+
+/// The reason ("Grund") a correction asks for.
+Widget reasonField(
+  TextEditingController controller,
+  VoidCallback onChanged, {
+  required bool enabled,
+  Key? key,
+  String? helperText,
+  String? errorText,
+}) => TextField(
+  key: key,
+  controller: controller,
+  enabled: enabled,
+  maxLines: 2,
+  onChanged: (_) => onChanged(),
+  decoration: InputDecoration(
+    labelText: 'Grund',
+    helperText: helperText,
+    errorText: errorText,
+  ),
+);
 
 /// The record whose history a [FormDialog] can show next to its fields.
 typedef HistoryTarget = ({String entity, String id});
