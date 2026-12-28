@@ -37,8 +37,8 @@ func (e *itEnv) newBillingRunFx(t *testing.T) billingRunFx {
 	fx.idle = e.addClient(t, fx.tenantFx)
 	e.exec(t, `UPDATE clients SET last_name='Ohnenummer', insurance_number='' WHERE id=$1`, fx.noInsurance)
 	e.exec(t, `UPDATE clients SET last_name='Privat', billing_mode='private' WHERE id=$1`, fx.private)
-	e.exec(t, `UPDATE clients SET last_name='Abgelaufen', payer_id=$2, assignment_valid_until='2026-10-31' WHERE id=$1`,
-		fx.notCovered, fx.welfareID)
+	e.exec(t, `UPDATE clients SET last_name='Abgelaufen', payer_id=$2 WHERE id=$1`, fx.notCovered, fx.welfareID)
+	e.declareAssignment(t, fx.notCovered, budgetEntlastung, nil, "2026-10-31")
 
 	e.addVisit(t, fx.tenantFx, fx.ready, "completed", november, 60)
 	e.addVisit(t, fx.tenantFx, fx.ready, "completed", november.AddDate(0, 0, 7), 60)

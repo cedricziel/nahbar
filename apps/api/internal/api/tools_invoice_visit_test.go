@@ -103,7 +103,7 @@ func TestIssueInvoiceTool(t *testing.T) {
 	t.Run("an assignment that does not cover the period needs confirmAssignment", func(t *testing.T) {
 		fx := e.newTenant(t)
 		id := e.draftInvoiceFor(t, fx, fx.ClientID)
-		e.exec(t, `UPDATE clients SET assignment_valid_from='2026-03-10' WHERE id=$1`, fx.ClientID)
+		e.declareAssignment(t, fx.ClientID, budgetEntlastung, "2026-03-10", nil)
 		text, isErr := e.mcpTool(t, fx.Tokens["office"], "issue_invoice", map[string]any{"invoiceId": id})
 		if !isErr || !strings.Contains(text, "Abtretungserklärung gilt nur ab 10.03.2026") || !strings.Contains(text, "confirmAssignment") {
 			t.Fatalf("unconfirmed: err=%v %s", isErr, text)

@@ -105,15 +105,17 @@ func (e actionEnv) savepoint(fn func(sp actionEnv) (keep bool, err error)) error
 type billingCandidate struct {
 	ID, Name, InsuranceNumber string
 	Validity                  [2]*string
+	Assigned                  bool // the declarations cover the month
 	Outages                   bool
 }
 
 func (e actionEnv) billingCandidates(m billingMonth) ([]billingCandidate, error) {
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.insurance_number,
-		       to_char(c.assignment_valid_from,'YYYY-MM-DD'), to_char(c.assignment_valid_until,'YYYY-MM-DD'),
+		       to_char(ad.valid_from,'YYYY-MM-DD'), to_char(ad.valid_until,'YYYY-MM-DD'),
+		       assignment_covers(c.id, 'entlastung', $2::date, ($3::date - 1)),
 		       c.billing_mode, `+billableIn("completed")+`, `+billableIn("outage")+`
-		FROM clients c
+		FROM clients c`+latestReliefDeclaration("c")+`
 		WHERE c.tenant_id=$1 AND (`+billableIn("completed")+` OR `+billableIn("outage")+`)
 		ORDER BY c.last_name, c.first_name, c.id`, e.Claims.TenantID, m.Start, m.End.AddDate(0, 0, 1))
 	if err != nil {
@@ -127,7 +129,7 @@ func (e actionEnv) billingCandidates(m billingMonth) ([]billingCandidate, error)
 			mode                     string
 			hasCompleted, hasOutages bool
 		)
-		if err := rows.Scan(&c.ID, &c.Name, &c.InsuranceNumber, &c.Validity[0], &c.Validity[1], &mode, &hasCompleted, &hasOutages); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.InsuranceNumber, &c.Validity[0], &c.Validity[1], &c.Assigned, &mode, &hasCompleted, &hasOutages); err != nil {
 			return nil, err
 		}
 		normal, outages := invoicesOf(mode, hasCompleted, hasOutages)
@@ -210,7 +212,7 @@ func (e actionEnv) previewClient(m billingMonth, cand billingCandidate, bankDeta
 	if n := plan.unsignedCount(); n > 0 {
 		add(refuseUnsignedVisits(n))
 	}
-	if toPayer && !assignmentCovers(cand.Validity, [2]string{m.Start.Format(dayLayout), m.End.Format(dayLayout)}) {
+	if toPayer && !cand.Assigned {
 		add(refuseAssignmentNotCovered(cand.Validity))
 	}
 	if !toPayer {

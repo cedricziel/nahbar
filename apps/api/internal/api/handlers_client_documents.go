@@ -98,7 +98,8 @@ func (s *Server) downloadClientDocument(w http.ResponseWriter, r *http.Request) 
 }
 
 // uploadClientDocument stores the multipart part "file" as a document of the
-// kind given in the query.
+// kind given in the query. declarationId makes it the document of that
+// Abtretungserklärung.
 func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 	clientID, ok := s.documentClient(w, r)
 	if !ok {
@@ -116,6 +117,17 @@ func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(documentKinds, kind) {
 		failValidation(w, fieldErrors{"kind": "invalid"})
 		return
+	}
+	declarationID := r.URL.Query().Get("declarationId")
+	if declarationID != "" {
+		if kind != "abtretung" {
+			failValidation(w, fieldErrors{"declarationId": "invalid"})
+			return
+		}
+		if _, refusal := s.env(r).declaration(clientID, declarationID); refusal != nil {
+			refusal.write(w)
+			return
+		}
 	}
 	c := claimsFrom(r.Context())
 	var existing int
@@ -148,6 +160,13 @@ func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not store document")
 		return
+	}
+	if declarationID != "" {
+		if _, err := s.q(r).Exec(r.Context(), `UPDATE assignment_declarations SET document_id=$3, updated_at=now()
+			WHERE tenant_id=$1 AND id=$2`, c.TenantID, declarationID, d.ID); err != nil {
+			fail(w, http.StatusInternalServerError, "could not save assignment declaration")
+			return
+		}
 	}
 	s.audit(r, "document_add", "client", clientID, nil, map[string]any{"documentId": d.ID, "kind": kind, "sizeBytes": d.SizeBytes})
 	writeJSON(w, http.StatusCreated, d)

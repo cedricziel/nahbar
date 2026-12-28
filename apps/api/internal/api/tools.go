@@ -708,8 +708,8 @@ func runCreateClient(tc *ToolContext, args map[string]any) (any, error) {
 	}
 	var id string
 	err := tc.Q.QueryRow(tc.Ctx, `
-		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, city, payer_id, billing_mode, assignment_signed, status)
-		VALUES ($1,$2,$3,'1950-01-01',$4,$5,$6,'assignment',true,'active') RETURNING id::text`,
+		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, city, payer_id, billing_mode, status)
+		VALUES ($1,$2,$3,'1950-01-01',$4,$5,$6,'assignment','active') RETURNING id::text`,
 		tc.TenantID, first, last, care, city, payerID).Scan(&id)
 	if err != nil {
 		return nil, err

@@ -41,6 +41,7 @@ func TestJourneyBudgetprognose(t *testing.T) {
 	body := newStoryClient()
 	body["billingMode"], body["payerId"], body["assignmentSigned"] = "assignment", payer, true
 	body["startDate"], body["budgetCents"] = time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.Local).Format(dateLayout), 100000
+	body["assignmentValidFrom"] = body["startDate"]
 	client := createStoryClient(t, office, body)
 	clientID := client["id"].(string)
 

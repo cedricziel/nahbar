@@ -187,6 +187,8 @@ var userMessages = map[string]userMessage{
 	"the client's consent to the photo must be confirmed":                   {"consent_required", "Bitte bestätigen, dass die Einwilligung der Kundin vorliegt."},
 	"only JPEG or PNG photos are accepted":                                  {"photo_type", "Es sind nur JPEG- oder PNG-Bilder erlaubt."},
 	"a photo may be 5 MB at most":                                           {"photo_too_large", "Ein Foto darf höchstens 5 MB groß sein."},
+	"assignment declarations of a budget overlap":                           {"overlap", "Für dieses Budget gilt in diesem Zeitraum schon eine Abtretungserklärung. Bitte sie zuerst widerrufen."},
+	"assignment declaration not found":                                      {"", "Diese Abtretungserklärung gibt es nicht."},
 	"an archived client is read-only":                                       {"archived", "Der Kunde ist archiviert und lässt sich nicht mehr ändern."},
 	"an archived employee is read-only":                                     {"archived", "Die Mitarbeiter:in ist archiviert und lässt sich nicht mehr ändern."},
 	"erasure is blocked":                                                    {"erasure_blocked", "Löschen ist erst möglich, wenn keine Einsätze mehr geplant sind und keine Zuordnung mehr läuft."},

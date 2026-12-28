@@ -49,8 +49,10 @@ func TestAssignmentPreselectionFollowsTheDeclaration(t *testing.T) {
 		"starts within the month":             {true, day(9), nil, true},
 		"starts on the first of the next one": {true, nextMonth, nil, false},
 	} {
-		e.exec(t, `UPDATE clients SET assignment_signed=$2, assignment_valid_from=$3::text::date, assignment_valid_until=$4::text::date WHERE id=$1`,
-			fx.ClientID, c.signed, c.from, c.until)
+		e.declareAssignment(t, fx.ClientID, budgetEntlastung, c.from, c.until)
+		if !c.signed {
+			e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1`, fx.ClientID)
+		}
 		wantAssignments(t, name, e.careProof(t, fx.Tokens["client"], fx.ClientID, month)["assignmentDefaults"], c.want, false)
 	}
 }
@@ -62,7 +64,6 @@ func TestOfficeSetsTheAssignmentPreselection(t *testing.T) {
 	month := careMonth()
 	office := fx.Tokens["office"]
 	path := "/api/v1/clients/" + fx.ClientID + "/assignment-defaults"
-	e.exec(t, `UPDATE clients SET assignment_signed=true WHERE id=$1`, fx.ClientID)
 
 	for _, role := range []string{"client", "field", "teamlead"} {
 		e.expect(t, 403, "PUT", path, fx.Tokens[role], assignments(false, true))
@@ -79,7 +80,7 @@ func TestOfficeSetsTheAssignmentPreselection(t *testing.T) {
 	saved := e.expect(t, 200, "PUT", path, office, assignments(false, true))
 	wantAssignments(t, "answer", saved, false, true)
 	wantAssignments(t, "the client's preselection", e.careProof(t, fx.Tokens["client"], fx.ClientID, month)["assignmentDefaults"], false, true)
-	if got := e.scalar(t, `SELECT assignment_signed::text FROM clients WHERE id=$1`, fx.ClientID); got != "true" {
+	if got := e.scalar(t, `SELECT count(*)::text FROM assignment_declarations WHERE client_id=$1`, fx.ClientID); got != "1" {
 		t.Fatal("the preselection changed the declaration billing relies on")
 	}
 	if got := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND entity='client' AND entity_id=$2
@@ -134,7 +135,6 @@ func TestASignatureWithoutAChoiceMeansNotAsked(t *testing.T) {
 	fx := e.newTenant(t)
 	month := careMonth()
 	client := fx.Tokens["client"]
-	e.exec(t, `UPDATE clients SET assignment_signed=true WHERE id=$1`, fx.ClientID)
 	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
 	path := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
 
@@ -162,7 +162,7 @@ func TestProofPrintsTheAssignmentsChosenWithTheSignature(t *testing.T) {
 	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
 	pdfPath := "/api/v1/clients/" + fx.ClientID + "/proof.pdf?month=" + monthKey(month)
 	sign := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
-	e.exec(t, `UPDATE clients SET assignment_signed=true, assignment_default_verhinderung=true WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET assignment_default_verhinderung=true WHERE id=$1`, fx.ClientID)
 
 	if text := e.pdfText(t, pdfPath, fx.Tokens["office"]); strings.Contains(text, "Abtretung") {
 		t.Fatalf("an unsigned proof names an assignment\n%s", text)
@@ -184,7 +184,7 @@ func TestOfficeSeesAWithdrawnAssignmentThatIsStillBilledToThePayer(t *testing.T)
 	fx := e.newTenant(t)
 	month := careMonth()
 	client, office := fx.Tokens["client"], fx.Tokens["office"]
-	e.exec(t, `UPDATE clients SET assignment_signed=true, billing_mode='assignment' WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET billing_mode='assignment' WHERE id=$1`, fx.ClientID)
 	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
 	sign := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
 	withdrawn := func() []any {
@@ -200,7 +200,7 @@ func TestOfficeSeesAWithdrawnAssignmentThatIsStillBilledToThePayer(t *testing.T)
 	if len(got) != 1 || got[0].(map[string]any)["clientId"] != fx.ClientID {
 		t.Fatalf("withdrawn assignments = %v, want the client", got)
 	}
-	if got := e.scalar(t, `SELECT billing_mode || '|' || assignment_signed FROM clients WHERE id=$1`, fx.ClientID); got != "assignment|true" {
+	if got := e.scalar(t, `SELECT billing_mode FROM clients WHERE id=$1`, fx.ClientID); got != "assignment" {
 		t.Fatalf("the choice changed the billing: %s", got)
 	}
 
