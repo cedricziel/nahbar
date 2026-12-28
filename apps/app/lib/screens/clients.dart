@@ -49,16 +49,10 @@ class _ClientsPageState extends State<ClientsPage> {
       message: 'Ändere die Suche oder setze einen Filter zurück.',
     ),
     pageFilters: [
-      SizedBox(
-        width: 240,
-        child: TextField(
-          onChanged: (value) =>
-              setState(() => _query = value.trim().toLowerCase()),
-          decoration: const InputDecoration(
-            hintText: 'Suchen …',
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
+      FilterSearchField(
+        hint: 'Name oder Ort',
+        onChanged: (value) =>
+            setState(() => _query = value.trim().toLowerCase()),
       ),
       FilterDropdown(
         label: 'Entlastungsbetrag',

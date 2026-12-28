@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
+import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/screens/clients.dart';
 
 import 'support/csv_capture.dart';
@@ -57,10 +58,7 @@ void main() {
     await pumpClients(tester);
     final kept = appState.clients.first;
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Suchen …'),
-      kept.lastName,
-    );
+    await tester.enterText(find.byType(FilterSearchField), kept.lastName);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
@@ -72,10 +70,7 @@ void main() {
 
   testWidgets('a list without clients cannot be exported', (tester) async {
     await pumpClients(tester);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Suchen …'),
-      'gibt es nicht',
-    );
+    await tester.enterText(find.byType(FilterSearchField), 'gibt es nicht');
     await tester.pumpAndSettle();
 
     final button = tester.widget<OutlinedButton>(

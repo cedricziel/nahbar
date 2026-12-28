@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'buttons.dart';
 import 'download.dart';
 import 'filter_bar.dart';
 import 'search_select.dart';
@@ -86,6 +87,10 @@ class NahbarTableColumn<T> {
 /// order, including rows that have yet to scroll into view. A wide layout puts
 /// the totals of [NahbarTableColumn.summary] under their columns when any
 /// column has one, else it lists [summary]; a narrow layout always lists it.
+///
+/// [pageFilters] always show. In the narrow layout (below [minTableWidth]),
+/// two or more column filters that likely need a second row fold behind a
+/// „Filter“ button.
 class NahbarTable<T> extends StatefulWidget {
   const NahbarTable({
     super.key,
@@ -153,7 +158,8 @@ class NahbarTable<T> extends StatefulWidget {
 }
 
 class _NahbarTableState<T> extends State<NahbarTable<T>> {
-  static const _controlWidth = 168.0;
+  /// Narrowest a column filter gets in the unfolded grid of a narrow table.
+  static const _minControlWidth = 140.0;
 
   final _scroll = ScrollController();
   late final _filters = <String, String>{...widget.initialFilters};
@@ -161,6 +167,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   late bool _ascending = widget.initialAscending;
   late int _limit = widget.pageSize;
   int _resultCount = 0;
+  bool _filtersOpen = false;
 
   @override
   void initState() {
@@ -247,12 +254,14 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
   Widget _filterControl(
     NahbarTableColumn<T> column,
     Map<String, String> options,
+    double width,
   ) {
     final value = _filters[column.id];
     final key = ValueKey(column.id);
     if (column.filterOptions != null && options.length <= 5) {
       return FilterDropdown(
         key: key,
+        width: width,
         label: column.label,
         value: value ?? '',
         options: options,
@@ -262,7 +271,7 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     }
     return SizedBox(
       key: key,
-      width: _controlWidth,
+      width: width,
       child: SearchSelect<String>(
         dense: true,
         label: column.label,
@@ -402,15 +411,58 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     );
   }
 
-  Widget _controls(ExportButton? export) {
-    final options = {
-      for (final column in widget.columns)
-        if (column.filterValue != null) column: _options(column),
-    };
+  /// Whether two or more column filters likely need a second row of [width];
+  /// counts every page filter as [filterFieldWidth] wide.
+  bool _overflowsRow(double width, int columnFilters) {
+    final controls = widget.pageFilters.length + columnFilters;
+    return columnFilters > 1 &&
+        controls * (filterFieldWidth + AppSpacing.sm) - AppSpacing.sm > width;
+  }
+
+  /// Fills [width] with as many equal columns as fit, at most four.
+  double _foldedControlWidth(double width) {
+    const gap = AppSpacing.sm;
+    final columns = ((width + gap) / (_minControlWidth + gap)).floor().clamp(
+      1,
+      4,
+    );
+    return ((width - gap * (columns - 1)) / columns).floorToDouble();
+  }
+
+  /// The title, filters and export button in a card [width] wide.
+  Widget _controls(
+    Map<NahbarTableColumn<T>, Map<String, String>> options,
+    ExportButton? export,
+    double width, {
+    required bool compact,
+  }) {
+    final folds = compact && _overflowsRow(width, options.length);
+    final columnFilters = [
+      for (final entry in options.entries)
+        _filterControl(
+          entry.key,
+          entry.value,
+          folds ? _foldedControlWidth(width) : filterFieldWidth,
+        ),
+    ];
     final controls = [
       ...widget.pageFilters,
-      for (final entry in options.entries)
-        _filterControl(entry.key, entry.value),
+      if (folds)
+        MergeSemantics(
+          child: Semantics(
+            expanded: _filtersOpen,
+            child: AppButton.secondary(
+              key: const Key('table-filters'),
+              icon: _filtersOpen ? Icons.expand_less : Icons.filter_list,
+              label: _filters.isEmpty
+                  ? 'Filter'
+                  : 'Filter (${_filters.length})',
+              onPressed: () => setState(() => _filtersOpen = !_filtersOpen),
+            ),
+          ),
+        )
+      else
+        ...columnFilters,
       if (export != null) export,
     ];
     return Column(
@@ -426,6 +478,14 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             runSpacing: AppSpacing.sm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: controls,
+          ),
+        ],
+        if (folds && _filtersOpen) ...[
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.md,
+            children: columnFilters,
           ),
         ],
         if (_filters.isNotEmpty) ...[
@@ -570,8 +630,11 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
             label: widget.exportLabel,
             save: widget.exportSave,
           );
+    final options = {
+      for (final column in widget.columns)
+        if (column.filterValue != null) column: _options(column),
+    };
     final header = widget.headerBuilder?.call(context, rows, button);
-    final controls = _controls(header == null ? button : null);
     final empty = switch (widget) {
       NahbarTable(loading: true) => const LoadingState(),
       NahbarTable(error: final error?) => error,
@@ -581,6 +644,12 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < widget.minTableWidth;
         final padding = context.pageGutter;
+        final controls = _controls(
+          options,
+          header == null ? button : null,
+          constraints.maxWidth - 2 * (padding + _cardInset),
+          compact: compact,
+        );
         final summary = ready
             ? _SummaryRow(child: _summaryContent(rows, compact: compact))
             : null;

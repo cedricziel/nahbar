@@ -12,6 +12,7 @@ import 'package:nahbar/theme.dart';
 
 import 'master_data_test.dart' show pumpHost;
 import 'support/csv_capture.dart';
+import 'support/table_filters.dart';
 
 Future<void> _pump(WidgetTester tester, double width, Widget page) async {
   tester.view.physicalSize = Size(width, 1400);
@@ -115,6 +116,7 @@ void main() {
       String count(int n) => width < 600 ? 'Gesamt: $n Kunden' : kunden(n);
       expect(find.text(count(total)), findsOneWidget);
 
+      await openTableFilters(tester);
       await tester.tap(
         find.byWidgetPredicate(
           (w) => w is FilterDropdown && w.label == 'Entlastungsbetrag',

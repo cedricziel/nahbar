@@ -150,10 +150,7 @@ class _SearchSelectState<T extends Object> extends FormFieldState<T> {
         inputDecorationTheme: select.dense
             ? theme.inputDecorationTheme.copyWith(
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
+                contentPadding: filterControlPadding,
               )
             : theme.inputDecorationTheme,
         decorationBuilder: (_, _) => InputDecoration(

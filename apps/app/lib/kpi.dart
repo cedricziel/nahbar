@@ -8,7 +8,7 @@ enum KpiLayout {
   stacked,
 
   /// Icon tile left of the value and the label, the footnote below. Smaller
-  /// number, for narrow screens and dense spots.
+  /// number, for everything below the wide width and dense spots.
   compact,
 }
 
@@ -272,10 +272,10 @@ class _DeltaBadge extends StatelessWidget {
 
 /// Statistics in rows of equal height.
 ///
-/// The column count follows the width the grid gets: four from [wideWidth],
-/// three from [compactWidth], else two, and fewer when a card would drop below
-/// [minCardWidth]. Below [compactWidth] the cards turn [KpiLayout.compact]. A
-/// short last row keeps the column width.
+/// The column count follows the width the grid gets: four when each card keeps
+/// [fourColumnCardWidth], three from [compactWidth], else two, and fewer when a
+/// card would drop below [minCardWidth]. Below [wideWidth] the cards turn
+/// [KpiLayout.compact]. A short last row keeps the column width.
 class KpiGrid extends StatelessWidget {
   const KpiGrid({super.key, required this.cards});
   final List<KpiCard> cards;
@@ -283,10 +283,13 @@ class KpiGrid extends StatelessWidget {
   /// Narrowest a card may get before the grid drops a column.
   static const minCardWidth = 150.0;
 
+  /// Narrowest a card may get in a row of four.
+  static const fourColumnCardWidth = 190.0;
+
   /// The number of columns for a grid [width] pixels wide.
   static int columnsFor(double width) {
     final gap = _gapFor(width);
-    var columns = width >= wideWidth
+    var columns = width >= fourColumnCardWidth * 4 + gap * 3
         ? 4
         : width >= compactWidth
         ? 3
@@ -299,7 +302,7 @@ class KpiGrid extends StatelessWidget {
   }
 
   static double _gapFor(double width) =>
-      width < compactWidth ? AppSpacing.md : AppSpacing.lg;
+      width < wideWidth ? AppSpacing.md : AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +313,7 @@ class KpiGrid extends StatelessWidget {
         final gap = _gapFor(width);
         final columns = columnsFor(width);
         return _KpiLayoutScope(
-          layout: width < compactWidth ? KpiLayout.compact : KpiLayout.stacked,
+          layout: width < wideWidth ? KpiLayout.compact : KpiLayout.stacked,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             spacing: gap,

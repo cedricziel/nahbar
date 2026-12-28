@@ -66,6 +66,11 @@ und Status.
 
 - Definiere Darstellung, Vergleich und Filterwerte mit `NahbarTableColumn<T>`.
   `pageFilter` kombiniert die Seitensuche mit den Spaltenfiltern.
+- Auf schmalen Bildschirmen bleiben die `pageFilters` (Suche, Zeitraum, Team)
+  sichtbar. Sobald `NahbarTable` ihre Zeilen als Karten zeigt und die Filter
+  nicht in eine Zeile passen, klappt sie die Spaltenfilter hinter die
+  Schaltfläche „Filter“. Sie nennt die Anzahl der aktiven Filter; deren Chips bleiben
+  sichtbar. Baue dafür nichts Eigenes in einer Seite.
 - `summary` und `export` erhalten alle gefilterten und sortierten Zeilen.
   Beim Scrollen gibt die Tabelle jeweils weitere 50 Zeilen frei. Die
   Die Zusammenfassung schließt die Tabellenkarte ab (gleiche Kanten und

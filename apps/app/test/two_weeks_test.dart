@@ -13,6 +13,7 @@ import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/me.dart';
+import 'support/table_filters.dart';
 import 'support/table_summary.dart';
 
 Map<String, dynamic> _hours(num target, num planned, num actual) => {
@@ -354,6 +355,7 @@ void main() {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env, width);
 
+        await openTableFilters(tester);
         await tester.tap(find.byType(DropdownButton<String>).last);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ungleich verteilt').last);

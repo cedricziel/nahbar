@@ -10,6 +10,7 @@ import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
+import 'support/table_filters.dart';
 
 typedef _Entry = ({int id, int amount, String group, String status});
 
@@ -71,6 +72,7 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
 
       await tap(find.text('Ersten Eintrag ausblenden'));
+      await openTableFilters(tester);
       await tester.enterText(
         find.descendant(
           of: find.byType(SearchSelect<String>),
@@ -186,6 +188,64 @@ void main() {
       );
     });
   }
+
+  group('column filters', () {
+    final rows = [
+      (id: 1, amount: 10, group: 'Gruppe A', status: 'open'),
+      (id: 2, amount: 20, group: 'Gruppe B', status: 'closed'),
+    ];
+    final button = find.byKey(const Key('table-filters'));
+
+    testWidgets('fold behind a button on a narrow table', (tester) async {
+      await _pump(tester, 320, rows: rows);
+      expect(find.text('Ersten Eintrag ausblenden'), findsOneWidget);
+      expect(find.byType(FilterDropdown), findsNothing);
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Filter', isButton: true, isExpanded: false),
+      );
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Filter', isButton: true, isExpanded: true),
+      );
+      expect(find.byType(FilterDropdown), findsOneWidget);
+      expect(find.byType(SearchSelect<String>), findsOneWidget);
+    });
+
+    testWidgets('stay visible as chips and as a count once folded', (
+      tester,
+    ) async {
+      await _pump(tester, 320, rows: rows);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilterDropdown));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Offen').last);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FilterDropdown), findsNothing);
+      expect(find.text('Filter (1)'), findsOneWidget);
+      expect(find.text('Status: Offen'), findsOneWidget);
+      expect(find.text('Gesamt: 1'), findsOneWidget);
+    });
+
+    testWidgets('stay in one row where they fit', (tester) async {
+      await _pump(tester, 800, rows: rows);
+      expect(button, findsNothing);
+      expect(find.byType(FilterDropdown), findsOneWidget);
+    });
+
+    testWidgets('never fold on a wide table', (tester) async {
+      await _pump(tester, 1280, rows: rows);
+      expect(button, findsNothing);
+      expect(find.byType(FilterDropdown), findsOneWidget);
+    });
+  });
 }
 
 Future<void> _pump(
