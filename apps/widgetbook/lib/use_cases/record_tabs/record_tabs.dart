@@ -10,31 +10,38 @@ RecordTab _tab(String label) => RecordTab(
   child: Center(child: Text(label)),
 );
 
+/// The tabs fill the height of the record's page.
+Widget _page(Widget tabs) => SizedBox(height: 240, child: tabs);
+
 WidgetbookComponent recordTabs() => component('RecordTabs', [
   useCase(
     'Zwei Reiter',
-    (context) => RecordTabs(
-      tabs: [_tab('Übersicht'), _tab('Verlauf')],
-      onSelected: (id) => tapped(context, id)(),
+    (context) => _page(
+      RecordTabs(
+        tabs: [_tab('Übersicht'), _tab('Verlauf')],
+        onSelected: (id) => tapped(context, id)(),
+      ),
     ),
   ),
   useCase(
     'scrollbar',
-    (context) => RecordTabs(
-      scrollable: true,
-      selected: 'kontakte',
-      tabs: [
-        for (final label in [
-          'Übersicht',
-          'Stammdaten',
-          'Kontakte',
-          'Budgets',
-          'Dokumente',
-          'Verlauf',
-        ])
-          _tab(label),
-      ],
-      onSelected: (id) => tapped(context, id)(),
+    (context) => _page(
+      RecordTabs(
+        scrollable: true,
+        selected: 'kontakte',
+        tabs: [
+          for (final label in [
+            'Übersicht',
+            'Stammdaten',
+            'Kontakte',
+            'Budgets',
+            'Dokumente',
+            'Verlauf',
+          ])
+            _tab(label),
+        ],
+        onSelected: (id) => tapped(context, id)(),
+      ),
     ),
   ),
 ]);
