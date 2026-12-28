@@ -63,3 +63,26 @@ enum ChatMembership {
 
   final String label;
 }
+
+/// A visit linked in a message, as it was when the message was sent.
+class ChatVisitView {
+  const ChatVisitView({
+    required this.id,
+    required this.start,
+    required this.end,
+    required this.service,
+    this.carer,
+    this.client,
+    this.address,
+  });
+
+  final String id;
+  final DateTime start;
+  final DateTime end;
+  final String service;
+  final String? carer;
+
+  /// Null for a person who may not open the visit, as is [address].
+  final String? client;
+  final String? address;
+}
