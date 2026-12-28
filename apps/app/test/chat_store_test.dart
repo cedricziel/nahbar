@@ -116,6 +116,22 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
+  chatTest('reopening says anew where the unread part starts', (tester) async {
+    final first = store.open('r');
+    await tester.pump();
+    store.close(first);
+    api.history('r', ['a', 'b', 'c']);
+    api.firstUnreadId = 'c';
+
+    final again = store.open('r');
+    expect(again.loaded, isFalse);
+    await tester.pump();
+
+    expect(again.firstUnreadId, 'c');
+    expect(shown(again), ['a', 'b', 'c']);
+    store.close(again);
+  });
+
   chatTest('nothing is asked for in the background', (tester) async {
     store.start();
     store.open('r');
@@ -156,6 +172,21 @@ void main() {
     expect(store.mentions, 1);
     expect(api.calls, ['counters', 'rooms']);
     store.stop();
+  });
+
+  chatTest('the next shell keeps the counters going', (tester) async {
+    store
+      ..start()
+      ..start()
+      ..stop();
+    await tester.pump();
+    api.calls.clear();
+
+    await tester.pump(chatCountersInterval);
+    expect(api.calls, ['counters']);
+    store.stop();
+    await tester.pump(chatCountersInterval);
+    expect(api.calls, ['counters']);
   });
 
   chatTest('a message waits, is sent once and keeps its id', (tester) async {
