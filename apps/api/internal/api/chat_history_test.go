@@ -81,6 +81,9 @@ func (e *itEnv) writeChatLog(t *testing.T, fx tenantFx) chatLog {
 	const event = `INSERT INTO audit_log (tenant_id, user_id, action, entity, entity_id, after)
 		VALUES ($1,$2,$3,$4,$5, jsonb_build_object('name','Personalfragen','kind','personen','purpose',$6::text,
 			'roleKeys', jsonb_build_array('teamleitung'), 'userIds', jsonb_build_array($7::text), 'roomId', $8::text))`
+	const update = `INSERT INTO audit_log (tenant_id, user_id, action, entity, entity_id, before, after)
+		VALUES ($1,$2,'update','chat_room',$3, jsonb_build_object('name',$4::text,'kind','personen','purpose',''),
+			jsonb_build_object('name',$5::text,'kind','personen','purpose',$6::text))`
 	write(func(exec func(string, ...any), scan func(string, ...any) string) {
 		log.room = scan(`INSERT INTO chat_rooms (tenant_id, name, purpose, kind, role_keys)
 			VALUES ($1,'Personalfragen',$2,'personen','{teamleitung}') RETURNING id::text`, fx.ID, chatPurpose)
@@ -102,10 +105,21 @@ func (e *itEnv) writeChatLog(t *testing.T, fx tenantFx) chatLog {
 		log.message = scan(message, fx.ID, log.room, log.selected)
 		log.deleted = scan(message, fx.ID, log.room, log.selected)
 		exec(event, fx.ID, pdl, "create", "chat_message", log.message, chatPurpose, log.selected, log.room)
+		exec(update, fx.ID, pdl, log.room, "Personalfragen", "Personal", chatPurpose)
 	})
 	write(func(exec func(string, ...any), _ func(string, ...any) string) {
 		exec(`UPDATE chat_messages SET body='', deleted_at=now(), deleted_by=$2 WHERE id=$1`, log.deleted, pdl)
 		exec(event, fx.ID, pdl, "delete", "chat_message", log.deleted, chatPurpose, log.selected, log.room)
+	})
+	// Changes that leave name, kind and archive state: of the purpose, and of
+	// the roles as the deletion of a role makes it.
+	write(func(exec func(string, ...any), _ func(string, ...any) string) {
+		exec(`UPDATE chat_rooms SET purpose=$2 WHERE id=$1`, log.room, chatPurpose+" bis Montag")
+		exec(update, fx.ID, pdl, log.room, "Personal", "Personal", chatPurpose)
+	})
+	write(func(exec func(string, ...any), _ func(string, ...any) string) {
+		exec(`UPDATE chat_rooms SET role_keys='{}' WHERE id=$1`, log.room)
+		exec(`INSERT INTO audit_log (tenant_id, user_id, action, entity) VALUES ($1,$2,'delete','role')`, fx.ID, pdl)
 	})
 	return log
 }
@@ -160,9 +174,9 @@ func (e *itEnv) expectChatLogOfOutsider(t *testing.T, fx tenantFx, token string,
 	}
 	all := e.chatEntries(t, token, "")
 	secrets("the feed", all)
-	// The rooms, "Allgemein" among them, their event, and of the messages only
-	// the deletion.
-	want := map[string]int{"chat_room create": 3, "chat_room update": 1, "chat_message update": 1, "chat_message delete": 1}
+	// The rooms, "Allgemein" among them, their event, the renaming as event and
+	// change, and of the messages only the deletion.
+	want := map[string]int{"chat_room create": 3, "chat_room update": 2, "chat_message update": 1, "chat_message delete": 1}
 	if got := chatKinds(all); !maps.Equal(got, want) {
 		t.Errorf("the feed lists %v, want %v", got, want)
 	}
@@ -191,6 +205,11 @@ func (e *itEnv) expectChatLogOfOutsider(t *testing.T, fx tenantFx, token string,
 	state := e.expect(t, 200, "GET", room+"/2", token, nil)["state"].(map[string]any)
 	if got := slices.Sorted(maps.Keys(state)); !slices.Equal(got, []string{"archived_at", "id", "kind", "name"}) || state["name"] != "Personal" {
 		t.Errorf("the room's state is %v, want name, kind and archive state", state)
+	}
+
+	// The versions that changed neither name, kind nor archive state.
+	for _, path := range []string{room + "/3", room + "/4", room + "/2?compare=3"} {
+		e.expect(t, 404, "GET", path, token, nil)
 	}
 
 	for _, path := range []string{"chat_room_member/" + log.member, "chat_room_member/" + log.member + "/1",
@@ -250,6 +269,10 @@ func TestChangeLogShowsMembersTheirRooms(t *testing.T) {
 		t.Errorf("the feed lists the mute of another member: %v", got)
 	}
 	e.expect(t, 200, "GET", "/api/v1/history/chat_message/"+log.message+"/1", pdl, nil)
+	// Two events, and the changes of name, purpose and roles.
+	if got := chatKinds(e.chatEntries(t, pdl, "&entityId="+log.room))["chat_room update"]; got != 5 {
+		t.Errorf("a member's feed lists %d updates of the room, want 5", got)
+	}
 	got := chatKinds(e.chatEntries(t, pdl, "&entity=chat_message"))
 	// A matching event shows all changes of its request.
 	maps.DeleteFunc(got, func(kind string, _ int) bool { return !strings.HasPrefix(kind, "chat_message ") })

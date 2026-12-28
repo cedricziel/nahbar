@@ -9,9 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The change log tells someone who does not belong to a chat room no more than
-// the room list does: that the room is there, with its name, kind and archive
-// state. Of its messages they learn only that one was deleted, by whom and when.
+// The change log tells someone who does not belong to a chat room that it is
+// there, with its name, kind and whether it is archived, and who created or took
+// it over. A change of the room that touches none of those three is absent for
+// them. Of its messages they learn only that one was deleted, by whom and when.
 // Nobody learns there who muted or opened a room.
 
 const (
@@ -22,6 +23,9 @@ const (
 var (
 	chatRoomFields     = []string{"id", "name", "kind", "archived_at"}
 	chatDeletionFields = []string{"id", "room_id", "deleted_at", "deleted_by"}
+	// chatRoomShown is chatRoomFields as the SQL array an update of a room must
+	// touch for a reader outside it to see it; id never changes.
+	chatRoomShown = "'{" + strings.Join(chatRoomFields, ",") + "}'::text[]"
 )
 
 // isChatEntity reports an entity whose history depends on who belongs to a room.
@@ -53,8 +57,10 @@ func (cr changeReader) withChatRooms() (changeReader, error) {
 // chatChangeReach is the condition that keeps a data change of a chat room the
 // reader may see. roomsParam is the placeholder of the rooms they belong to.
 func chatChangeReach(alias, roomsParam string) string {
-	return "(" + alias + ".entity NOT IN ('chat_room_member', 'chat_message')" +
-		" OR COALESCE(" + alias + ".after, " + alias + ".before) ->> 'room_id' = ANY(" + roomsParam + "::text[])" +
+	return "(" + alias + ".entity NOT IN ('chat_room', 'chat_room_member', 'chat_message')" +
+		" OR " + alias + ".entity = 'chat_room' AND (" + alias + ".op <> 'update' OR " + alias + ".changed_fields && " + chatRoomShown +
+		" OR " + alias + ".entity_id = ANY(" + roomsParam + "::uuid[]))" +
+		" OR " + alias + ".entity <> 'chat_room' AND COALESCE(" + alias + ".after, " + alias + ".before) ->> 'room_id' = ANY(" + roomsParam + "::text[])" +
 		" OR " + alias + ".entity = 'chat_message' AND (" + alias + ".op = 'delete' OR " + alias + ".op = 'update'" +
 		" AND " + alias + ".before ->> 'deleted_at' IS NULL AND " + alias + ".after ->> 'deleted_at' IS NOT NULL))"
 }
@@ -71,8 +77,12 @@ func chatEventMember(alias, roomsParam string) string {
 // the events a chat route leaves when it names no action: their entity is the
 // module, and they tell who did something in a room and when.
 func chatEventReach(alias, roomsParam string) string {
-	return "(" + alias + ".entity <> 'chat' AND (" + alias + ".entity NOT IN ('chat_room_member', 'chat_message') OR " +
-		alias + ".entity = 'chat_message' AND " + alias + ".action = 'delete' OR " + chatEventMember(alias, roomsParam) + "))"
+	return "(" + alias + ".entity <> 'chat' AND (" + alias + ".entity NOT IN ('chat_room', 'chat_room_member', 'chat_message') OR " +
+		alias + ".entity = 'chat_message' AND " + alias + ".action = 'delete' OR " +
+		alias + ".entity = 'chat_room' AND (" + alias + ".action <> 'update'" +
+		" OR " + alias + ".before ->> 'name' IS DISTINCT FROM " + alias + ".after ->> 'name'" +
+		" OR " + alias + ".before ->> 'kind' IS DISTINCT FROM " + alias + ".after ->> 'kind') OR " +
+		chatEventMember(alias, roomsParam) + "))"
 }
 
 // redactChange drops the names of the fields of a room that a reader outside it
