@@ -82,3 +82,12 @@ Gesundheitliche Besonderheiten und Hausarzt SHALL als Gesundheitsdaten gelten. D
 
 - **WHEN** das Büro einen Kunden mit erfasstem Erstgespräch nach Ablauf der Aufbewahrung anonymisiert
 - **THEN** sind Wegbeschreibung, Aufgaben, Absprachen, Besonderheiten, Hausarzt, Herkunft und Rechnungs-E-Mail leer, und die Auswahllisten des Mandanten bleiben unverändert
+
+### Requirement: Patientenverfügung im Erstgespräch
+
+Das Erstgespräch SHALL „Patientenverfügung vorhanden“ (ja, nein oder unbekannt) und bei „ja“ ein optionales Feld „Wo liegt sie?“ haben. Das Dokument MUST NOT in Nahbar gespeichert werden. Die Angaben MUST wie die gesundheitlichen Besonderheiten geschützt, in der Datenauskunft enthalten und beim Löschen geleert werden.
+
+#### Scenario: Ablageort erfassen
+
+- **WHEN** Nicole bei Frau Meier „ja“ und „beim Sohn“ speichert
+- **THEN** zeigt die Karte „Erstgespräch“ „Patientenverfügung: ja, beim Sohn“
