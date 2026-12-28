@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
@@ -77,7 +76,7 @@ void main() {
         expect(next, findsOneWidget);
         final node = tester.getSemantics(next);
         expect(node.tooltip, 'Nächste Woche');
-        expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
+        expect(node.flagsCollection.isButton, isTrue);
         expect(
           tester.getCenter(next).dx,
           greaterThan(tester.getCenter(find.text('Heute')).dx),
