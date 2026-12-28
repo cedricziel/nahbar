@@ -90,6 +90,8 @@ const (
 type plannedClient struct {
 	row int
 	req clientRequest
+	// rest2026 is what is left of the Entlastungsbetrag of 2026; nil when the file names none.
+	rest2026 *int
 }
 
 type plannedEmployee struct {
@@ -366,6 +368,15 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		req.CareLevel = level
 	}
 	req.InsuranceNumber = strings.ToUpper(strings.TrimSpace(row.get("insuranceNumber")))
+	if raw := row.get("careLevelSince"); raw != "" {
+		since, err := csvimport.Date(raw)
+		if err != nil {
+			p.addIssue(row.Number, p.kind.column(p.mapping, "careLevelSince"), "Ungültiges Datum (erwartet TT.MM.JJJJ)")
+		} else {
+			day := since.Format(dayLayout)
+			req.CareLevelSince = &day
+		}
+	}
 	for field, key := range map[string]string{"startDate": "startDate", "endDate": "endDate"} {
 		if raw := row.get(field); raw != "" {
 			parsed, err := csvimport.Date(raw)
@@ -416,6 +427,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		}
 	}
 	p.planRelief(row, &req)
+	rest := p.reliefRest2026(row)
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
 
@@ -441,6 +453,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Vorname":                   req.FirstName,
 		"Geburtsdatum":              req.BirthDate,
 		"Pflegegrad":                strconv.Itoa(req.CareLevel),
+		"Pflegegrad seit":           derefString(req.CareLevelSince),
 		"Straße":                    req.Street,
 		"PLZ":                       req.Zip,
 		"Ort":                       req.City,
@@ -458,8 +471,9 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Leistungsart":              serviceName,
 		"Entlastungsbetrag genutzt": reliefLabel(req.ReliefInUse),
 		"Entlastungsbetrag":         reliefAmountLabel(req.BudgetCents),
+		"Restbudget § 45b aus 2026": reliefAmountLabel(rest),
 	})
-	p.clients = append(p.clients, plannedClient{row: row.Number, req: req})
+	p.clients = append(p.clients, plannedClient{row: row.Number, req: req, rest2026: rest})
 }
 
 // planRelief reads the use of the Entlastungsbetrag and a monthly amount that
@@ -486,6 +500,21 @@ func (p *importPlan) planRelief(row importRow, req *clientRequest) {
 			req.BudgetCents = &cents
 		}
 	}
+}
+
+// reliefRest2026 reads what is left of the Entlastungsbetrag of 2026; 0,00
+// records that nothing is.
+func (p *importPlan) reliefRest2026(row importRow) *int {
+	raw := row.get("reliefRest2026")
+	if raw == "" {
+		return nil
+	}
+	cents, err := csvimport.EuroOrZero(raw)
+	if err != nil || cents > maxAdjustmentCents {
+		p.addIssue(row.Number, p.kind.column(p.mapping, "reliefRest2026"), "Ungültiger Betrag (erwartet z. B. 262,00)")
+		return nil
+	}
+	return &cents
 }
 
 func (s *Server) clientImportDuplicate(r *http.Request, req clientRequest) (bool, error) {

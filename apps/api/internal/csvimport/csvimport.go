@@ -267,6 +267,15 @@ var euroPattern = regexp.MustCompile(`^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$`)
 // Euro parses a German amount in euros ("15,00", "1.690,00", "15,00 €", "15")
 // into cents. It refuses zero, negative amounts and more than two decimals.
 func Euro(value string) (int, error) {
+	cents, err := EuroOrZero(value)
+	if err == nil && cents == 0 {
+		return 0, fmt.Errorf("%q ist kein Betrag über null", value)
+	}
+	return cents, err
+}
+
+// EuroOrZero is Euro for amounts that may be 0,00.
+func EuroOrZero(value string) (int, error) {
 	text := strings.NewReplacer(" ", "", " ", "", "€", "", "EUR", "", "eur", "").Replace(value)
 	if !euroPattern.MatchString(text) {
 		return 0, fmt.Errorf("%q ist kein Betrag", value)
@@ -282,8 +291,5 @@ func Euro(value string) (int, error) {
 			return 0, fmt.Errorf("%q ist kein Betrag", value)
 		}
 	}
-	if total := euros*100 + cents; total > 0 {
-		return total, nil
-	}
-	return 0, fmt.Errorf("%q ist kein Betrag über null", value)
+	return euros*100 + cents, nil
 }

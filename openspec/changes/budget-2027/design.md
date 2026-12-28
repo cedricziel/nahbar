@@ -14,6 +14,10 @@ Beträge bleiben Monatsbeträge. Innerhalb eines Quartals sammeln sie sich an, g
 
 Ab 2027 hängt der Entlastungsbetrag bei Pflegegrad 1 vom Datum „Pflegegrad seit“ ab (`clients.care_level_since`). Lag der Beginn vor dem 01.01.2027 oder fehlt er, gilt der Betrag bis zum 30.06.2028; danach und bei späterem Beginn ist er 0. Das gilt auch für eigene Beträge des Kunden, wie bei der Verhinderungspflege unter Pflegegrad 2. Maßgeblich ist der aktuelle Pflegegrad: Nach einer Höherstufung entfällt die Grenze. Der Rest aus 2026 ist ein eigener Topf und bleibt unberührt.
 
+## Restbudget im Import
+
+Das Feld „Restbudget § 45b aus 2026“ legt beim Kunden einen festgelegten Übertrag für 2027 an, denselben Eintrag wie „Übertrag festlegen“ auf der Kundenseite. Das Büro kann ihn dort ändern oder löschen. Eine leere Zelle legt nichts an; dann gilt der Rest, den Nahbar aus 2026 errechnet. `0,00` hält fest, dass nichts übrig ist.
+
 ## Regeln als Daten
 
 - `budget_accrual_defaults` nennt je Gültigkeitsdatum den Zeitraum `month` oder `quarter`. Das Datum ist immer ein 1. Januar, damit ein Jahr nur eine Regel hat. `care_level_1_until` nennt dort den letzten Tag für Pflegegrad 1.

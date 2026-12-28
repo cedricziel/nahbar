@@ -16,6 +16,7 @@ Quellen sind sekundär: VdK, pflege.de und dco-care.de. Matthias hat dieselben B
 - Der Entlastungsbetrag wird ab 2027 je Kalenderquartal gewährt. Nahbar gibt ihn auf Wunsch von Matthias monatlich mit 131,00 € frei; Ungenutztes bleibt bis zum Quartalsende nutzbar und verfällt dann. Aus 2027 geht nichts nach 2028 über.
 - Verhinderungspflege hat ab 2027 einen Höchstbetrag je Pflegegrad.
 - Pflegegrad 1 behält den Entlastungsbetrag nur, wenn er vor dem 01.01.2027 bestand, und nur bis zum 30.06.2028. Dafür führt Nahbar das Datum „Pflegegrad seit“.
+- Der CSV-Import der Kunden übernimmt „Pflegegrad seit“ und das Restbudget § 45b aus 2026.
 - Beide Regeln sind Daten mit Gültigkeitsdatum. Eigene Beträge von Mandanten und Kunden gelten weiter. Jahre bis 2026 rechnen unverändert.
 - Prüfung beim Ausstellen, Warnungen und Prognose folgen der Quartalsregel.
 - Der Jahresüberblick nennt für Quartalsjahre zusätzlich Betrag, Rest, Verfallenes und Verfallstag des laufenden Quartals.
@@ -25,7 +26,6 @@ Nicht-Ziele:
 
 - Überbrückungsbetrag („Notfallbudget“) von 3.539,00 €.
 - Umwandlungsanspruch nach § 45a SGB XI (eigener Change).
-- „Pflegegrad seit“ und das Restbudget im CSV-Import; sie folgen in einem eigenen PR dieses Changes.
 - Verlauf des Pflegegrads. Es zählt weiter der aktuelle Pflegegrad, auch für den Höchstbetrag des Jahres.
 - Mandantenbeträge je Pflegegrad. Ein eigener Betrag des Mandanten gilt für alle Pflegegrade ab 2.
 

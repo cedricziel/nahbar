@@ -36,6 +36,7 @@ var importKinds = map[string]*importKind{
 			{Key: "firstName", Label: "Vorname", Required: true, Aliases: []string{"Vornamen", "Rufname"}},
 			{Key: "birthDate", Label: "Geburtsdatum", Required: true, Aliases: []string{"Geb.-Datum", "GebDat", "Geburtstag"}},
 			{Key: "careLevel", Label: "Pflegegrad", Aliases: []string{"PG", "Pflegestufe"}},
+			{Key: "careLevelSince", Label: "Pflegegrad seit", Aliases: []string{"PG seit", "Pflegegrad ab", "Pflegegrad gültig ab"}},
 			{Key: "street", Label: "Straße", Aliases: []string{"Strasse", "Anschrift", "Adresse", "Straße / Hausnummer", "Straße und Hausnummer", "Straße Hausnr.", "Str.", "Str./Hausnr.", "Hausnr."}},
 			{Key: "zip", Label: "PLZ", Aliases: []string{"Postleitzahl", "Postleitzahl (PLZ)"}},
 			{Key: "city", Label: "Ort", Aliases: []string{"Wohnort"}},
@@ -56,6 +57,7 @@ var importKinds = map[string]*importKind{
 			{Key: "careServiceType", Label: "Leistungsart", Aliases: []string{"Leistung", "Betreuungsart", "Art der Betreuung"}},
 			{Key: "reliefInUse", Label: "Entlastungsbetrag genutzt", Aliases: []string{"45b genutzt", "Nutzt Entlastungsbetrag"}},
 			{Key: "reliefAmount", Label: "Entlastungsbetrag (€/Monat)", Aliases: []string{"Entlastungsbetrag €", "Betrag 45b"}},
+			{Key: "reliefRest2026", Label: "Restbudget § 45b aus 2026", Aliases: []string{"Restbudget § 45b", "Restbudget 45b", "Restbudget 2026", "Rest § 45b aus 2026", "Restbudget"}},
 		},
 	},
 	"employees": {

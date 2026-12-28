@@ -34,7 +34,7 @@ Das System SHALL den Entlastungsbetrag ab dem 01.01.2027 je Kalenderquartal gew�
 
 ### Requirement: Verfall am Quartalsende ab 2027
 
-Das System MUST den nicht genutzten Quartalsbetrag ab 2027 am Quartalsende verfallen lassen. Aus 2027 und späteren Jahren MUST NOT ein Übertrag ins Folgejahr entstehen, und das System MUST einen festgelegten Übertrag in ein solches Folgejahr ablehnen. Der Rest aus 2026 MUST als eigener Topf bis zum 30.06.2027 nutzbar bleiben, ohne monatliche Freigabe, und MUST je Kunde von Hand erfasst werden können. Verbraucht werden MUST zuerst, was zuerst verfällt; bei gleichem Verfallstag MUST der Rest aus 2026 vorgehen. Der Jahresüberblick MUST Betrag, Rest und Verfallstag des laufenden Quartals sowie das im Jahr Verfallene nennen.
+Das System MUST den nicht genutzten Quartalsbetrag ab 2027 am Quartalsende verfallen lassen. Aus 2027 und späteren Jahren MUST NOT ein Übertrag ins Folgejahr entstehen, und das System MUST einen festgelegten Übertrag in ein solches Folgejahr ablehnen. Der Rest aus 2026 MUST als eigener Topf bis zum 30.06.2027 nutzbar bleiben, ohne monatliche Freigabe, und MUST je Kunde über den CSV-Import der Kunden (Feld „Restbudget § 45b aus 2026“) und von Hand erfasst werden können. Verbraucht werden MUST zuerst, was zuerst verfällt; bei gleichem Verfallstag MUST der Rest aus 2026 vorgehen. Der Jahresüberblick MUST Betrag, Rest und Verfallstag des laufenden Quartals sowie das im Jahr Verfallene nennen.
 
 #### Scenario: Verfall am Quartalsende
 
@@ -47,6 +47,16 @@ Das System MUST den nicht genutzten Quartalsbetrag ab 2027 am Quartalsende verfa
 - **WHEN** aus 2026 noch 262,00 € übrig sind und für Februar 2027 eine Rechnung über 200,00 € ausgestellt wird
 - **THEN** stammen die 200,00 € aus dem ersten Quartal, wenn der Januar ungenutzt war, weil es vor dem Rest aus 2026 verfällt
 - **AND** es bleiben im Februar 62,00 € aus dem Quartal bis 31.03.2027 und 262,00 € Rest aus 2026 bis 30.06.2027
+
+#### Scenario: Restbudget aus dem Import
+
+- **WHEN** Matthias eine Kundendatei importiert, in der bei Frau Meier als Restbudget § 45b „262,00“ steht
+- **THEN** zeigt ihr Konto 262,00 € Rest aus 2026 mit dem Verfallstag 30.06.2027, und das Büro kann den Betrag danach von Hand ändern
+
+#### Scenario: Ungültiges Restbudget im Import
+
+- **WHEN** in der Datei bei einem Kunden ein negativer Betrag oder Text steht
+- **THEN** nennt die Vorschau Zeile und Feld, und nichts wird importiert
 
 #### Scenario: Kein Übertrag nach 2028
 
@@ -81,7 +91,7 @@ Die App SHALL in Budgetsteuerung, Kundenseite und „Meine Betreuung“ die Rege
 
 ### Requirement: Entlastungsbetrag bei Pflegegrad 1 ab 2027
 
-Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen. Ein Kunde, der Pflegegrad 1 seit einem Tag vor dem 01.01.2027 hat, MUST den Entlastungsbetrag bis zum 30.06.2028 wie alle anderen erhalten; danach MUST er 0 sein. Beginnt sein Pflegegrad 1 am 01.01.2027 oder später, MUST der Entlastungsbetrag 0 sein. Fehlt das Datum bei Pflegegrad 1, MUST das System den Betrag ebenfalls nur bis zum 30.06.2028 gewähren und auf der Kundenseite „Pflegegrad seit fehlt“ anzeigen.
+Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen und beim CSV-Import übernehmen. Ein Kunde, der Pflegegrad 1 seit einem Tag vor dem 01.01.2027 hat, MUST den Entlastungsbetrag bis zum 30.06.2028 wie alle anderen erhalten; danach MUST er 0 sein. Beginnt sein Pflegegrad 1 am 01.01.2027 oder später, MUST der Entlastungsbetrag 0 sein. Fehlt das Datum bei Pflegegrad 1, MUST das System den Betrag ebenfalls nur bis zum 30.06.2028 gewähren und auf der Kundenseite „Pflegegrad seit fehlt“ anzeigen.
 
 #### Scenario: Pflegegrad 1 schon vor 2027
 
@@ -102,6 +112,11 @@ Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen. Ein Kunde, de
 
 - **WHEN** Herr Schulz Pflegegrad 1 seit dem 01.02.2027 hat
 - **THEN** zeigt sein Konto 0,00 € Entlastungsbetrag
+
+#### Scenario: Datum beim Import
+
+- **WHEN** Matthias eine Kundendatei mit der Spalte „Pflegegrad seit“ importiert
+- **THEN** schlägt die Zuordnung das Feld vor, und das Datum steht danach am Kunden
 
 #### Scenario: Pflegegrad seit fehlt
 
