@@ -57,6 +57,7 @@ dependencies:
   flutter_otel: ^0.1.9
   dart_otel_instrumentation_dio: ^0.1.2
   file_picker: ^13.6.3
+  material_ui: ^1.14.0
 
 dev_dependencies:
   url_launcher_platform_interface: ^2.3.2
