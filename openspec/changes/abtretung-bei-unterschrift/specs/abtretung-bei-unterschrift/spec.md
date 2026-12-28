@@ -59,6 +59,15 @@ Der Kunde MUST eine von der Verwaltung vorbereitete Abtretungserklärung im eige
 - **WHEN** Nicole eine Erklärung vorbereitet und Frau Meier sie nicht unterschreibt
 - **THEN** gilt keine Abtretung, und Nicole kann die Erklärung löschen, aber nicht widerrufen
 
+### Requirement: Abtretungserklärung in der Kundenansicht
+
+In „Meine Betreuung“ MUST der Kunde eine vorbereitete Erklärung mit ihrem vollen Text lesen, unterschreiben und danach herunterladen können.
+
+#### Scenario: Kunde unterschreibt in der Kundenansicht
+
+- **WHEN** Nicole eine Erklärung für Frau Meier vorbereitet hat und Frau Meier „Meine Betreuung“ öffnet
+- **THEN** liest Frau Meier den vollen Text, unterschreibt und kann das PDF herunterladen
+
 ### Requirement: Abtretung auf dem Leistungsnachweis
 
 Der Leistungsnachweis MUST für jedes vom Kunden genutzte Budget, dessen Abtretungserklärung an mindestens einem Tag des Monats gültig ist, diesen Text tragen: „Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach § 45b SGB XI für den o. g. Zeitraum an die <Firma> zu zahlen.“ Bei Verhinderungspflege MUST „§ 39 SGB XI“, beim Umwandlungsanspruch „§ 45a SGB XI“ stehen. <Firma> MUST der Name aus den Betriebsdaten sein. Ohne gültige Erklärung und bei Abrechnungsart „Privatrechnung“ MUST der Text fehlen. Bei der Monatsunterschrift MUST NOT eine Auswahl der Abtretung erscheinen.

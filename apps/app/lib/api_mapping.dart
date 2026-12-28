@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
+import 'assignment_declaration_model.dart';
 import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'contract_decision_model.dart';
@@ -931,6 +932,18 @@ ClientAbsence clientAbsenceFromJson(Json row) => ClientAbsence(
   end: row.day('endDate'),
   reason: row.text('reason'),
 );
+
+AssignmentDeclaration assignmentDeclarationFromJson(Json row) =>
+    AssignmentDeclaration(
+      id: row.text('id'),
+      budget: row.text('budget'),
+      digital: row.text('source') == 'digital',
+      validFrom: row.optionalDay('validFrom'),
+      validUntil: row.optionalDay('validUntil'),
+      documentId: row['documentId'] as String?,
+      text: row.text('text'),
+      signedAt: row.timestamp('signedAt'),
+    );
 
 ClientAddonPrice clientAddonPriceFromJson(Json row) => ClientAddonPrice(
   id: row.text('id'),

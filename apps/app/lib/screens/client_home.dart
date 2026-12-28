@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../assignment_declaration_model.dart';
 import '../budget_account_view.dart';
 import '../care_proof_model.dart';
 import '../models.dart';
@@ -8,6 +9,7 @@ import '../sign_out.dart';
 import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'assignment_declarations.dart';
 import 'invoices.dart';
 import '../signature_dialog.dart';
 
@@ -81,6 +83,7 @@ class ClientHomePage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _Budget(client),
                     const SizedBox(height: 16),
+                    _Declarations(app: app, client: client),
                     _Proofs(
                       key: ValueKey(visits.where((v) => v.signature).length),
                       app: app,
@@ -235,6 +238,98 @@ Future<void> _signVisit(BuildContext context, AppState app, Visit visit) async {
   );
   if (data == null || !context.mounted) return;
   await runApiAction(context, () => app.signOwnVisit(visit, data));
+}
+
+/// The client's Abtretungserklärungen: those to sign with their text, the
+/// signed ones to download.
+class _Declarations extends StatefulWidget {
+  const _Declarations({required this.app, required this.client});
+  final AppState app;
+  final Client client;
+
+  @override
+  State<_Declarations> createState() => _DeclarationsState();
+}
+
+class _DeclarationsState extends State<_Declarations> {
+  late Future<List<AssignmentDeclaration>> _declarations = _load();
+
+  Future<List<AssignmentDeclaration>> _load() =>
+      widget.app.assignmentDeclarations(widget.client.id);
+
+  Future<void> _sign(AssignmentDeclaration declaration) async {
+    final signed = await signAssignmentDeclaration(
+      context,
+      widget.app,
+      widget.client,
+      declaration,
+    );
+    if (!signed || !mounted) return;
+    setState(() {
+      _declarations = _load();
+    });
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<AssignmentDeclaration>>(
+    future: _declarations,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+          child: LoadError(
+            title: 'Deine Abtretungserklärungen konnten nicht geladen werden.',
+            error: snapshot.error,
+            onRetry: () => setState(() {
+              _declarations = _load();
+            }),
+          ),
+        );
+      }
+      return Column(
+        children: [
+          for (final d in snapshot.data ?? const <AssignmentDeclaration>[])
+            if (d.awaitsSignature || d.documentId != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                child: SectionCard(
+                  title: 'Abtretungserklärung',
+                  subtitle: '${d.budgetLabel}, ${d.periodLabel}',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: d.awaitsSignature
+                        ? [
+                            Text(d.text, style: AppText.body),
+                            const SizedBox(height: AppSpacing.md),
+                            AppButton.primary(
+                              onPressed: () => _sign(d),
+                              label: 'Erklärung unterschreiben',
+                              size: ButtonSize.large,
+                            ),
+                          ]
+                        : [
+                            AppButton.tertiary(
+                              onPressed: () => runApiAction(
+                                context,
+                                () => widget.app.downloadAssignmentDeclaration(
+                                  widget.client.id,
+                                  d.id,
+                                ),
+                              ),
+                              icon: Icons.download_outlined,
+                              label: 'Dokument herunterladen',
+                              size: ButtonSize.large,
+                            ),
+                          ],
+                  ),
+                ),
+              ),
+        ],
+      );
+    },
+  );
 }
 
 /// The service proofs of the last and the current month with visits: how many

@@ -22,6 +22,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'client_absence_model.dart';
+import 'assignment_declaration_model.dart';
 import 'client_addon_price_model.dart';
 import 'contract_decision_model.dart';
 import 'notice_model.dart';
@@ -661,6 +662,21 @@ class ApiClient {
     String id,
   ) async => clientAbsenceResultFromJson(
     await _request('/clients/$clientId/absences/$id', method: 'DELETE'),
+  );
+
+  Future<List<AssignmentDeclaration>> assignmentDeclarations(String clientId) =>
+      _list(
+        '/clients/$clientId/assignment-declarations',
+        assignmentDeclarationFromJson,
+      );
+
+  Future<void> signAssignmentDeclaration(
+    String clientId,
+    String id,
+    String signatureData,
+  ) => _request(
+    '/clients/$clientId/assignment-declarations/$id/signature',
+    data: {'signatureData': signatureData},
   );
 
   Future<List<ClientAddonPrice>> clientAddonPrices(String clientId) =>
