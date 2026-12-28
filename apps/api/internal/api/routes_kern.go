@@ -57,6 +57,10 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/clients/{id}/assignment-declarations", "klienten.lesen", s.listAssignmentDeclarations)
 	m.post("/clients/{id}/assignment-declarations", "klienten.bearbeiten", s.createAssignmentDeclaration)
 	m.post("/clients/{id}/assignment-declarations/{declarationId}/withdrawal", "klienten.bearbeiten", s.withdrawAssignmentDeclaration)
+	m.delete("/clients/{id}/assignment-declarations/{declarationId}", "klienten.bearbeiten", s.deleteAssignmentDeclaration)
+	// The handlers admit the client herself and klienten.bearbeiten.
+	m.post("/clients/{id}/assignment-declarations/{declarationId}/signature", "", s.signAssignmentDeclaration)
+	m.get("/clients/{id}/assignment-declarations/{declarationId}/document", "", s.downloadAssignmentDeclaration)
 	m.get("/clients/{id}/photo", "", s.getClientPhoto)
 	m.get("/clients/{id}/budget-account", "klienten.lesen", s.getBudgetAccount)
 	m.post("/clients/{id}/budget-adjustments", "klienten.bearbeiten", s.addBudgetAdjustment)

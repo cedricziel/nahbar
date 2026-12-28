@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Die Kundin entscheidet beim Unterschreiben des Monats, welche Abtretung sie gibt. Die Verwaltung gibt die Vorauswahl vor, und der Leistungsnachweis nennt, was gewählt wurde.
+Der Kunde unterschreibt die Abtretungserklärung einmal je Budget. Solange sie in den Stammdaten gültig ist, steht der Abtretungstext automatisch auf jedem Leistungsnachweis.
 
 ## ADDED Requirements
 
@@ -34,6 +34,30 @@ Das System MUST je Kunde und Budget (Entlastungsbetrag, Verhinderungspflege, Umw
 
 - **WHEN** Frau Meier vor der Umstellung mit unterschriebener Abtretungserklärung an die Pflegekasse abgerechnet wurde und Herr Schulz privat
 - **THEN** hat Frau Meier danach eine Papiererklärung für den Entlastungsbetrag mit derselben Gültigkeit und ihrem hochgeladenen Dokument, und Herr Schulz hat keine
+
+### Requirement: Abtretungserklärung digital unterschreiben
+
+Der Kunde MUST eine von der Verwaltung vorbereitete Abtretungserklärung im eigenen Zugang oder auf einem Gerät der Verwaltung unterschreiben können. Das System MUST Text, Budget, Unterschrift, Datum und Ort der Unterschrift unveränderlich speichern und als PDF zum Ausdrucken liefern. Der Text MUST „Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach § 45b SGB XI ab dem <Datum> bis auf Widerruf an die <Firma> zu zahlen.“ lauten, mit dem Paragrafen des Budgets. Ohne Unterschrift MUST NOT die Erklärung gelten. Nur der Kunde und wer Kunden bearbeiten darf, MUST das Dokument öffnen können. Eine auf Papier unterschriebene Erklärung MUST weiter hochgeladen werden können.
+
+#### Scenario: Digital unterschreiben und ausdrucken
+
+- **WHEN** Frau Meier die Abtretung für den Entlastungsbetrag in ihrem Zugang unterschreibt und die Pflegekasse sie bei Nicole anfordert
+- **THEN** lädt Nicole ein PDF mit Text, Unterschrift, Datum und dem Vermerk „Digital unterschrieben im eigenen Zugang“
+
+#### Scenario: Auf einem Gerät der Verwaltung unterschreiben
+
+- **WHEN** Frau Meier auf Nicoles Tablet unterschreibt
+- **THEN** hält das System „auf einem Gerät des Betreuungsdienstes“ als Ort fest; Teamleitung und Betreuungskraft können die Unterschrift nicht aufnehmen und das Dokument nicht öffnen
+
+#### Scenario: Unterschriebene Erklärung bleibt unverändert
+
+- **WHEN** Nicole Beginn, Unterschrift oder Dokument einer unterschriebenen Erklärung ändern oder die Erklärung löschen will
+- **THEN** lehnt das System das ab; einen Widerruf nimmt es an
+
+#### Scenario: Nicht unterschriebene Erklärung zählt nicht
+
+- **WHEN** Nicole eine Erklärung vorbereitet und Frau Meier sie nicht unterschreibt
+- **THEN** gilt keine Abtretung, und Nicole kann die Erklärung löschen, aber nicht widerrufen
 
 ### Requirement: Abtretung auf dem Leistungsnachweis
 

@@ -124,7 +124,11 @@ func (s *Server) uploadClientDocument(w http.ResponseWriter, r *http.Request) {
 			failValidation(w, fieldErrors{"declarationId": "invalid"})
 			return
 		}
-		if _, refusal := s.env(r).declaration(clientID, declarationID); refusal != nil {
+		d, refusal := s.env(r).declaration(clientID, declarationID)
+		if refusal == nil && d.Source == "digital" {
+			refusal = refuse(http.StatusConflict, "a digital assignment declaration takes no upload")
+		}
+		if refusal != nil {
 			refusal.write(w)
 			return
 		}
