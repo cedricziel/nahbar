@@ -11,6 +11,7 @@ import 'download.dart';
 import 'models.dart';
 import 'personnel_model.dart';
 import 'offline_queue.dart';
+import 'payer_model.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
@@ -61,6 +62,7 @@ class ApiError implements Exception {
     'out_of_range' => 'Wert außerhalb des erlaubten Bereichs',
     'below_weekly_hours' => maxBelowWeeklyHoursMessage,
     'too_long' => 'Zu lang.',
+    'email_missing' => payerEmailMissing,
     'unknown_reference' => 'Eintrag existiert nicht.',
     'inactive' => 'Eintrag ist deaktiviert.',
     'before_start' when field == 'contractEnd' =>
@@ -2024,12 +2026,17 @@ class ApiClient {
     ),
   );
 
-  Future<Payer> savePayer(Payer payer, {required bool create}) async =>
-      payerFromJson(
+  Future<PayerDetail> payer(String id) async =>
+      PayerDetail.fromJson(await _request('/payers/$id'));
+
+  /// Notes, contacts, budgets, payment term and status stay when [data] leaves
+  /// them out.
+  Future<PayerDetail> savePayer(Json data, {String? id}) async =>
+      PayerDetail.fromJson(
         await _request(
-          create ? '/payers' : '/payers/${payer.id}',
-          data: payerToJson(payer),
-          method: create ? 'POST' : 'PUT',
+          id == null ? '/payers' : '/payers/$id',
+          data: data,
+          method: id == null ? 'POST' : 'PUT',
         ),
       );
 

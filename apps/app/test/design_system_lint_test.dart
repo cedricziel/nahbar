@@ -185,7 +185,7 @@ const _rules = [
     'tinted notice boxes',
     r'BoxDecoration\(\s*color: context\.colors\.(amber|rose|teal|blue)Soft,\s*borderRadius',
     'WarningNotice with a NoticeTone from widgets.dart',
-    14,
+    13,
     ['lib/widgets.dart'],
   ),
   _Rule(
@@ -250,7 +250,7 @@ const _rules = [
     'inline font sizes',
     r'fontSize:',
     'an AppText style from theme.dart',
-    210,
+    209,
     ['lib/theme.dart'],
   ),
   _Rule(
@@ -273,7 +273,7 @@ const _rules = [
     r'\bBorderRadius\s*\.\s*circular\s*\(\s*'
         '$_numericArgument',
     'an AppRadius token from theme.dart',
-    68,
+    67,
     [],
   ),
   _Rule(
@@ -285,7 +285,7 @@ const _rules = [
         r'\s*size\s*:\s*'
         '$_numericArgument',
     'an AppIconSize token from theme.dart',
-    35,
+    34,
     [],
   ),
 ];

@@ -238,6 +238,18 @@ const _fieldLabels = {
 /// clients and series are plain notes, on a visit they are the Besonderheit of
 /// the carer.
 const _entityFieldLabels = {
+  'payer': {
+    'contacts': 'Ansprechpartner',
+    'entlastung_payment': 'Entlastungsbetrag, Zahlung',
+    'entlastung_recipient_id': 'Entlastungsbetrag, Stelle',
+    'entlastung_dispatch': 'Entlastungsbetrag, Versandweg',
+    'verhinderung_payment': 'Verhinderungspflege, Zahlung',
+    'verhinderung_recipient_id': 'Verhinderungspflege, Stelle',
+    'verhinderung_dispatch': 'Verhinderungspflege, Versandweg',
+    'umwandlung_payment': 'Umwandlungsanspruch, Zahlung',
+    'umwandlung_recipient_id': 'Umwandlungsanspruch, Stelle',
+    'umwandlung_dispatch': 'Umwandlungsanspruch, Versandweg',
+  },
   'visit': {
     'notes': 'Besonderheit der Betreuungskraft',
     'notes_at': 'Besonderheit der Betreuungskraft, Zeitpunkt',
@@ -297,7 +309,9 @@ class ChangeEntry {
   /// The fields an update changed, by their German names. A creation or
   /// deletion touches every column, so it names none.
   String? get fieldsLabel => op == 'update' && changedFields.isNotEmpty
-      ? changedFields.map(fieldLabel).join(', ')
+      ? changedFields
+            .map((field) => fieldLabel(field, entity: entity))
+            .join(', ')
       : null;
 }
 

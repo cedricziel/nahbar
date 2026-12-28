@@ -142,10 +142,13 @@ Widget textField(
   String? errorText,
   TextInputType? keyboard,
   bool enabled = true,
+  int maxLines = 1,
   ValueChanged<String>? onChanged,
 }) => TextField(
   controller: controller,
   enabled: enabled,
+  minLines: 1,
+  maxLines: maxLines,
   keyboardType: keyboard,
   onChanged: onChanged,
   decoration: InputDecoration(labelText: label, errorText: errorText),
@@ -204,8 +207,12 @@ mixin SaveFlow<T extends StatefulWidget> on State<T> {
   String? fieldError(String field) =>
       localProblems[field] ?? serverError?.fieldMessage(field);
 
-  /// Runs [action] unless [problems] is non-empty, then closes the dialog
-  /// with `true`. [action] may rely on the values [problems] checked.
+  /// What follows a successful save: a dialog closes with `true`, a page
+  /// overrides this and stays open.
+  void saved() => Navigator.pop(context, true);
+
+  /// Runs [action] unless [problems] is non-empty, then calls [saved].
+  /// [action] may rely on the values [problems] checked.
   Future<void> submit(
     Map<String, String> problems,
     Future<void> Function() action,
@@ -220,7 +227,7 @@ mixin SaveFlow<T extends StatefulWidget> on State<T> {
     final failure = await tryApi(action);
     if (!mounted) return;
     if (failure == null) {
-      Navigator.pop(context, true);
+      saved();
       return;
     }
     setState(() {

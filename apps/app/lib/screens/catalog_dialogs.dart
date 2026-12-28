@@ -18,14 +18,6 @@ Future<bool> showServiceTypeDialog(
     ) ??
     false;
 
-/// Create ([existing] null) or edit a payer (Kostenträger).
-Future<bool> showPayerDialog(BuildContext context, {Payer? existing}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => PayerDialog(existing: existing),
-    ) ??
-    false;
-
 /// Asks for confirmation, then deletes the entry. The server deactivates
 /// entries that visits or invoices still reference; the snackbar says which.
 Future<void> confirmRemoval(
@@ -249,109 +241,6 @@ class _ServiceTypeDialogState extends State<ServiceTypeDialog>
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Aktiv'),
-          value: active,
-          onChanged: (value) => setState(() => active = value),
-        ),
-      ],
-    );
-  }
-}
-
-class PayerDialog extends StatefulWidget {
-  const PayerDialog({super.key, this.existing});
-  final Payer? existing;
-
-  @override
-  State<PayerDialog> createState() => _PayerDialogState();
-}
-
-class _PayerDialogState extends State<PayerDialog> with SaveFlow<PayerDialog> {
-  late final name = TextEditingController(text: widget.existing?.name);
-  late final ik = TextEditingController(text: widget.existing?.ik);
-  late final email = TextEditingController(text: widget.existing?.email);
-  late final phone = TextEditingController(text: widget.existing?.phone);
-  late final street = TextEditingController(text: widget.existing?.street);
-  late final zip = TextEditingController(text: widget.existing?.zip);
-  late final city = TextEditingController(text: widget.existing?.city);
-  late String type = Payer.types.containsKey(widget.existing?.type)
-      ? widget.existing!.type
-      : 'pflegekasse';
-  late bool active = widget.existing?.active ?? true;
-
-  bool get editing => widget.existing != null;
-
-  @override
-  void dispose() {
-    for (final controller in [name, ik, email, phone, street, zip, city]) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> save() =>
-      submit({if (name.text.trim().isEmpty) 'name': 'Pflichtfeld'}, () {
-        final payer = Payer(
-          widget.existing?.id ?? 'p${DateTime.now().microsecondsSinceEpoch}',
-          name.text.trim(),
-          type,
-          ik.text.trim(),
-          email: email.text.trim(),
-          phone: phone.text.trim(),
-          street: street.text.trim(),
-          zip: zip.text.trim(),
-          city: city.text.trim(),
-          active: active,
-        );
-        return appState.savePayer(payer);
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    return FormDialog(
-      history: widget.existing == null
-          ? null
-          : (entity: 'payer', id: widget.existing!.id),
-      title: editing ? 'Kostenträger bearbeiten' : 'Neuer Kostenträger',
-      saveLabel: editing ? 'Speichern' : 'Anlegen',
-      saving: saving,
-      onSave: save,
-      error: error,
-      children: [
-        textField(name, 'Name', errorText: fieldError('name')),
-        SearchSelect<String>(
-          label: 'Art',
-          value: type,
-          options: Payer.types,
-          errorText: fieldError('type'),
-          onChanged: (v) => setState(() => type = v ?? type),
-        ),
-        textField(
-          ik,
-          'IK-Nummer (9 Ziffern)',
-          errorText: fieldError('ikNumber'),
-          keyboard: TextInputType.number,
-        ),
-        textField(
-          email,
-          'E-Mail für die Abrechnung',
-          errorText: fieldError('email'),
-          keyboard: TextInputType.emailAddress,
-        ),
-        textField(phone, 'Telefon', keyboard: TextInputType.phone),
-        textField(street, 'Straße und Hausnummer'),
-        textField(
-          zip,
-          'Postleitzahl',
-          errorText: fieldError('zip'),
-          keyboard: TextInputType.number,
-        ),
-        textField(city, 'Ort'),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Aktiv'),
-          subtitle: const Text(
-            'Inaktive Kostenträger sind bei neuen Kunden nicht wählbar.',
-          ),
           value: active,
           onChanged: (value) => setState(() => active = value),
         ),

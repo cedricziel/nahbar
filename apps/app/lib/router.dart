@@ -23,6 +23,8 @@ import 'screens/open_demand.dart';
 import 'screens/password.dart';
 import 'screens/proofs.dart';
 import 'screens/schedule.dart';
+import 'screens/payer_detail.dart';
+import 'screens/payers.dart';
 import 'screens/settings.dart';
 import 'screens/shell.dart';
 import 'screens/sync_conflicts.dart';
@@ -185,6 +187,27 @@ GoRouter createRouter(String initialLocation) => GoRouter(
             clientId: state.pathParameters['id']!,
             tab: state.uri.queryParameters['tab'],
           ),
+        ),
+        GoRoute(path: PayersPage.path, builder: (_, _) => const PayersPage()),
+        GoRoute(
+          path: PayerDetailPage.newPath,
+          redirect: (_, _) =>
+              appState.can('kataloge.bearbeiten') ? null : PayersPage.path,
+          builder: (_, _) => const PayerDetailPage(),
+        ),
+        GoRoute(
+          path: payerPath(':id'),
+          builder: (_, state) {
+            final id = state.pathParameters['id']!;
+            return PayerDetailPage(key: ValueKey(id), payerId: id);
+          },
+        ),
+        // The settings tab moved to its own page; old links still work.
+        GoRoute(
+          path: '/settings/payers',
+          redirect: (_, _) => mayOpen(appState.access, PayersPage.path)
+              ? PayersPage.path
+              : '/settings',
         ),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
         GoRoute(

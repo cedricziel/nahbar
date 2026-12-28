@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/models.dart';
+import 'package:nahbar/payer_model.dart';
 import 'package:nahbar/screens/catalog_dialogs.dart';
 import 'package:nahbar/screens/client_dialog.dart';
 import 'package:nahbar/screens/employee_dialog.dart';
@@ -263,47 +264,6 @@ void main() {
     expect(renamed.nextValidFrom, isNotNull);
   });
 
-  test(
-    'a payer that clients still use is only deactivated in demo mode',
-    () async {
-      final payer = Payer('p-used', 'Genutzt', 'pflegekasse', '108018007');
-      appState.payers.add(payer);
-      final client = Client(
-        id: 'c-used',
-        firstName: 'Mit',
-        lastName: 'Kostenträger',
-        birthDate: DateTime(1940, 1, 1),
-        careLevel: 2,
-        street: '',
-        zip: '',
-        city: '',
-        phone: '',
-        payer: payer.name,
-        payerId: payer.id,
-        billingMode: 'Abtretung',
-        budgetCents: 13100,
-        usedCents: 0,
-        status: 'active',
-      );
-      appState.clients.add(client);
-      addTearDown(() {
-        appState.clients.remove(client);
-        appState.payers.removeWhere((p) => p.id == payer.id);
-      });
-
-      expect(await appState.deletePayer(payer), isFalse);
-      expect(
-        appState.payers.singleWhere((p) => p.id == payer.id).active,
-        isFalse,
-      );
-
-      final free = Payer('p-free', 'Frei', 'self_payer', '');
-      appState.payers.add(free);
-      expect(await appState.deletePayer(free), isTrue);
-      expect(appState.payers.any((p) => p.id == free.id), isFalse);
-    },
-  );
-
   testWidgets('a new client defaults to the first active payer', (
     tester,
   ) async {
@@ -378,9 +338,7 @@ void main() {
     expect(created.employmentType, 'part_time');
   });
 
-  testWidgets('service type and payer dialogs save in demo mode', (
-    tester,
-  ) async {
+  testWidgets('the service type dialog saves in demo mode', (tester) async {
     final services = appState.serviceTypes.length;
     await pumpHost(tester, (context) => showServiceTypeDialog(context));
     await tester.enterText(field('Code'), 'XT');
@@ -390,13 +348,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(appState.serviceTypes, hasLength(services + 1));
     expect(appState.serviceTypes.last.priceCents, 3600);
-
-    final payers = appState.payers.length;
-    await pumpHost(tester, (context) => showPayerDialog(context));
-    await tester.enterText(field('Name'), 'Testkasse');
-    await tester.tap(find.text('Anlegen'));
-    await tester.pumpAndSettle();
-    expect(appState.payers, hasLength(payers + 1));
   });
 
   testWidgets('the client dialog fits a 320 px wide phone', (tester) async {
@@ -509,7 +460,7 @@ void main() {
       await state.connect('demo@matthias.de', 'demo1234');
 
       await expectLater(
-        state.savePayer(Payer('new', '', 'pflegekasse', '12')),
+        state.savePayer(PayerDetail.preset(Payer('', '', 'pflegekasse', '12'))),
         throwsA(
           isA<ApiError>()
               .having((e) => e.status, 'status', 422)

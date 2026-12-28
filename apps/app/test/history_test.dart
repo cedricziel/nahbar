@@ -448,29 +448,6 @@ void main() {
   });
 
   group('dialogs and series', () {
-    testWidgets('the payer dialog switches to the history', (tester) async {
-      resize(tester, 600);
-      appState = await connected(tester);
-      final payer = demoPayers().first;
-      await pumpHome(tester, Scaffold(body: PayerDialog(existing: payer)));
-      expect(find.text('Name'), findsOneWidget);
-
-      await tester.tap(find.text('Verlauf'));
-      await tester.pumpAndSettle();
-
-      expect(paths, ['/history/payer/${payer.id}']);
-      expect(find.text('Name'), findsNothing);
-      expect(find.textContaining('Version 2'), findsOneWidget);
-    });
-
-    testWidgets('a new payer has no history', (tester) async {
-      resize(tester, 600);
-      appState = await connected(tester);
-      await pumpHome(tester, const Scaffold(body: PayerDialog()));
-
-      expect(find.text('Verlauf'), findsNothing);
-    });
-
     testWidgets('the service type dialog has it, other roles do not', (
       tester,
     ) async {
