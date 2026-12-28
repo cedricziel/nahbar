@@ -103,3 +103,40 @@ func TestPredictWithoutContractMonthsAccruesNothing(t *testing.T) {
 		t.Fatalf("forecast = %+v", f)
 	}
 }
+
+func TestPredictKeepsTheQuartersApart(t *testing.T) {
+	in := reformed("2027-01-01")
+	// March overdraws its quarter although the year as a whole would hold it.
+	f := Predict(in, 2027, dated(20000, "2027-01-12"), dated(10000, "2027-02-09", "2027-03-09", "2027-04-13"))
+	if f.RestCents != -700 || f.ExhaustedOn != "2027-03-09" || f.EntitlementCents != 4*39300 {
+		t.Fatalf("forecast = %+v", f)
+	}
+	f = Predict(in, 2027, nil, dated(10000, "2027-02-09", "2027-11-09"))
+	if f.RestCents != 29300 || f.ExhaustedOn != "" {
+		t.Fatalf("forecast = %+v, want the rest of the last quarter", f)
+	}
+}
+
+func TestPredictLeavesAReleasedOverrunOfAPastQuarterAside(t *testing.T) {
+	in := reformed("2027-01-01")
+	in.spend("2027-02", 50000)
+	f := Predict(in, 2027, nil, dated(10000, "2027-05-04"))
+	if f.RestCents != 39300 || f.ExhaustedOn != "" {
+		t.Fatalf("forecast = %+v", f)
+	}
+}
+
+func TestPredictNamesTheDeliveredVisitThatOverdrawsAQuarter(t *testing.T) {
+	delivered := dated(20000, "2027-01-12", "2027-01-26")
+	for name, planned := range map[string][]Dated{
+		"nothing planned":            nil,
+		"planned in a later quarter": dated(10000, "2027-04-06"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := Predict(reformed("2027-01-01"), 2027, delivered, planned)
+			if f.RestCents != -700 || f.ExhaustedOn != "2027-01-26" || f.DeliveredCents != 40000 {
+				t.Fatalf("forecast = %+v", f)
+			}
+		})
+	}
+}
