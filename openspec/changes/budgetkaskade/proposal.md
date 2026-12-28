@@ -9,8 +9,11 @@ Matthias hat am 28. Dezember 2026 entschieden: Je Kunde und Monat gibt es einen 
 - Je Kunde wählbare Budgets: Entlastungsbetrag, Verhinderungspflege, Umwandlungsanspruch (§ 45a SGB XI, neu).
 - Reihenfolge der Budgets mit Standard je Mandant, je Kunde änderbar.
 - Die Abrechnung verteilt den Monatsbetrag nach dieser Reihenfolge und stellt je Budget eine eigene Rechnung.
+- Monatsgrenze für Verhinderungspflege je Kunde: Der Jahresrest verteilt sich gleichmäßig auf die verbleibenden Monate; alternativ fester Höchstbetrag oder keine Grenze.
+- Was die Budgets nicht decken, geht immer als Privatrechnung an den Kunden, ohne Rückfrage.
 - Rechnet ein Pflegedienst die Sachleistung ab, schaltet das Büro den Umwandlungsanspruch des Kunden ganz ab.
 - Ein Leistungsnachweis nennt alle gewählten Budgets.
+- Budgetübersicht je Kunde als Monatstabelle: Rechnungsbetrag, Anteil je gewähltem Budget in der Reihenfolge des Kunden, privater Betrag und Rest von Entlastungsbetrag und Verhinderungspflege.
 
 Nicht-Ziele:
 
