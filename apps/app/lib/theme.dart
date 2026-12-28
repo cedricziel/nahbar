@@ -525,6 +525,13 @@ const detailHeaderWideWidth = 760.0;
 /// move below them.
 const detailHeaderTitleMaxWidth = 520.0;
 
+/// A window lower than this gets the compact record header, so the header and
+/// the tabs that stay in place leave room for the content.
+const recordHeaderMinHeight = 600.0;
+
+/// The narrowest a record tab gets; with less room the tab bar scrolls.
+const recordTabMinWidth = 116.0;
+
 /// Uniform corner radii for shapes, surfaces and their ink responses.
 abstract final class AppRadius {
   static const sm = BorderRadius.all(Radius.circular(8));

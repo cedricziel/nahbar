@@ -42,6 +42,11 @@ WidgetbookComponent pageHeader() => component('PageHeader', [
     'Detailkopf schmal',
     (context) => SizedBox(width: 360, child: _detail(context)),
   ),
+  useCase('Kundenkopf', (context) => _record(context)),
+  useCase(
+    'Kundenkopf schmal',
+    (context) => SizedBox(width: 360, child: _record(context)),
+  ),
 ]);
 
 Widget _detail(BuildContext context) => PageHeader.detail(
@@ -50,6 +55,46 @@ Widget _detail(BuildContext context) => PageHeader.detail(
   title: 'Anna Berger',
   meta: const ['Aachener Straße 18, 40223 Düsseldorf · 0211 334 8821'],
   chips: [StatusChip('Aktiv', context.colors.green)],
+  actions: [
+    OutlinedButton(
+      onPressed: tapped(context, 'Bearbeiten'),
+      child: const Text('Bearbeiten'),
+    ),
+    OutlinedButton(
+      onPressed: tapped(context, 'Leistungsnachweis'),
+      child: const Text('Leistungsnachweis'),
+    ),
+    FilledButton(
+      onPressed: tapped(context, 'Einsatz planen'),
+      child: const Text('Einsatz planen'),
+    ),
+  ],
+  compactActions: [
+    IconButton(
+      tooltip: 'Aktionen',
+      onPressed: tapped(context, 'Aktionen'),
+      icon: const Icon(Icons.more_vert),
+    ),
+  ],
+);
+
+Widget _record(BuildContext context) => PageHeader.record(
+  back: tapped(context, 'Zurück'),
+  recordAvatar: (size) => Avatar(initials: 'AB', size: size, round: true),
+  title: 'Anna Berger',
+  titleNote: 'geb. 12.03.1941 (85 J.)',
+  meta: const [
+    'Aachener Straße 18, 40223 Düsseldorf · Tel. 0211 334 8821',
+    'Pflegegrad 3 · AOK Rheinland/Hamburg',
+  ],
+  compactMeta: const ['85 Jahre · Pflegegrad 3'],
+  chips: [
+    StatusChip(
+      'Seniorenservice: Aktiv',
+      context.colors.green,
+      soft: context.colors.surface,
+    ),
+  ],
   actions: [
     OutlinedButton(
       onPressed: tapped(context, 'Bearbeiten'),

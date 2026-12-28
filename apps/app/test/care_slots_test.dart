@@ -219,7 +219,8 @@ void main() {
             theme: buildNahbarTheme(),
             home: ListenableBuilder(
               listenable: appState,
-              builder: (_, _) => ClientDetailPage(clientId: 'c1'),
+              builder: (_, _) =>
+                  ClientDetailPage(clientId: 'c1', tab: 'stammdaten'),
             ),
           ),
         );

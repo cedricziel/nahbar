@@ -19,7 +19,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'import_wizard.dart';
 
-export 'client_record.dart' show PlanActualLine;
+export 'client_overview.dart' show PlanActualLine;
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -380,23 +380,42 @@ class ClientDetailPage extends StatelessWidget {
       id: client.id,
       backToList: () => context.go('/clients'),
     );
+    void plan() => context.go(
+      Uri(path: '/schedule', queryParameters: {'client': client.id}).toString(),
+    );
+    final careLevel = client.careLevel > 0
+        ? 'Pflegegrad ${client.careLevel}'
+        : 'kein Pflegegrad';
+    final active = client.status == 'active';
     return Scaffold(
       backgroundColor: context.colors.sand,
       body: Column(
         children: [
-          PageHeader.detail(
+          PageHeader.record(
             back: () =>
                 context.canPop() ? context.pop() : context.go('/clients'),
-            avatar: ClientPhotoAvatar(client: client, pick: pickPhoto),
+            recordAvatar: (size) =>
+                ClientPhotoAvatar(client: client, pick: pickPhoto, size: size),
             title: client.name,
-            meta: ['${client.address} · ${client.phone}'],
+            titleNote: 'geb. ${dateDe(client.birthDate)} (${client.age} J.)',
+            meta: [
+              [
+                client.address,
+                if (client.phone.isNotEmpty)
+                  // Kept on one line.
+                  'Tel. ${client.phone}'.replaceAll(' ', '\u00a0'),
+              ].join(' · '),
+              [
+                careLevel,
+                if (client.payer.isNotEmpty) client.payer,
+              ].join(' · '),
+            ],
+            compactMeta: ['${client.age} Jahre · $careLevel'],
             chips: [
-              CareLevelChip(client.careLevel),
               StatusChip(
-                client.statusLabel,
-                client.status == 'active'
-                    ? context.colors.green
-                    : context.colors.amber,
+                '$clientArea: ${client.statusLabel}',
+                active ? context.colors.green : context.colors.amber,
+                soft: context.colors.surface,
               ),
             ],
             actions: [
@@ -406,23 +425,19 @@ class ClientDetailPage extends StatelessWidget {
                     : null,
                 icon: Icons.edit_outlined,
                 label: 'Bearbeiten',
+                size: ButtonSize.small,
               ),
               AppButton.secondary(
                 onPressed: () => downloadClientServiceProof(context, client.id),
                 icon: Icons.draw_outlined,
                 label: 'Leistungsnachweis',
+                size: ButtonSize.small,
               ),
               AppButton.primary(
-                onPressed: appState.can('dienstplan.bearbeiten')
-                    ? () => context.go(
-                        Uri(
-                          path: '/schedule',
-                          queryParameters: {'client': client.id},
-                        ).toString(),
-                      )
-                    : null,
+                onPressed: appState.can('dienstplan.bearbeiten') ? plan : null,
                 icon: Icons.add,
                 label: 'Einsatz planen',
+                size: ButtonSize.small,
               ),
               if (appState.can('datenschutz.verwalten'))
                 PopupMenuButton<String>(
@@ -440,7 +455,9 @@ class ClientDetailPage extends StatelessWidget {
                     showClientDialog(context, existing: client);
                   } else if (value == 'proof') {
                     downloadClientServiceProof(context, client.id);
-                  } else if (value != 'plan') {
+                  } else if (value == 'plan') {
+                    plan();
+                  } else {
                     personData(value);
                   }
                 },
@@ -454,9 +471,10 @@ class ClientDetailPage extends StatelessWidget {
                     value: 'proof',
                     child: Text('Leistungsnachweis'),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'plan',
-                    child: Text('Einsatz planen'),
+                    enabled: appState.can('dienstplan.bearbeiten'),
+                    child: const Text('Einsatz planen'),
                   ),
                   if (appState.can('datenschutz.verwalten'))
                     ...personDataMenuItems,

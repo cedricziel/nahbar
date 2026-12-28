@@ -36,5 +36,17 @@ WidgetbookComponent avatar() => component('Avatar', [
       photo: Future<Uint8List>.error(const ApiError('Foto nicht gefunden.')),
     ),
   ),
+  useCase(
+    'rund',
+    (context) => wrapped([
+      const Avatar(initials: 'AB', size: 72, round: true),
+      Avatar(
+        initials: 'AB',
+        size: 72,
+        round: true,
+        photo: Future.value(demoPhoto),
+      ),
+    ]),
+  ),
   useCase('ohne Foto', (context) => const Avatar(initials: 'AB', size: 56)),
 ]);

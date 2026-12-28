@@ -24,10 +24,9 @@ WidgetbookComponent recordTabs() => component('RecordTabs', [
     ),
   ),
   useCase(
-    'scrollbar',
+    'sechs Reiter',
     (context) => _page(
       RecordTabs(
-        scrollable: true,
         selected: 'kontakte',
         tabs: [
           for (final label in [

@@ -409,7 +409,7 @@ void main() {
           MaterialApp(
             theme: buildNahbarTheme(),
             home: const Scaffold(
-              body: ClientDetailPage(clientId: 'c1', tab: 'budgets'),
+              body: ClientDetailPage(clientId: 'c1', tab: 'stammdaten'),
             ),
           ),
         );

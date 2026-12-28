@@ -38,7 +38,9 @@ class CareSlotList extends StatelessWidget {
                   )
                 : null,
           ),
-          if (slots.isNotEmpty && appState.can('dienstplan.bearbeiten'))
+          if (canEdit &&
+              slots.isNotEmpty &&
+              appState.can('dienstplan.bearbeiten'))
             _addButton(context),
         ],
       );
