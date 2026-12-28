@@ -283,6 +283,8 @@ jobs:
         run: node deploy/hive/test/service-worker.mjs
       - name: Check nginx headers and font paths
         run: WEB_IMAGE="$WEB_IMAGE:ci" deploy/hive/test/nginx-headers.sh
+      - name: Check the compose settings and the routing map updates
+        run: deploy/hive/test/compose-env.sh && deploy/hive/test/osrm-map.sh
       - name: Smoke-test the compose stack
         run: IMAGE_TAG=ci deploy/hive/test/compose-smoke.sh
       - uses: actions/setup-go@v7

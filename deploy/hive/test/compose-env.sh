@@ -97,4 +97,15 @@ expect "the api reads the backup status read-only" \
   "$(grep -c 'target: /var/lib/nahbar-backup' <<<"$out")/$(grep -A3 'target: /var/lib/nahbar-backup' <<<"$out" | grep -c 'read_only: true')" "2/1"
 expect "a backup older than 26 hours is stale by default" "$(grep -c 'BACKUP_MAX_AGE: 26h' <<<"$out")" "1"
 
+expect "routing is off by default" "$(grep -c 'image: ghcr.io/project-osrm' <<<"$out" || true)" "0"
+routing="$(render APP_DB_PASSWORD=s3cr3t COMPOSE_PROFILES=routing OSRM_URL=http://osrm:5000)"
+expect "the profile routing adds preparation and routing with one pinned image" \
+  "$(grep -oE 'image: ghcr.io/project-osrm/osrm-backend:[0-9.]+-debian@sha256:[0-9a-f]{64}' <<<"$routing" | sort | uniq -c | awk '{print $1}')" "2"
+expect "OSRM_URL reaches the api" "$(grep -c 'OSRM_URL: http://osrm:5000' <<<"$routing")" "1"
+expect "only the web server publishes a port, and nothing waits for the routing services" \
+  "$(env -i PATH="$PATH" HOME="$HOME" "${base[@]}" APP_DB_PASSWORD=s3cr3t COMPOSE_PROFILES=routing \
+    docker compose --env-file /dev/null -f docker-compose.yml config --format json | python3 -c 'import json,sys
+s=json.load(sys.stdin)["services"]
+print([n for n,v in s.items() if v.get("ports")], sum(d.startswith("osrm") for v in s.values() for d in v.get("depends_on", {})))')" "['web'] 0"
+
 exit "$failures"

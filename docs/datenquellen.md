@@ -28,3 +28,14 @@ Nahbar sucht die Position einer Adresse im eigenen Verzeichnis der Hausadressen.
 | Aktualisierung | Dienst `addresses`, siehe `docs/betrieb/betriebshandbuch.md` |
 
 Die Datei enthält keine Postleitzahlen und keine Ortsteile. Kommt eine Straße mit derselben Hausnummer in einer Gemeinde mehrfach vor, meldet Nahbar die Adresse als mehrdeutig. Das betrifft 0,13 % der Adressen, vor allem in Duisburg. Adressen außerhalb von NRW fehlen.
+
+## Straßenkarte
+
+Der Routing-Dienst berechnet Fahrtstrecken auf einer Karte von OpenStreetMap. Er läuft im eigenen Stack; geladen wird nur die öffentliche Karte.
+
+| | |
+| --- | --- |
+| Quelle | [Geofabrik, Nordrhein-Westfalen](https://download.geofabrik.de/europe/germany/nordrhein-westfalen.html), © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) |
+| Lizenz | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Bearbeitung | Aufbereitung mit [OSRM](https://project-osrm.org) und dem Profil für Autos |
+| Aktualisierung | Dienst `osrm-download`, siehe `docs/betrieb/routing-einrichten.md` |

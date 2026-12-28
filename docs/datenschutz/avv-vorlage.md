@@ -78,7 +78,7 @@ Kandidaten aus dem Betriebsmodell, vom Auftragnehmer zu bestätigen (Anlage 3):
 | Hosting-Standort und Hardware    | immer, falls der Betreiber den Host nicht selbst besitzt                 | `[Rechenzentrum, Standort, Vertrag]`                   |
 | Pangolin-Betreiber (Tunnel, TLS) | immer. Pangolin terminiert TLS und sieht den Klartext der Anfragen       | `[Wer betreibt die Pangolin-Instanz, Standort]`        |
 | LLM-Anbieter                     | nur wenn `ASSISTANT_LLM_BASE_URL` und `ASSISTANT_LLM_MODEL` gesetzt sind | `[Anbieter, Standort, eigener AVV, Drittlandtransfer]` |
-| Routing-Dienst (OSRM)            | nur wenn `OSRM_URL` gesetzt ist                                          | `[Anbieter oder Eigenbetrieb]`                         |
+| Routing-Dienst (OSRM)            | nur wenn `OSRM_URL` auf einen fremden Server zeigt; der Dienst `osrm` im Stack ist Eigenbetrieb | `[Anbieter]`                         |
 | Backup-Speicher                  | falls Sicherungen extern abgelegt werden                                 | `[Ort, Verschlüsselung]`                               |
 
 Der LLM-Modus ist standardmäßig aus. Ohne diese Variablen verlassen keine Daten das System. Der Vertrag sollte festlegen, dass der Auftragnehmer den Modus nur auf schriftliche Weisung des Auftraggebers einschaltet.

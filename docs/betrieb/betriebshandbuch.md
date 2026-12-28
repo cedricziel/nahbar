@@ -39,7 +39,7 @@ Hive: nginx "web"  :8088  ──►  API "api" :8080  ──►  Postgres "postg
 - Die Pangolin-Route auf Hive-Port 8088 stammt aus der Projektbeschreibung und dem README, nicht aus dem Code.
 - Öffentliche URL `https://nahbar.58lab.org`. Im LAN zusätzlich `http://192.168.178.6:8088` (README).
 
-Die sechs Compose-Dienste (`deploy/hive/docker-compose.yml`):
+Die Compose-Dienste (`deploy/hive/docker-compose.yml`):
 
 | Dienst     | Image                                                | Aufgabe                                                                      | Läuft dauerhaft |
 | ---------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- |
@@ -49,6 +49,7 @@ Die sechs Compose-Dienste (`deploy/hive/docker-compose.yml`):
 | `api`      | `ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}` | Go-API auf Port 8080, Healthcheck über `wget` auf `/healthz`                 | ja              |
 | `web`      | `ghcr.io/cedricziel/nahbar-web:${IMAGE_TAG:-main}` | Statische Web-App, Reverse Proxy zur API, veröffentlicht `${WEB_PORT:-8088}` | ja              |
 | `backup`   | `ghcr.io/cedricziel/nahbar-backup:${IMAGE_TAG:-main}` | Nächtlicher, verschlüsselter `pg_dump` (`backup-loop`), siehe Abschnitt 5 | ja              |
+| `osrm-download`, `osrm-prepare`, `osrm` | `nahbar-api`, `osrm-backend` | Straßenkarte laden, aufbereiten und Strecken berechnen; nur mit dem Profil `routing`, siehe [Routing einrichten](routing-einrichten.md) | ja |
 
 Startreihenfolge: `postgres` gesund, dann `migrate`, dann `seed`, dann `api` gesund, dann `web`. `backup` gehört nicht dazu: Er hat kein `depends_on`, und kein Dienst wartet auf ihn.
 
@@ -76,7 +77,11 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.20.1/32`, das Gateway von `APP_SUBNET`. |
 | `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt. Auf Hive: `10.242.20.0/24`.                                      |
 | `ADDRESS_REGISTER_URL` | nein | Datei von Geobasis NRW | Quelle des Adressverzeichnisses. Leer: Es wird nichts geladen. |
-| `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                                                                          |
+| `OSRM_URL` | nein | leer | Eigener Routing-Dienst, im Stack `http://osrm:5000`. Leer: Luftlinie mal Umwegfaktor. Nie ein öffentlicher Server. |
+| `COMPOSE_PROFILES` | nein | leer | `routing` startet die drei Routing-Dienste ([Anleitung](routing-einrichten.md)). |
+| `OSRM_MAP_URL` | nein | NRW von Geofabrik | Straßenkarte (`.osm.pbf`) mit einer `.md5`-Datei daneben. |
+| `OSRM_MAP_MAX_AGE_DAYS` | nein | `30` | Alter in Tagen, ab dem die Karte erneuert wird. |
+| `OSRM_PREPARE_MEMORY`, `OSRM_PREPARE_CPUS` | nein | `8g`, `2` | Grenzen beim Aufbereiten der Karte. |
 | `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                                                                                  |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                                                                                         |
 | `RETENTION_LOCATION_DAYS`       | nein    | `90`                       | Alter in Tagen, ab dem Geotags und Fahrtkoordinaten gelöscht werden. `0` schaltet die Standortlöschung ab, nicht die Anonymisierung archivierter Datensätze und nicht die Löschung des Änderungsprotokolls nach zehn Jahren. |
