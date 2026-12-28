@@ -17,7 +17,7 @@ void main() {
 
     final addons = tester.widget<Widgetbook>(find.byType(Widgetbook)).addons!;
 
-    final theme = addons.whereType<MaterialThemeAddon>().single;
+    final theme = addons.whereType<ThemeAddon<ThemeData>>().single;
     expect(theme.themes.map((t) => t.name), ['Hell', 'Dunkel']);
     expect(
       theme.themes.first.data.colorScheme.primary,

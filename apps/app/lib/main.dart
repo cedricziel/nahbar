@@ -1,6 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as sdk;
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'api_client.dart';
@@ -59,9 +59,9 @@ class NahbarApp extends StatelessWidget {
       locale: const Locale('de', 'DE'),
       supportedLocales: const [Locale('de', 'DE')],
       localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        sdk.GlobalMaterialLocalizations.delegate,
+        sdk.GlobalWidgetsLocalizations.delegate,
+        sdk.GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: appRouter,
       builder: (context, child) => DarkThemeScope(

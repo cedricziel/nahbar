@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as sdk;
 
 import 'buttons.dart';
 import 'models.dart';
@@ -295,7 +295,7 @@ Widget _germanPicker(BuildContext context, Widget? child) =>
     Localizations.override(
       context: context,
       locale: const Locale('de', 'DE'),
-      delegates: GlobalMaterialLocalizations.delegates,
+      delegates: sdk.GlobalMaterialLocalizations.delegates,
       child: child,
     );
 

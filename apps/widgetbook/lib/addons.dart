@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as sdk;
 import 'package:nahbar/theme.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 const catalogLocale = Locale('de', 'DE');
 
 const catalogLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
-  GlobalMaterialLocalizations.delegate,
-  GlobalWidgetsLocalizations.delegate,
-  GlobalCupertinoLocalizations.delegate,
+  sdk.GlobalMaterialLocalizations.delegate,
+  sdk.GlobalWidgetsLocalizations.delegate,
+  sdk.GlobalCupertinoLocalizations.delegate,
 ];
 
 /// Viewport widths of the house rule for widget tests (320 and 1280 px) and
@@ -44,7 +44,19 @@ final catalogThemes = <WidgetbookTheme<ThemeData>>[
 ];
 
 List<WidgetbookAddon> catalogAddons() => [
-  MaterialThemeAddon(themes: catalogThemes),
+  ThemeAddon<ThemeData>(
+    themes: catalogThemes,
+    themeBuilder: (context, theme, child) => Theme(
+      data: theme,
+      child: ColoredBox(
+        color: theme.scaffoldBackgroundColor,
+        child: DefaultTextStyle(
+          style: theme.textTheme.bodyMedium!,
+          child: child,
+        ),
+      ),
+    ),
+  ),
   ViewportAddon(catalogViewports),
   TextScaleAddon(initialScale: 1.0, min: 1.0, max: 2.0, divisions: 10),
   LocalizationAddon(
