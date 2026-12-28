@@ -3,6 +3,7 @@ import 'package:widgetbook/widgetbook.dart';
 import 'use_case.dart';
 import 'use_cases/assignment_choice/assignment_choice.dart';
 import 'use_cases/buttons/app_button.dart';
+import 'use_cases/chat_rooms/chat_rooms.dart';
 import 'use_cases/care_slot_list/care_slot_list.dart';
 import 'use_cases/date_time_fields/date_field.dart';
 import 'use_cases/date_time_fields/time_field.dart';
@@ -114,6 +115,7 @@ final List<WidgetbookNode> catalog = [
   home('day_review_table.dart', [sollIstTable()]),
   home('utilization_chart.dart', [utilizationChart()]),
   home('year_planner.dart', [yearPlanner()]),
+  home('chat_rooms.dart', [chatRoomList(), chatRoomEntry()]),
   home('planning_board.dart', [
     planningBoard(),
     planningBoardList(),

@@ -299,6 +299,7 @@ const _componentHomes = [
   'lib/date_time_fields.dart',
   'lib/filter_bar.dart',
   'lib/editable_list.dart',
+  'lib/chat_rooms.dart',
 ];
 
 int _count(_Rule rule) {
