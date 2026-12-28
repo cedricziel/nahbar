@@ -12,18 +12,34 @@ WidgetbookComponent chatComposer() => component('ChatComposer', [
     'ohne Einsatzverweis',
     (context) => _composer(context, visits: false),
   ),
+  useCase('mit Entwurf', (context) => _composer(context, draft: _draft)),
   useCase('archiviert', (context) => _composer(context, archived: true)),
 ]);
+
+final _draft = ChatDraft(
+  text: '@Nicole Hartmann magst du kurz draufschauen?',
+  mentions: const [
+    ChatMention(
+      personId: 'e-nicole',
+      name: 'Nicole Hartmann',
+      start: 0,
+      end: 16,
+    ),
+  ],
+  visit: fixtureVisit,
+);
 
 Widget _composer(
   BuildContext context, {
   bool visits = true,
   bool archived = false,
+  ChatDraft? draft,
 }) => ChatComposer(
   hint: 'Nachricht an Frühdienst',
   members: const [chatPetra, chatNicole, chatThomas, chatAylin, chatFatima],
   loadVisits: visits ? () async => [fixtureVisit, fixtureClientVisit] : null,
   archived: archived,
+  initialDraft: draft,
   onSend: (ChatDraft draft) => tapped(context, 'Gesendet: ${draft.text}')(),
 );
 

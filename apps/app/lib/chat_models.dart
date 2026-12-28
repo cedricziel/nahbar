@@ -177,13 +177,13 @@ class ChatMessageView extends ChatEntry {
   final ChatDeletion? deletion;
 }
 
-/// What a person wrote and wants to send. [mentions] are the members named in
-/// [text], each once.
+/// What a person has written. [mentions] says who is named where in [text], in
+/// the order of the text; one person may be named more than once.
 class ChatDraft {
   const ChatDraft({required this.text, this.mentions = const [], this.visit});
 
   final String text;
-  final List<ChatPerson> mentions;
+  final List<ChatMention> mentions;
   final ChatVisitView? visit;
 }
 

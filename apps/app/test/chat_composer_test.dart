@@ -42,6 +42,47 @@ Widget _composer({
   ),
 );
 
+const _namesakes = [
+  ChatPerson(id: 'pdl', name: 'Petra Lindner', role: 'PDL'),
+  ChatPerson(id: 'bk', name: 'Petra Lindner', role: 'Betreuung'),
+];
+
+/// Who a draft mentions, and the text at each place.
+List<(String, String)> _named(ChatDraft draft) => [
+  for (final mention in draft.mentions)
+    (mention.personId, draft.text.substring(mention.start, mention.end)),
+];
+
+/// Types [text] where the cursor stands, as a keyboard does.
+Future<void> _type(WidgetTester tester, String text, {int? from, int? to}) {
+  final controller = tester
+      .widget<TextField>(find.byType(TextField))
+      .controller!;
+  final start = from ?? controller.selection.start;
+  final end = to ?? from ?? controller.selection.end;
+  tester.testTextInput.updateEditingValue(
+    TextEditingValue(
+      text: controller.text.replaceRange(start, end, text),
+      selection: TextSelection.collapsed(offset: start + text.length),
+    ),
+  );
+  return tester.pump();
+}
+
+/// Puts the cursor at [offset].
+Future<void> _cursor(WidgetTester tester, int offset, [int? extent]) {
+  tester.widget<TextField>(find.byType(TextField)).controller!.selection =
+      TextSelection(baseOffset: offset, extentOffset: extent ?? offset);
+  return tester.pump();
+}
+
+/// Picks the namesake of [role] for the „@“ at the cursor.
+Future<void> _pickNamesake(WidgetTester tester, String role) async {
+  await _type(tester, '@pet');
+  await tester.tap(find.text(role));
+  await tester.pump();
+}
+
 String _text(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
@@ -154,7 +195,7 @@ void main() {
     expect(_text(tester), 'Danke @Petra Lindner ');
     expect(find.text('Peter Neumann'), findsNothing);
     await tester.tap(find.byTooltip('Senden'));
-    expect(sent.single.mentions.map((p) => p.id), ['pl']);
+    expect(_named(sent.single), [('pl', '@Petra Lindner')]);
   });
 
   testWidgets(
@@ -216,7 +257,190 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.byTooltip('Senden'));
-    expect(sent.single.mentions.map((p) => p.id), ['ab']);
+    expect(_named(sent.single), [('ab', '@Anna Berger')]);
+  });
+
+  Future<List<ChatDraft>> namesakes(WidgetTester tester) async {
+    final sent = <ChatDraft>[];
+    await pumpChat(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: ChatComposer(
+          hint: 'Nachricht',
+          members: _namesakes,
+          onSend: sent.add,
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    return sent;
+  }
+
+  testWidgets('a deleted mention leaves no trace of its person', (
+    tester,
+  ) async {
+    final sent = await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    await _type(tester, '', from: 0, to: _text(tester).length);
+    await _pickNamesake(tester, 'Betreuung');
+    await tester.tap(find.byTooltip('Senden'));
+    expect(_named(sent.single), [('bk', '@Petra Lindner')]);
+  });
+
+  testWidgets('keeps two of one name apart through edits', (tester) async {
+    final sent = await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    await _type(tester, 'und ');
+    await _pickNamesake(tester, 'Betreuung');
+    await _type(tester, 'Hallo ', from: 0);
+    await tester.tap(find.byTooltip('Senden'));
+    final draft = sent.single;
+    expect(draft.text, 'Hallo @Petra Lindner und @Petra Lindner');
+    expect(_named(draft), [
+      ('pdl', '@Petra Lindner'),
+      ('bk', '@Petra Lindner'),
+    ]);
+    expect(draft.mentions.map((m) => m.start), [6, 25]);
+  });
+
+  testWidgets('deleting the first of two keeps the second person', (
+    tester,
+  ) async {
+    final sent = await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    await _pickNamesake(tester, 'Betreuung');
+    await _type(tester, '', from: 0, to: '@Petra Lindner '.length);
+    await tester.tap(find.byTooltip('Senden'));
+    expect(_named(sent.single), [('bk', '@Petra Lindner')]);
+  });
+
+  testWidgets('a changed or merely typed namesake mentions nobody', (
+    tester,
+  ) async {
+    final sent = await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    await _type(tester, 'x', from: 4);
+    await _type(tester, '@Petra Lindner', from: _text(tester).length);
+    await tester.tap(find.byTooltip('Senden'));
+    expect(sent.single.mentions, isEmpty);
+  });
+
+  testWidgets(
+    'the cursor inside a mention offers no names',
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      final sent = <ChatDraft>[];
+      await pumpChat(tester, _composer(onSend: sent.add));
+      await tester.enterText(
+        find.byType(TextField),
+        'Hallo @Petra Lindner bitte',
+      );
+      // After „@Pet“, after „@Petra“ and after „@Petra “.
+      for (final offset in [10, 12, 13]) {
+        await _cursor(tester, offset);
+        expect(find.text('Petra Lindner'), findsNothing, reason: '$offset');
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(sent.single.text, 'Hallo @Petra Lindner bitte');
+    },
+  );
+
+  testWidgets(
+    'a held Enter neither sends after picking nor sends twice',
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      final sent = <ChatDraft>[];
+      await pumpChat(tester, _composer(onSend: sent.add));
+      await tester.enterText(find.byType(TextField), '@pet');
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(_text(tester), '@Petra Lindner ');
+      expect(sent, isEmpty);
+    },
+  );
+
+  testWidgets('the mention button keeps the selected text', (tester) async {
+    await pumpChat(tester, _composer());
+    await tester.enterText(find.byType(TextField), 'Hallo Welt');
+    await _cursor(tester, 6, 10);
+    await tester.tap(find.byTooltip('Person erwähnen'));
+    await tester.pump();
+    expect(_text(tester), 'Hallo Welt @');
+  });
+
+  testWidgets('takes up a draft and reports what changes', (tester) async {
+    final drafts = <ChatDraft>[];
+    final sent = <ChatDraft>[];
+    Widget composer(ChatDraft? initial) => Align(
+      alignment: Alignment.bottomCenter,
+      child: ChatComposer(
+        key: UniqueKey(),
+        hint: 'Nachricht',
+        members: _namesakes,
+        initialDraft: initial,
+        onChanged: drafts.add,
+        onSend: sent.add,
+      ),
+    );
+    await pumpChat(tester, composer(null));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await _pickNamesake(tester, 'Betreuung');
+    expect(drafts.last.text, '@Petra Lindner ');
+    expect(drafts.last.mentions.single.personId, 'bk');
+
+    // Another room and back.
+    await pumpChat(tester, composer(drafts.last));
+    expect(_text(tester), '@Petra Lindner ');
+    await tester.tap(find.byTooltip('Senden'));
+    await tester.pump();
+    expect(_named(sent.single), [('bk', '@Petra Lindner')]);
+    expect(drafts.last.text, isEmpty);
+    expect(drafts.last.mentions, isEmpty);
+  });
+
+  testWidgets('a draft keeps its linked visit', (tester) async {
+    final drafts = <ChatDraft>[];
+    await pumpChat(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: ChatComposer(
+          hint: 'Nachricht',
+          initialDraft: ChatDraft(text: 'Wer kann?', visit: _visit),
+          onChanged: drafts.add,
+          onSend: (_) {},
+        ),
+      ),
+    );
+    expect(find.byType(ChatVisitCard), findsOneWidget);
+    await tester.tap(find.byTooltip('Einsatzverweis entfernen'));
+    await tester.pump();
+    expect(drafts.last.visit, isNull);
+    expect(drafts.last.text, 'Wer kann?');
+  });
+
+  testWidgets('says why it locks while a message is being written', (
+    tester,
+  ) async {
+    await pumpChat(tester, _composer());
+    await tester.enterText(find.byType(TextField), 'Noch was');
+    await pumpChat(tester, _composer(archived: true));
+    await tester.pumpAndSettle();
+    final why = find.text(
+      'Dieser Raum ist archiviert. Der Verlauf bleibt lesbar.',
+    );
+    expect(why, findsOneWidget);
+    // Its own line: a hint would be hidden behind what was typed.
+    expect(
+      find.ancestor(of: why, matching: find.byType(TextField)),
+      findsNothing,
+    );
   });
 
   testWidgets('inserts an emoji', (tester) async {
@@ -224,7 +448,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Danke ');
     await tester.tap(find.byTooltip('Emoji einfügen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('🙌'));
+    await tester.tap(find.byTooltip('Erhobene Hände'));
     await tester.pumpAndSettle();
     expect(_text(tester), 'Danke 🙌');
   });
