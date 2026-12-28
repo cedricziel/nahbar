@@ -318,6 +318,9 @@ func (in Input) quarterOf(m YM, rows []MonthRow) *Quarter {
 	for _, row := range rows[:first] {
 		q.LapsedCents += row.AccruedCents - row.fromYear()
 	}
+	if m < Of(in.Start) {
+		return q
+	}
 	q.AvailableCents = q.Cents
 	for _, row := range rows[first : cutoff+1] {
 		q.AvailableCents -= row.fromYear()

@@ -125,3 +125,18 @@ func TestPredictLeavesAReleasedOverrunOfAPastQuarterAside(t *testing.T) {
 		t.Fatalf("forecast = %+v", f)
 	}
 }
+
+func TestPredictNamesTheDeliveredVisitThatOverdrawsAQuarter(t *testing.T) {
+	delivered := dated(20000, "2027-01-12", "2027-01-26")
+	for name, planned := range map[string][]Dated{
+		"nothing planned":            nil,
+		"planned in a later quarter": dated(10000, "2027-04-06"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := Predict(reformed("2027-01-01"), 2027, delivered, planned)
+			if f.RestCents != -700 || f.ExhaustedOn != "2027-01-26" || f.DeliveredCents != 40000 {
+				t.Fatalf("forecast = %+v", f)
+			}
+		})
+	}
+}

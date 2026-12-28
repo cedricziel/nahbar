@@ -339,3 +339,13 @@ func TestRatesByCareLevel(t *testing.T) {
 		t.Errorf("a later entry of the same date must win, got %d", got)
 	}
 }
+
+func TestTheQuarterIsNotAvailableBeforeTheContractStarts(t *testing.T) {
+	in := reformed("2027-02-15")
+	for asOf, want := range map[string]int{"2027-01-20": 0, "2027-02-15": 26200} {
+		a := Compute(in, 2027, day(asOf))
+		if a.AvailableCents != want || a.Quarter.AvailableCents != want {
+			t.Errorf("%s: available = %d, quarter = %+v, want %d", asOf, a.AvailableCents, *a.Quarter, want)
+		}
+	}
+}

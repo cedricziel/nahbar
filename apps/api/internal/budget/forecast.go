@@ -26,7 +26,8 @@ type Forecast struct {
 	// RestCents is what is left on 31 December, negative when delivered and
 	// planned visits overdraw the year or one of its quarters.
 	RestCents int `json:"restCents"`
-	// ExhaustedOn is the day of the planned visit that overdraws the year or its quarter.
+	// ExhaustedOn is the day of the planned visit that overdraws the year, or of
+	// the first delivered or planned visit that overdraws its quarter.
 	ExhaustedOn string `json:"exhaustedOn,omitempty"`
 }
 
@@ -50,24 +51,41 @@ func Predict(in Input, year int, delivered, planned []Dated) Forecast {
 	}
 	f.EntitlementCents, f.RestCents = in.yearPool(year, carry, extra)
 
-	limit := 0
-	if in.quarterly(year) {
-		// An overdrawn quarter says nothing about the visits of later ones.
-		limit = min(0, f.RestCents)
-	}
-	planned = append([]Dated(nil), planned...)
-	sort.SliceStable(planned, func(i, j int) bool { return planned[i].Day.Before(planned[j].Day) })
+	planned = byDay(planned)
 	for _, d := range planned {
 		extra[Of(d.Day)] += d.Cents
 		f.PlannedCents += d.Cents
-		if f.ExhaustedOn == "" {
-			if _, rest := in.yearPool(year, carry, extra); rest < limit {
+		if f.ExhaustedOn == "" && !in.quarterly(year) {
+			if _, rest := in.yearPool(year, carry, extra); rest < 0 {
 				f.ExhaustedOn = d.Day.Format("2006-01-02")
 			}
 		}
 	}
+	if in.quarterly(year) {
+		f.ExhaustedOn = in.quarterExhaustedOn(year, carry, byDay(append(delivered[:len(delivered):len(delivered)], planned...)))
+	}
 	f.EntitlementCents, f.RestCents = in.yearPool(year, carry, extra)
 	return f
+}
+
+func byDay(visits []Dated) []Dated {
+	out := append([]Dated(nil), visits...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Day.Before(out[j].Day) })
+	return out
+}
+
+// quarterExhaustedOn is the day of the first of the visits, in order of day,
+// that overdraws its quarter. Delivered visits count too: no later visit of
+// another quarter would show their overrun.
+func (in Input) quarterExhaustedOn(year, carry int, visits []Dated) string {
+	extra := map[YM]int{}
+	for _, d := range visits {
+		extra[Of(d.Day)] += d.Cents
+		if _, rest := in.quarterPools(year, carry, extra); rest < 0 {
+			return d.Day.Format("2006-01-02")
+		}
+	}
+	return ""
 }
 
 // yearPool runs year as one pool with extra added to its use. The carry-over
