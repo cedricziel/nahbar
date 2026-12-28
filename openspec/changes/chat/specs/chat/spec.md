@@ -199,6 +199,16 @@ Das System SHALL das Löschen nur Zugängen mit der Berechtigung, Nachrichten zu
 - **WHEN** Admin nach dem Löschen das Änderungsprotokoll einsieht
 - **THEN** steht dort die Löschung, aber nicht der Text der Nachricht
 
+### Requirement: Räume im Änderungsprotokoll
+
+Änderungsprotokoll, Verlauf, Versionen, Versionsvergleich und die zugehörigen Werkzeuge MUST Personen, die nicht Mitglied eines Raums sind, nicht mehr über ihn zeigen als die Raumliste. Für sie MUST ein Eintrag zum Raum nur Name, Art und Archivstatus enthalten und MUST NOT Zweck, Rollen oder ausgewählte Personen; Einträge zu den ausgewählten Personen MUST fehlen. Von Nachrichten MUST für sie nur die Löschung erscheinen, mit Raum, löschender Person und Zeitpunkt, ohne Verfasser:in und Text; Anlegen und Ändern MUST fehlen. Mitglieder, die das Änderungsprotokoll lesen dürfen, SHALL die Einträge ihrer Räume sehen, ohne den Text der Nachrichten. Bei ausgeschaltetem Modul `chat` gilt dafür niemand als Mitglied. Wer einen Raum stummgeschaltet, gelesen oder geöffnet hat, MUST NOT dort erscheinen, auch nicht für Mitglieder.
+
+#### Scenario: Änderungsprotokoll ohne Mitgliedschaft
+
+- **GIVEN** ein Raum mit ausgewählten Personen, in dem Admin nicht Mitglied ist
+- **WHEN** Admin das Änderungsprotokoll, den Verlauf des Raums und dessen Versionen abruft
+- **THEN** stehen dort Name, Art und Archivstatus, aber weder Zweck noch ausgewählte Personen noch wer dort wann geschrieben hat
+
 ### Requirement: Aufbewahrung und Betroffenenrechte
 
 Das System MUST Nachrichten standardmäßig unbefristet aufbewahren. Zugänge, die Aufbewahrungsfristen des Mandanten ändern dürfen, SHALL stattdessen eine Frist einstellen können, nach der Nachrichten samt Antworten endgültig gelöscht werden. Die Frist zählt ab der jüngsten Nachricht einer Unterhaltung. Zugänge mit der Berechtigung für Datenschutz SHALL Nachrichten in allen Räumen des Mandanten nach Text durchsuchen und Treffer löschen können, auch ohne Mitgliedschaft. Die Suche MUST mindestens drei Zeichen und die Angabe des Anlasses verlangen. Das Protokoll MUST Person, Zeitpunkt, Anlass und Trefferzahl nennen, aber nicht den Suchbegriff. Suche, Löschen und Datenauskunft MUST auch bei ausgeschaltetem Modul `chat` möglich sein. Die Datenauskunft einer Mitarbeiterin MUST ihre eigenen Nachrichten enthalten, aber nicht die Nachrichten anderer; vor der Herausgabe MUST das System auf mögliche Angaben Dritter hinweisen. Bei der Auskunft über eine Kundin MUST es die Suche im Chat anbieten. Wird eine Mitarbeiterin gelöscht, archiviert oder anonymisiert, MUST ihr Name an ihren Nachrichten und Erwähnungen durch ein Pseudonym ersetzt werden. Für Zugänge des Personals ohne Mitarbeiterdatensatz MUST dasselbe gelten. Vor dem Löschen oder Archivieren einer Kundin oder eines Kunden MUST das System auf mögliche Nachrichten im Chat hinweisen und die Suche nach dem Namen anbieten.

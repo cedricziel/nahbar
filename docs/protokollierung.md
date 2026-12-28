@@ -21,6 +21,7 @@ Es gibt drei Protokolle, die alle derselben Anfrage-ID folgen:
 - Die Tabelle braucht eine Spalte `id` vom Typ `uuid`, sonst schlägt das `CREATE TABLE` mit einer Meldung fehl, die auf `history_exempt_tables` hinweist.
 - Der Name der Entität, die Ausschlüsse und die Berechtigung bleiben so, wie die Migration sie festlegt. Der Trigger ergänzt sie nur.
 - Das Anlegen des Triggers braucht ein Superuser-Recht. Fehlt es, bricht die Migration laut ab, statt still ohne Verlauf weiterzulaufen.
+- Chat-Räume: Wer in einem Raum nicht Mitglied ist, sieht im Änderungsprotokoll vom Raum nur Name, Art und Archivstatus und von seinen Nachrichten nur die Löschung (`internal/api/chat_history.go`). Vorgänge von Chat-Routen ohne eigenen Namen, etwa das Stummschalten, und `viewedBy` eines Chat-Datensatzes zeigt der Verlauf niemandem. Ein neues Feld des Raums bleibt für Außenstehende verborgen, bis es dort freigegeben wird.
 
 ## Akteur
 

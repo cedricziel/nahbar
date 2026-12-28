@@ -134,7 +134,7 @@ func parseChangeFilter(get func(string) string) (changeFilter, string) {
 // entries. Those are business events and data changes that belong to no event.
 // With filters, an event is listed when it matches itself or one of its data
 // changes does, so filtering for invoice lines finds the event that caused them.
-func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *string) (string, []any) {
+func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *string, chatRooms []string) (string, []any) {
 	args := []any{tenantID}
 	arg := func(v any) string {
 		args = append(args, v)
@@ -186,20 +186,21 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *stri
 		cursorEvent, cursorChange = " AND a.seq < "+p, " AND c.seq < "+p
 	}
 	changeWhere, eventWhere := "", "true"
-	hideWages := ""
+	rooms := arg(chatRooms)
+	reach := " AND " + chatChangeReach("{c}", rooms)
 	for _, entity := range hidden {
-		hideWages += " AND {c}.entity <> '" + entity + "'"
+		reach += " AND {c}.entity <> '" + entity + "'"
 	}
 	if wageTeam != nil {
-		hideWages += " AND " + wageReachCond("{c}", arg(*wageTeam))
+		reach += " AND " + wageReachCond("{c}", arg(*wageTeam))
 	}
 	if len(change) > 0 {
-		conds := strings.Join(change, " AND ") + hideWages
+		conds := strings.Join(change, " AND ") + reach
 		changeWhere = " AND " + strings.ReplaceAll(conds, "{c}", "c")
 		eventWhere = "(" + strings.Join(event, " AND ") + " OR EXISTS (SELECT 1 FROM entity_changes c2 WHERE c2.tenant_id = a.tenant_id AND c2.tx_id = a.tx_id AND " +
 			strings.ReplaceAll(conds, "{c}", "c2") + "))"
 	} else {
-		changeWhere = strings.ReplaceAll(hideWages, "{c}", "c")
+		changeWhere = strings.ReplaceAll(reach, "{c}", "c")
 	}
 	for _, entity := range hidden {
 		eventWhere = "a.entity <> '" + entity + "' AND " + eventWhere
@@ -207,6 +208,7 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *stri
 	if wageTeam != nil {
 		eventWhere = "(a.entity <> '" + wageEntity + "' OR " + wageEventReach(arg(*wageTeam)) + ") AND " + eventWhere
 	}
+	eventWhere = chatEventReach("a", rooms) + " AND " + eventWhere
 	return `
 		SELECT kind, seq FROM (
 			SELECT 'event' AS kind, a.seq FROM audit_log a
@@ -214,7 +216,8 @@ func (f changeFilter) feedQuery(tenantID string, hidden []string, wageTeam *stri
 			UNION ALL
 			SELECT 'change', c.seq FROM entity_changes c
 			WHERE c.tenant_id = $1` + changeWhere + cursorChange + `
-			  AND NOT EXISTS (SELECT 1 FROM audit_log a2 WHERE a2.tenant_id = c.tenant_id AND a2.tx_id = c.tx_id)
+			  AND NOT EXISTS (SELECT 1 FROM audit_log a2 WHERE a2.tenant_id = c.tenant_id AND a2.tx_id = c.tx_id
+				AND ` + chatEventReach("a2", rooms) + `)
 		) page ORDER BY seq DESC LIMIT ` + strconv.Itoa(f.limit+1), args
 }
 
@@ -232,6 +235,10 @@ type changeReader struct {
 	// documents does the same for the documents of an employee, which only
 	// personalakte.lesen may see.
 	documents bool
+	// chatUser is the login whose chat rooms the reader sees in full, "" for
+	// none. chatRooms are those rooms, loaded by withChatRooms.
+	chatUser  string
+	chatRooms []string
 }
 
 // wageEntity is the history entity of the wage entries.
@@ -300,7 +307,11 @@ func (cr changeReader) hidden() []string {
 
 // feed returns one page of the change log and the cursor of the next page.
 func (cr changeReader) feed(f changeFilter) ([]any, *string, error) {
-	query, args := f.feedQuery(cr.tenantID, cr.hidden(), cr.wageTeam)
+	cr, err := cr.withChatRooms()
+	if err != nil {
+		return nil, nil, err
+	}
+	query, args := f.feedQuery(cr.tenantID, cr.hidden(), cr.wageTeam, cr.chatRooms)
 	rows, err := cr.q.Query(cr.ctx, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -361,22 +372,27 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 	if len(seqs) == 0 {
 		return out, nil
 	}
+	member := chatEventMember("a", "$3")
 	rows, err := cr.q.Query(cr.ctx, `
-		SELECT a.seq, a.tx_id::text, a.created_at, a.action, a.entity, a.entity_id::text,
+		SELECT `+member+`, a.seq, a.tx_id::text, a.created_at, a.action, a.entity, a.entity_id::text,
 		       a.user_id::text, u.name, a.api_key_id::text, a.channel, a.request_id,
 		       CASE WHEN a.action LIKE 'assistant.%' THEN jsonb_build_object('tool', a.before -> 'tool') ELSE a.before END,
 		       CASE WHEN a.action LIKE 'assistant.%' THEN NULL ELSE a.after END
 		FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
-		WHERE a.tenant_id = $1 AND a.seq = ANY($2)`, cr.tenantID, seqs)
+		WHERE a.tenant_id = $1 AND a.seq = ANY($2)`, cr.tenantID, seqs, cr.chatRooms)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		e := &feedEvent{Kind: "event", Changes: []changeEntry{}}
-		if err := rows.Scan(&e.Seq, &e.TxID, &e.At, &e.Action, &e.Entity, &e.EntityID, &e.ActorUserID, &e.ActorName,
+		var inRoom bool
+		if err := rows.Scan(&inRoom, &e.Seq, &e.TxID, &e.At, &e.Action, &e.Entity, &e.EntityID, &e.ActorUserID, &e.ActorName,
 			&e.APIKeyID, &e.Channel, &e.RequestID, &e.Before, &e.After); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if !inRoom {
+			redactEvent(e)
 		}
 		out[e.Seq] = e
 	}
@@ -386,16 +402,17 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 	}
 
 	// A transaction can write several events, a tool call for one. Its changes
-	// belong to the first of them, so each change is read together with the seq
+	// belong to the first of them the reader may see, so each change is read together with the seq
 	// of that event and kept only where the event is on this page.
-	reach, args := "true", []any{cr.tenantID, seqs, append([]string{}, cr.hidden()...)}
+	args := []any{cr.tenantID, seqs, append([]string{}, cr.hidden()...), cr.chatRooms}
+	reach, visible := chatChangeReach("c", "$4"), chatEventReach("a", "$4")
 	if cr.wageTeam != nil {
-		reach, args = wageReachCond("c", "$4"), append(args, *cr.wageTeam)
+		reach, args = reach+" AND "+wageReachCond("c", "$5"), append(args, *cr.wageTeam)
 	}
 	grouped, err := cr.q.Query(cr.ctx, `
 		SELECT `+changeColumns+`, count(*) OVER (PARTITION BY c.tx_id), row_number() OVER (PARTITION BY c.tx_id ORDER BY c.seq), first.seq
 		FROM entity_changes c
-		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id) first
+		CROSS JOIN LATERAL (SELECT min(a.seq) AS seq FROM audit_log a WHERE a.tenant_id = $1 AND a.tx_id = c.tx_id AND `+visible+`) first
 		WHERE c.tenant_id = $1 AND first.seq = ANY($2)
 		  AND c.tx_id IN (SELECT tx_id FROM audit_log WHERE tenant_id = $1 AND seq = ANY($2))
 		  AND c.entity <> ALL($3::text[]) AND `+reach+`
@@ -411,6 +428,7 @@ func (cr changeReader) events(seqs []int64) (map[int64]*feedEvent, error) {
 		if err != nil {
 			return nil, err
 		}
+		cr.redactChange(&c)
 		e := out[owner]
 		e.ChangesTotal = total
 		if rank <= maxGroupedChanges {
@@ -436,6 +454,7 @@ func (cr changeReader) changes(seqs []int64) (map[int64]changeEntry, error) {
 		if err != nil {
 			return nil, err
 		}
+		cr.redactChange(&c)
 		out[c.Seq] = c
 	}
 	return out, rows.Err()
@@ -453,9 +472,17 @@ func (cr changeReader) history(entity, id string) (map[string]any, error) {
 	if err := cr.requireWageReach(entity, id); err != nil {
 		return nil, err
 	}
+	if !isChatEntity(entity) {
+		cr.chatUser = ""
+	}
+	cr, err := cr.withChatRooms()
+	if err != nil {
+		return nil, err
+	}
 	rows, err := cr.q.Query(cr.ctx, `SELECT `+changeColumns+` FROM entity_changes c
-		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 ORDER BY c.version DESC`,
-		cr.tenantID, entity, id)
+		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 AND `+chatChangeReach("c", "$4")+`
+		ORDER BY c.version DESC`,
+		cr.tenantID, entity, id, cr.chatRooms)
 	if err != nil {
 		return nil, err
 	}
@@ -466,6 +493,7 @@ func (cr changeReader) history(entity, id string) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		cr.redactChange(&c)
 		versions = append(versions, c)
 	}
 	if rows.Err() != nil {
@@ -474,9 +502,12 @@ func (cr changeReader) history(entity, id string) (map[string]any, error) {
 	if len(versions) == 0 {
 		return nil, pgx.ErrNoRows
 	}
-	viewers, err := cr.viewedBy(id)
-	if err != nil {
-		return nil, err
+	// Who opened a room or a message would show who is in it and what they read.
+	viewers := []viewer{}
+	if !isChatEntity(entity) {
+		if viewers, err = cr.viewedBy(id); err != nil {
+			return nil, err
+		}
 	}
 	first := versions[len(versions)-1]
 	return map[string]any{
@@ -500,13 +531,21 @@ func (cr changeReader) version(entity, id string, version int) (versionDetail, e
 	if err := cr.requireWageReach(entity, id); err != nil {
 		return d, err
 	}
-	var before, after []byte
-	c, err := scanChangeEntry(cr.q.QueryRow(cr.ctx, `SELECT `+changeColumns+`, c.before, c.after FROM entity_changes c
-		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 AND c.version = $4`,
-		cr.tenantID, entity, id, version), &before, &after)
+	if !isChatEntity(entity) {
+		cr.chatUser = ""
+	}
+	cr, err := cr.withChatRooms()
 	if err != nil {
 		return d, err
 	}
+	var before, after []byte
+	c, err := scanChangeEntry(cr.q.QueryRow(cr.ctx, `SELECT `+changeColumns+`, c.before, c.after FROM entity_changes c
+		WHERE c.tenant_id = $1 AND c.entity = $2 AND c.entity_id = $3 AND c.version = $4 AND `+chatChangeReach("c", "$5"),
+		cr.tenantID, entity, id, version, cr.chatRooms), &before, &after)
+	if err != nil {
+		return d, err
+	}
+	cr.redactChange(&c)
 	d.changeEntry = c
 	if len(before) > 0 {
 		if err := json.Unmarshal(before, &d.PreviousState); err != nil {
@@ -518,6 +557,7 @@ func (cr changeReader) version(entity, id string, version int) (versionDetail, e
 			return d, err
 		}
 	}
+	cr.redactStates(&d)
 	return d, nil
 }
 
