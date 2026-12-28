@@ -393,13 +393,23 @@ class ClientContact {
     required this.phone,
     required this.email,
     required this.authorized,
+    this.street = '',
+    this.zip = '',
+    this.city = '',
   });
 
   final String name;
   final String relation;
   final String phone;
   final String email;
+  final String street;
+  final String zip;
+  final String city;
   final bool authorized;
+
+  /// The postal address on one line, empty when none is recorded.
+  String get address =>
+      [street, '$zip $city'.trim()].where((part) => part.isNotEmpty).join(', ');
 }
 
 /// One entry of an employee's wage history, amounts in cents.

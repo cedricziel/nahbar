@@ -28,24 +28,136 @@ Future<bool> showClientDialog(
 const birthDateFutureMessage =
     'Das Geburtsdatum darf nicht in der Zukunft liegen';
 
+/// A postal code and the place belonging to it, with the lookup between them.
+class _PostcodeDraft {
+  _PostcodeDraft(String? zip, String? city)
+    : zip = TextEditingController(text: zip),
+      city = TextEditingController(text: city);
+
+  final TextEditingController zip;
+  final TextEditingController city;
+
+  /// The places of the postal code last typed, from the API.
+  List<String> places = const [];
+
+  /// The place the dialog wrote into "Ort" itself; typed text is never
+  /// replaced, a place the dialog filled follows the next postal code.
+  String? filledCity;
+
+  bool _disposed = false;
+
+  Future<void> lookUp(String text, VoidCallback changed) async {
+    final plz = text.trim();
+    if (!RegExp(r'^\d{5}$').hasMatch(plz)) {
+      if (places.isNotEmpty) {
+        places = const [];
+        changed();
+      }
+      return;
+    }
+    List<String> found;
+    try {
+      found = await appState.postcodePlaces(plz);
+    } on ApiError {
+      found = const [];
+    }
+    if (_disposed || zip.text.trim() != plz) return;
+    places = found;
+    final current = city.text.trim();
+    if (found.length == 1 && (current.isEmpty || current == filledCity)) {
+      city.text = filledCity = found.single;
+    }
+    changed();
+  }
+
+  Widget zipField(String label, VoidCallback changed, {String? errorText}) =>
+      textField(
+        zip,
+        label,
+        errorText: errorText,
+        keyboard: TextInputType.number,
+        onChanged: (text) => lookUp(text, changed),
+      );
+
+  /// "Ort" with what the postal code says: a choice among several places, or
+  /// the one place when the typed one differs.
+  Widget placeField(String label, VoidCallback changed, {String? errorText}) {
+    final current = city.text.trim();
+    final fits = places.any((p) => p.toLowerCase() == current.toLowerCase());
+    void choose(String place) {
+      city.text = filledCity = place;
+      changed();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        textField(
+          city,
+          label,
+          errorText: errorText,
+          onChanged: (_) => changed(),
+        ),
+        if (places.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: SearchSelect<String>(
+              key: const Key('postcode-places'),
+              label: 'Ort zur Postleitzahl wählen',
+              value: fits
+                  ? places.firstWhere(
+                      (p) => p.toLowerCase() == current.toLowerCase(),
+                    )
+                  : null,
+              options: {for (final place in places) place: place},
+              onChanged: (place) {
+                if (place != null) choose(place);
+              },
+            ),
+          ),
+        if (places.length == 1 && current.isNotEmpty && !fits)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton.tertiary(
+              onPressed: () => choose(places.single),
+              label: 'Zur Postleitzahl gehört: ${places.single}',
+              size: ButtonSize.small,
+            ),
+          ),
+      ],
+    );
+  }
+
+  void dispose() {
+    _disposed = true;
+    zip.dispose();
+    city.dispose();
+  }
+}
+
 class _ContactDraft {
   _ContactDraft([ClientContact? contact])
     : name = TextEditingController(text: contact?.name),
       relation = TextEditingController(text: contact?.relation),
       phone = TextEditingController(text: contact?.phone),
       email = TextEditingController(text: contact?.email),
+      street = TextEditingController(text: contact?.street),
+      place = _PostcodeDraft(contact?.zip, contact?.city),
       authorized = contact?.authorized ?? false;
 
   final TextEditingController name;
   final TextEditingController relation;
   final TextEditingController phone;
   final TextEditingController email;
+  final TextEditingController street;
+  final _PostcodeDraft place;
   bool authorized;
 
   void dispose() {
-    for (final controller in [name, relation, phone, email]) {
+    for (final controller in [name, relation, phone, email, street]) {
       controller.dispose();
     }
+    place.dispose();
   }
 }
 
@@ -65,8 +177,10 @@ class _ClientDialogState extends State<ClientDialog>
   late final first = TextEditingController(text: widget.existing?.firstName);
   late final last = TextEditingController(text: widget.existing?.lastName);
   late final street = TextEditingController(text: widget.existing?.street);
-  late final zip = TextEditingController(text: widget.existing?.zip);
-  late final city = TextEditingController(text: widget.existing?.city);
+  late final place = _PostcodeDraft(
+    widget.existing?.zip,
+    widget.existing?.city,
+  );
   late final phone = TextEditingController(text: widget.existing?.phone);
   late final careHints = TextEditingController(
     text: widget.existing?.careHints,
@@ -108,79 +222,8 @@ class _ClientDialogState extends State<ClientDialog>
 
   bool get editing => widget.existing != null;
 
-  /// The places of the postal code last typed, from the API.
-  List<String> places = const [];
-
-  /// The place this dialog wrote into "Ort" itself; typed text is never
-  /// replaced, a place the dialog filled follows the next postal code.
-  String? filledCity;
-
-  Future<void> lookUpPlaces(String text) async {
-    final plz = text.trim();
-    if (!RegExp(r'^\d{5}$').hasMatch(plz)) {
-      if (places.isNotEmpty) setState(() => places = const []);
-      return;
-    }
-    List<String> found;
-    try {
-      found = await appState.postcodePlaces(plz);
-    } on ApiError {
-      found = const [];
-    }
-    if (!mounted || zip.text.trim() != plz) return;
-    setState(() {
-      places = found;
-      final current = city.text.trim();
-      if (found.length == 1 && (current.isEmpty || current == filledCity)) {
-        city.text = filledCity = found.single;
-      }
-    });
-  }
-
-  /// "Ort" with what the postal code says: a choice among several places, or
-  /// the one place when the typed one differs.
-  Widget placeField() {
-    final current = city.text.trim();
-    final fits = places.any((p) => p.toLowerCase() == current.toLowerCase());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        textField(
-          city,
-          'Ort',
-          errorText: fieldError('city'),
-          onChanged: (_) => setState(() {}),
-        ),
-        if (places.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: SearchSelect<String>(
-              key: const Key('postcode-places'),
-              label: 'Ort zur Postleitzahl wählen',
-              value: fits
-                  ? places.firstWhere(
-                      (p) => p.toLowerCase() == current.toLowerCase(),
-                    )
-                  : null,
-              options: {for (final place in places) place: place},
-              onChanged: (place) => setState(() {
-                if (place != null) city.text = filledCity = place;
-              }),
-            ),
-          ),
-        if (places.length == 1 && current.isNotEmpty && !fits)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton.tertiary(
-              onPressed: () => setState(() {
-                city.text = filledCity = places.single;
-              }),
-              label: 'Zur Postleitzahl gehört: ${places.single}',
-              size: ButtonSize.small,
-            ),
-          ),
-      ],
-    );
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -189,8 +232,6 @@ class _ClientDialogState extends State<ClientDialog>
       first,
       last,
       street,
-      zip,
-      city,
       phone,
       notes,
       careHints,
@@ -202,6 +243,7 @@ class _ClientDialogState extends State<ClientDialog>
     for (final contact in contacts) {
       contact.dispose();
     }
+    place.dispose();
     intake.dispose();
     careDemand.dispose();
     super.dispose();
@@ -272,8 +314,8 @@ class _ClientDialogState extends State<ClientDialog>
       birthDate: birthDate!,
       careLevel: careLevel,
       street: street.text.trim(),
-      zip: zip.text.trim(),
-      city: city.text.trim(),
+      zip: place.zip.text.trim(),
+      city: place.city.text.trim(),
       phone: phone.text.trim(),
       payer: payer?.name ?? '',
       payerId: payerId,
@@ -307,6 +349,9 @@ class _ClientDialogState extends State<ClientDialog>
             relation: contact.relation.text.trim(),
             phone: contact.phone.text.trim(),
             email: contact.email.text.trim(),
+            street: contact.street.text.trim(),
+            zip: contact.place.zip.text.trim(),
+            city: contact.place.city.text.trim(),
             authorized: contact.authorized,
           ),
       ],
@@ -378,20 +423,15 @@ class _ClientDialogState extends State<ClientDialog>
           'Straße und Hausnummer',
           errorText: fieldError('street'),
         ),
-        textField(
-          zip,
-          'Postleitzahl',
-          errorText: fieldError('zip'),
-          keyboard: TextInputType.number,
-          onChanged: lookUpPlaces,
-        ),
-        placeField(),
+        place.zipField('Postleitzahl', _refresh, errorText: fieldError('zip')),
+        place.placeField('Ort', _refresh, errorText: fieldError('city')),
         textField(
           phone,
           'Telefon',
           errorText: fieldError('phone'),
           keyboard: TextInputType.phone,
         ),
+        intake.billingEmailField(fieldError('billingEmail')),
         SearchSelect<String>(
           label: 'Kostenträger',
           value: payerId,
@@ -411,6 +451,7 @@ class _ClientDialogState extends State<ClientDialog>
           'Versichertennummer',
           errorText: fieldError('insuranceNumber'),
         ),
+        intake.insuranceKindField(_refresh, fieldError('insuranceKind')),
         if (assignment)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -485,7 +526,12 @@ class _ClientDialogState extends State<ClientDialog>
           ),
         // A client that exists keeps its demand on the client page.
         if (!editing)
-          ...careDemand.fields(context, () => setState(() {}), fieldError),
+          ...careDemand.fields(
+            context,
+            _refresh,
+            fieldError,
+            offerTwoCarers: false,
+          ),
         if (appState.can('klienten.bearbeiten')) ...[
           const Text('Vertretung', style: AppText.h3),
           SwitchListTile.adaptive(
@@ -514,7 +560,8 @@ class _ClientDialogState extends State<ClientDialog>
             draft: contacts[i],
             nameError: fieldError('contacts[$i].name'),
             emailError: fieldError('contacts[$i].email'),
-            onChanged: () => setState(() {}),
+            zipError: fieldError('contacts[$i].zip'),
+            onChanged: _refresh,
             onRemove: () => setState(() => contacts.removeAt(i).dispose()),
           ),
         Align(
@@ -558,6 +605,7 @@ class _ContactForm extends StatelessWidget {
     required this.onRemove,
     this.nameError,
     this.emailError,
+    this.zipError,
   });
 
   final _ContactDraft draft;
@@ -565,6 +613,7 @@ class _ContactForm extends StatelessWidget {
   final VoidCallback onRemove;
   final String? nameError;
   final String? emailError;
+  final String? zipError;
 
   @override
   Widget build(BuildContext context) {
@@ -590,6 +639,16 @@ class _ContactForm extends StatelessWidget {
               errorText: emailError,
               keyboard: TextInputType.emailAddress,
             ),
+            const SizedBox(height: 8),
+            textField(draft.street, 'Straße (optional)'),
+            const SizedBox(height: 8),
+            draft.place.zipField(
+              'PLZ (optional)',
+              onChanged,
+              errorText: zipError,
+            ),
+            const SizedBox(height: 8),
+            draft.place.placeField('Ort (optional)', onChanged),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Bevollmächtigt'),

@@ -543,9 +543,14 @@ class ClientDetailPage extends StatelessWidget {
                                 InfoRow(
                                   label:
                                       '${contact.name} · ${contact.relation}',
-                                  value: [contact.phone, contact.email]
-                                      .where((text) => text.isNotEmpty)
-                                      .join(' · '),
+                                  value:
+                                      [
+                                            contact.phone,
+                                            contact.email,
+                                            contact.address,
+                                          ]
+                                          .where((text) => text.isNotEmpty)
+                                          .join(' · '),
                                   icon: Icons.contact_phone_outlined,
                                 ),
                               if (client.careHints.isNotEmpty)
