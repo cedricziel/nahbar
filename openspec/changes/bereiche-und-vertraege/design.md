@@ -21,6 +21,8 @@ Das vorhandene Vertragsende und seine Vorschau auf den Dienstplan bleiben. Hinzu
 
 Die Verteilung folgt „Rollen & Sichtbarkeit“ der Skizze: Bankdaten sehen nur Verwaltung und Geschäftsführung, dazu der Admin. Eigene Rollen können die Rechte frei vergeben. Die Rechte an Verträgen gehören zum Modul `kern`, die am Zahlungsweg zum Modul `abrechnung`.
 
+Das vorhandene Recht `bankverbindung.lesen` passt hier nicht: Es zeigt das Konto des Betriebs, auch in Rollen ohne Zugang zu Bankdaten der Kunden.
+
 Den Status dürfen weiter Zugänge mit `klienten.bearbeiten` ändern.
 
 ## Datenschutz und Aufbewahrung
