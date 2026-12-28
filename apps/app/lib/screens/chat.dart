@@ -6,6 +6,7 @@ import '../access.dart';
 import '../app_state.dart';
 import '../buttons.dart';
 import '../chat_conversation_view.dart';
+import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
 import '../theme.dart';
@@ -81,9 +82,16 @@ class _ChatPageState extends State<ChatPage> {
     final coverRoom = !three && messageId != null;
     final showReplies = roomId != null && messageId != null;
 
+    final manages = appState.can('chatraeume.verwalten');
     final list = SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      child: _rooms(context, store, roomy: !two),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _rooms(context, store, roomy: !two),
+          ..._takeOvers(context, store, manages),
+        ],
+      ),
     );
 
     return Column(
@@ -98,9 +106,17 @@ class _ChatPageState extends State<ChatPage> {
               context.pageGutter,
               AppSpacing.md,
             ),
-            child: const PageHeader(
+            child: PageHeader(
               title: 'Chat',
               subtitle: 'Absprachen der Mitarbeitenden',
+              actions: [
+                if (manages)
+                  AppButton.primary(
+                    label: 'Neuer Raum',
+                    icon: Icons.add,
+                    onPressed: () => _newRoom(context, store),
+                  ),
+              ],
             ),
           ),
         Divider(height: 1, color: context.colors.border),
@@ -163,6 +179,47 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Future<void> _newRoom(BuildContext context, ChatStore store) async {
+    final id = await openNewRoom(context, store);
+    if (id != null && context.mounted) context.go(ChatPage.pathTo(id));
+  }
+
+  /// Rooms nobody can manage any more, which the person may join.
+  List<Widget> _takeOvers(
+    BuildContext context,
+    ChatStore store,
+    bool manages,
+  ) => [
+    for (final room in store.rooms ?? const <ChatRoom>[])
+      if (room.canTakeOver && manages)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
+          child: AppButton.secondary(
+            label: '„${room.name}“ übernehmen',
+            icon: Icons.person_add_alt,
+            onPressed: () => _takeOver(context, store, room),
+          ),
+        ),
+  ];
+
+  Future<void> _takeOver(
+    BuildContext context,
+    ChatStore store,
+    ChatRoom room,
+  ) async {
+    final confirmed = await confirmAction(
+      context,
+      title: '„${room.name}“ übernehmen?',
+      message:
+          'Du wirst Mitglied und siehst den bisherigen Verlauf. Die Übernahme '
+          'wird im Raum vermerkt.',
+      confirmLabel: 'Übernehmen',
+    );
+    if (!confirmed || !context.mounted) return;
+    final taken = await runApiAction(context, () => store.takeOver(room.id));
+    if (taken && context.mounted) context.go(ChatPage.pathTo(room.id));
+  }
+
   Widget _rooms(BuildContext context, ChatStore store, {required bool roomy}) {
     final rooms = store.rooms;
     if (rooms == null) {
@@ -196,6 +253,13 @@ class _ChatPageState extends State<ChatPage> {
           title: room?.name ?? 'Raum',
           subtitle: room?.purpose ?? '',
           onBack: back ? () => context.go(ChatPage.path) : null,
+          actions: room == null || !room.joined
+              ? null
+              : ChatRoomActions(
+                  store: store,
+                  room: room,
+                  canManage: appState.can('chatraeume.verwalten'),
+                ),
         ),
         Expanded(child: _conversation(context, store, roomId, null)),
       ],
@@ -264,12 +328,14 @@ class _PaneHeader extends StatelessWidget {
     required this.subtitle,
     this.onBack,
     this.onClose,
+    this.actions,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback? onBack;
   final VoidCallback? onClose;
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -303,6 +369,7 @@ class _PaneHeader extends StatelessWidget {
             ),
           ),
         ),
+        ?actions,
         if (onClose != null)
           AppIconButton(
             icon: Icons.close,

@@ -42,6 +42,8 @@ Büro-App: Seite `/chat` mit den Routen `/chat/:raum` und `/chat/:raum/:nachrich
 
 Die Abfrage eines geöffneten Raums holt die neuesten Einträge erneut, so viele wie angezeigt werden (50 bis 200), damit Reaktionen und Löschungen ankommen. Älteres ändert sich erst beim erneuten Öffnen. In der Raumliste steht vor der letzten Nachricht der Vorname. Zum Verknüpfen stehen die eigenen sichtbaren, veröffentlichten und nicht abgesagten Einsätze der letzten 7 und der nächsten 28 Tage zur Wahl. Die Demo ohne Server hat keinen Chat.
 
+Im Büro stehen Räume, die übernommen werden können, als Knöpfe unter der Raumliste. „Raum ändern“ ist der Dialog „Neuer Raum“ mit den bisherigen Angaben; bei „Allgemein“ lässt sich nur der Zweck ändern, und das Öffnen eines Raums für alle wird vorher bestätigt. Personen, die gerade nicht teilnehmen können, lassen sich direkt in der Mitgliederliste entfernen.
+
 ## Datenschutz und Aufbewahrung
 
 - Freitext ist nicht mit einer Kundin oder einem Kunden verknüpft. Berechtigte für Datenschutz brauchen deshalb eine Suche über alle Räume, die nur diesem Zweck dient und protokolliert wird.

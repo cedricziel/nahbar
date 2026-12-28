@@ -14,9 +14,13 @@ class ChatBackend {
   /// How many messages the room „Allgemein“ holds; the first links a visit.
   final int messages;
 
+  /// What was written, as `METHOD path` to the last body sent there.
+  final sent = <String, Object?>{};
+
   late final api = FakeApi((request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
+    if (request.method != 'GET') sent[key] = request.data;
     return switch (key) {
       'POST /auth/login' => {'token': 'token'},
       'GET /me' => {
@@ -37,10 +41,29 @@ class ChatBackend {
       },
       'GET /chat/rooms' => {
         'items': [
-          _room('a', 'Allgemein', unread: true, mentions: 1),
-          _room('f', 'Frühdienst'),
+          _room('a', 'Allgemein', unread: true, mentions: 1, general: true),
+          _room('f', 'Frühdienst', kind: 'personen'),
+          {
+            ..._room('x', 'Nachtdienst', kind: 'personen'),
+            'isMember': false,
+            'canTakeOver': true,
+          },
         ],
       },
+      'GET /chat/members' => {
+        'users': [
+          {'userId': 'u', 'name': 'Petra Weber', 'roleKeys': <String>[]},
+          {'userId': 'o', 'name': 'Thomas Berg', 'roleKeys': <String>[]},
+        ],
+        'roles': <Object>[],
+      },
+      'GET /chat/rooms/f/members' => {
+        'items': [
+          {'userId': 'u', 'name': 'Petra Weber'},
+          {'userId': 'i', 'name': 'Jonas Falk', 'inactive': true},
+        ],
+      },
+      'POST /chat/rooms' => _room('n', 'Spätdienst'),
       'GET /chat/rooms/a/messages' => {
         'items': [
           {
@@ -69,10 +92,13 @@ class ChatBackend {
     String name, {
     bool unread = false,
     int mentions = 0,
+    String kind = 'alle',
+    bool general = false,
   }) => {
     'id': id,
     'name': name,
-    'kind': 'alle',
+    'kind': kind,
+    'general': general,
     'memberCount': 4,
     'isMember': true,
     'unread': unread,
