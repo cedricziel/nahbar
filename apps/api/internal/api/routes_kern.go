@@ -105,6 +105,8 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/tenant", "", s.getTenant)
 	m.put("/tenant", "mandant.verwalten", s.updateTenant)
 	m.put("/tenant/retention", "mandant.verwalten", s.updateRetention)
+	m.get("/tenant/client-numbers", "mandant.verwalten", s.getClientNumbers)
+	m.put("/tenant/client-numbers", "mandant.verwalten", s.setClientNumbers)
 	m.put("/tenant/profile", "mandant.verwalten", s.updateTenantProfile)
 	m.put("/tenant/full-time-hours", "mandant.verwalten", s.setFullTimeHours)
 	m.put("/tenant/vacation-carryover-cutoff", "mandant.verwalten", s.setVacationCarryoverCutoff)

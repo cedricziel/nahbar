@@ -19,7 +19,7 @@ var clientSelect = `
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
-	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.archived_at, c.anonymized_at,
+	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.client_number, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -93,7 +93,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	where = append(where, archivedFilter(r, "c"))
 	if q := strings.TrimSpace(r.URL.Query().Get("query")); q != "" {
 		args = append(args, "%"+strings.ToLower(q)+"%")
-		where = append(where, "(lower(c.first_name) LIKE $"+itoa(len(args))+" OR lower(c.last_name) LIKE $"+itoa(len(args))+" OR lower(c.city) LIKE $"+itoa(len(args))+")")
+		where = append(where, "(lower(c.first_name) LIKE $"+itoa(len(args))+" OR lower(c.last_name) LIKE $"+itoa(len(args))+" OR lower(c.city) LIKE $"+itoa(len(args))+" OR lower(c.client_number) LIKE $"+itoa(len(args))+")")
 	}
 	if status := r.URL.Query().Get("status"); status != "" && status != "all" {
 		args = append(args, status)
@@ -502,7 +502,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
-		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.Identifier, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
+		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.Identifier, &item.ClientNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 	}, append([]any{&item.HasPhoto, &item.PhotoVersion}, intake.scanTargets(&tasks, &healthNotes)...)...)...)
 	if err != nil {

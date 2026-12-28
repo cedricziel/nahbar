@@ -71,11 +71,11 @@ func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	if got := e.count(t, `SELECT count(*) FROM care_proofs WHERE client_id=$1 AND signed_at IS NOT NULL AND assignment_entlastung`, careOver); got != "1" {
 		t.Error("the assignment chosen with the signature is a billing record and must outlive the care period")
 	}
-	if got := e.count(t, `SELECT last_name || insurance_number || (SELECT count(*) FROM client_documents WHERE client_id=$1) FROM clients WHERE id=$1`, careOver); got != "AltB9876543211" {
+	if got := e.count(t, `SELECT last_name || insurance_number || (client_number <> '') || (SELECT count(*) FROM client_documents WHERE client_id=$1) FROM clients WHERE id=$1`, careOver); got != "AltB987654321true1" {
 		t.Errorf("identity or documents gone before the billing period ended: %q", got)
 	}
 
-	if got := e.count(t, `SELECT first_name || street || insurance_number || birth_date FROM clients WHERE id=$1`, allOver); got != "Anonymisiert1900-01-01" {
+	if got := e.count(t, `SELECT first_name || street || insurance_number || client_number || birth_date FROM clients WHERE id=$1`, allOver); got != "Anonymisiert1900-01-01" {
 		t.Errorf("client not anonymised: %q", got)
 	}
 	if got := e.count(t, `SELECT count(*) FROM client_documents WHERE client_id=$1`, allOver); got != "0" {

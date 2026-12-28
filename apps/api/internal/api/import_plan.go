@@ -88,8 +88,9 @@ const (
 )
 
 type plannedClient struct {
-	row int
-	req clientRequest
+	row    int
+	req    clientRequest
+	number string // customer number brought along, "" for the next one
 	// rest2026 is what is left of the Entlastungsbetrag of 2026; nil when the file names none.
 	rest2026 *int
 }
@@ -134,11 +135,14 @@ type importPlan struct {
 	issues         []importIssue
 	preview        []map[string]string
 
-	clients     []plannedClient
-	employees   []plannedEmployee
-	assignments []plannedAssignment
-	slots       []plannedSlot
-	payers      payerIndex
+	clients []plannedClient
+	// clientNumbers holds the first row of each customer number, 0 once a
+	// second row was reported.
+	clientNumbers map[string]int
+	employees     []plannedEmployee
+	assignments   []plannedAssignment
+	slots         []plannedSlot
+	payers        payerIndex
 	// The following serve the import of the payers themselves. A planned payer
 	// without an ID is new; payerRows holds the first row of each payer.
 	plannedPayers []PayerDetail
@@ -430,6 +434,8 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 	rest := p.reliefRest2026(row)
 	req.normalize()
 	p.addFieldIssues(row.Number, validateClient(req))
+	number := row.get("clientNumber")
+	p.checkClientNumber(r, row.Number, number)
 
 	if req.InsuranceNumber != "" || (req.FirstName != "" && req.LastName != "" && req.BirthDate != "") {
 		exists, err := s.clientImportDuplicate(r, req)
@@ -461,6 +467,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"E-Mail":                    req.Email,
 		"Versichertennummer":        req.InsuranceNumber,
 		"Kennung":                   req.Identifier,
+		"Kundennummer":              number,
 		"Kostenträger":              payerName,
 		"Kontakt":                   contactName,
 		"Beginn":                    req.StartDate,
@@ -473,7 +480,39 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Entlastungsbetrag":         reliefAmountLabel(req.BudgetCents),
 		"Restbudget § 45b aus 2026": reliefAmountLabel(rest),
 	})
-	p.clients = append(p.clients, plannedClient{row: row.Number, req: req, rest2026: rest})
+	p.clients = append(p.clients, plannedClient{row: row.Number, req: req, number: number, rest2026: rest})
+}
+
+// checkClientNumber refuses a customer number that is malformed or already
+// belongs to another client or row; every row with the same number is named.
+func (p *importPlan) checkClientNumber(r *http.Request, row int, number string) {
+	if number == "" {
+		return
+	}
+	column := p.kind.column(p.mapping, "clientNumber")
+	if !validClientNumber(number) {
+		p.addIssue(row, column, clientNumberFormatMessage)
+		return
+	}
+	if first, seen := p.clientNumbers[number]; seen {
+		if first > 0 {
+			p.addIssue(first, column, clientNumberTwiceMessage)
+			p.clientNumbers[number] = 0
+		}
+		p.addIssue(row, column, clientNumberTwiceMessage)
+		return
+	}
+	if p.clientNumbers == nil {
+		p.clientNumbers = map[string]int{}
+	}
+	p.clientNumbers[number] = row
+	var taken bool
+	if err := p.s.q(r).QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM clients WHERE tenant_id=$1 AND client_number=$2)`,
+		claimsFrom(r.Context()).TenantID, number).Scan(&taken); err != nil {
+		p.addIssue(row, column, "Prüfung der Kundennummer fehlgeschlagen")
+	} else if taken {
+		p.addIssue(row, column, "Diese Kundennummer ist bereits vergeben")
+	}
 }
 
 // planRelief reads the use of the Entlastungsbetrag and a monthly amount that

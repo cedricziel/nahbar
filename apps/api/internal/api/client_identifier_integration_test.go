@@ -46,13 +46,13 @@ func TestCsvImportTakesTheIdentifier(t *testing.T) {
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
 	file := func(identifier string) map[string]any {
-		return importPayload("kunden.csv", "Nachname;Vorname;Geburtsdatum;Kundennummer\n"+
+		return importPayload("kunden.csv", "Nachname;Vorname;Geburtsdatum;Kundenkennung\n"+
 			"Kennt;Karla;01.02.1940;"+identifier+"\nOhne;Otto;02.02.1940;\n", nil, "")
 	}
 
 	refused := e.expect(t, 200, "POST", "/api/v1/import/clients/preview", office, file(strings.Repeat("ü", 101)))
 	issues := importErrors(t, refused)
-	if len(issues) != 1 || issues[0]["column"] != "Kundennummer" || issues[0]["reason"] != identifierLengthMessage {
+	if len(issues) != 1 || issues[0]["column"] != "Kundenkennung" || issues[0]["reason"] != identifierLengthMessage {
 		t.Fatalf("issues = %v", issues)
 	}
 
