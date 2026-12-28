@@ -33,6 +33,7 @@ var userMessages = map[string]userMessage{
 	"a reason is required to exceed the budget":                             {"", "Bitte begründen, warum das Budget überschritten werden darf."},
 	"a reason is required":                                                  {"", "Bitte einen Grund angeben."},
 	"a carry-over only exists for the Entlastungsbetrag":                    {"", "Einen Übertrag gibt es nur beim Entlastungsbetrag."},
+	"nothing carries over into this year":                                   {"", "In dieses Jahr gibt es keinen Übertrag: Ab 2027 verfällt der Entlastungsbetrag am Ende jedes Quartals."},
 	"amountCents must be between 0 and 100000 EUR":                          {"", "Der Betrag muss zwischen 0 und 100.000 € liegen."},
 	"fund must be entlastung or verhinderung":                               {"", "Bitte Entlastungsbetrag oder Verhinderungspflege wählen."},
 	"kind must be carry_over or external_use":                               {"", "Bitte Übertrag oder Nutzung bei anderen Anbietern wählen."},

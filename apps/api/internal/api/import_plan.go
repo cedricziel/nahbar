@@ -291,7 +291,7 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		if err != nil {
 			return nil, err
 		}
-		p.reliefRate = schedules["entlastung"].At(budgetToday())
+		p.reliefRate = schedules["entlastung"].For(0).At(budgetToday())
 	}
 	for i, raw := range table.Rows {
 		row := kind.readRow(i+1, raw, mapping, table.Columns)

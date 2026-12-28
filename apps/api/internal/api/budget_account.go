@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/budget"
 	"matthias/api/internal/zone"
@@ -55,24 +56,24 @@ func serviceMonth() string {
 
 // budgetSchedules loads the dated amounts per kind: legal defaults merged
 // with the tenant's own, the tenant winning on the same date.
-func budgetSchedules(ctx context.Context, q Querier, tenantID string) (map[string]budget.Schedule, error) {
+func budgetSchedules(ctx context.Context, q Querier, tenantID string) (map[string]budget.LevelRates, error) {
 	rows, err := q.Query(ctx, `
-		SELECT kind, valid_from, amount_cents FROM (
-			SELECT kind, valid_from, amount_cents, 0 AS prio FROM budget_rate_defaults
+		SELECT kind, valid_from, amount_cents, care_level FROM (
+			SELECT kind, valid_from, amount_cents, care_level, 0 AS prio FROM budget_rate_defaults
 			UNION ALL
-			SELECT kind, valid_from, amount_cents, 1 FROM budget_rates WHERE tenant_id=$1) r
-		ORDER BY valid_from, prio`, tenantID)
+			SELECT kind, valid_from, amount_cents, NULL, 1 FROM budget_rates WHERE tenant_id=$1) r
+		ORDER BY valid_from, prio, care_level NULLS FIRST`, tenantID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]budget.Schedule{}
+	out := map[string]budget.LevelRates{}
 	for rows.Next() {
 		var (
 			kind string
-			r    budget.Rate
+			r    budget.LevelRate
 		)
-		if err := rows.Scan(&kind, &r.ValidFrom, &r.Cents); err != nil {
+		if err := rows.Scan(&kind, &r.ValidFrom, &r.Cents, &r.CareLevel); err != nil {
 			return nil, err
 		}
 		out[kind] = append(out[kind], r)
@@ -80,10 +81,23 @@ func budgetSchedules(ctx context.Context, q Querier, tenantID string) (map[strin
 	return out, rows.Err()
 }
 
+// budgetAccruals loads how the Entlastungsbetrag accrues, by date.
+func budgetAccruals(ctx context.Context, q Querier) ([]budget.Accrual, error) {
+	rows, err := q.Query(ctx, `SELECT valid_from, period FROM budget_accrual_defaults ORDER BY valid_from`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[budget.Accrual])
+}
+
 // budgetInputs loads the account inputs of the given clients, or of all
 // clients when clientIDs is nil, with the visits on issued or paid payer invoices.
 func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []string) (map[string]*budget.Input, error) {
 	schedules, err := budgetSchedules(ctx, q, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	accruals, err := budgetAccruals(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -98,12 +112,13 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 	for rows.Next() {
 		var id string
 		in := budget.Input{
-			Entlastung: schedules["entlastung"], Verhinderung: schedules["verhinderung"],
+			Accruals:       accruals,
 			EntlastungUsed: map[budget.YM]int{}, VerhinderungUsed: map[budget.YM]int{},
 		}
 		if err := rows.Scan(&id, &in.Start, &in.End, &in.CareLevel, &in.MonthlyOverride, &in.YearlyOverride); err != nil {
 			return nil, err
 		}
+		in.Entlastung, in.Verhinderung = schedules["entlastung"].For(in.CareLevel), schedules["verhinderung"].For(in.CareLevel)
 		inputs[id] = &in
 	}
 	rows.Close()
@@ -353,7 +368,9 @@ type BudgetRate struct {
 	Kind        string `json:"kind"`
 	ValidFrom   string `json:"validFrom"`
 	AmountCents int    `json:"amountCents"`
-	Source      string `json:"source,omitempty"`
+	// CareLevel limits a legal amount to one Pflegegrad; nil is every one.
+	CareLevel *int   `json:"careLevel,omitempty"`
+	Source    string `json:"source,omitempty"`
 }
 
 func (s *Server) listBudgetRates(w http.ResponseWriter, r *http.Request) {
@@ -367,21 +384,21 @@ func (s *Server) listBudgetRates(w http.ResponseWriter, r *http.Request) {
 		out := []BudgetRate{}
 		for rows.Next() {
 			var item BudgetRate
-			if err := rows.Scan(&item.ID, &item.Kind, &item.ValidFrom, &item.AmountCents, &item.Source); err != nil {
+			if err := rows.Scan(&item.ID, &item.Kind, &item.ValidFrom, &item.AmountCents, &item.CareLevel, &item.Source); err != nil {
 				return nil, err
 			}
 			out = append(out, item)
 		}
 		return out, rows.Err()
 	}
-	items, err := load(`SELECT id::text, kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, ''
+	items, err := load(`SELECT id::text, kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, NULL::int, ''
 		FROM budget_rates WHERE tenant_id=$1 ORDER BY kind, valid_from DESC`, c.TenantID)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load budget rates")
 		return
 	}
-	defaults, err := load(`SELECT '', kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, source
-		FROM budget_rate_defaults ORDER BY kind, valid_from DESC`)
+	defaults, err := load(`SELECT '', kind, to_char(valid_from,'YYYY-MM-DD'), amount_cents, care_level, source
+		FROM budget_rate_defaults ORDER BY kind, valid_from DESC, care_level`)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load budget rates")
 		return
@@ -426,7 +443,7 @@ func (s *Server) setBudgetRate(w http.ResponseWriter, r *http.Request) {
 }
 
 // ClientBudget is the current year's account of a client as of today, plus
-// completed visits that are not billed yet.
+// completed visits that are not billed yet (see budget.OpenUse).
 type ClientBudget struct {
 	Year                       int     `json:"year"`
 	MonthlyRateCents           int     `json:"monthlyRateCents"`
@@ -439,6 +456,8 @@ type ClientBudget struct {
 	Percent                    float64 `json:"percent"`
 	VerhinderungYearlyCents    int     `json:"verhinderungYearlyCents"`
 	VerhinderungAvailableCents int     `json:"verhinderungAvailableCents"`
+	// Quarter is set in years the Entlastungsbetrag is granted per quarter.
+	Quarter *budget.Quarter `json:"quarter,omitempty"`
 	// Forecast is set where the caller may see it; see BudgetAccount.
 	Forecast *budget.Forecast `json:"forecast,omitempty"`
 }
@@ -449,6 +468,26 @@ const budgetWarnPercent = 80
 
 func (b ClientBudget) warns() bool { return b.Percent >= budgetWarnPercent }
 
+// unbilledUse is a client's delivered but unbilled amount and its unrounded
+// parts per service month.
+type unbilledUse struct {
+	total   int
+	months  []budget.YM
+	weights []float64
+}
+
+// byMonth splits the total over the months.
+func (u *unbilledUse) byMonth() map[budget.YM]int {
+	if u == nil {
+		return nil
+	}
+	out := make(map[budget.YM]int, len(u.months))
+	for i, cents := range apportion(u.total, u.weights) {
+		out[u.months[i]] = cents
+	}
+	return out
+}
+
 // clientBudgets computes the current account of the given clients, or of all
 // clients of the tenant when clientIDs is nil.
 func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []string, today time.Time, withForecast bool) (map[string]ClientBudget, error) {
@@ -456,28 +495,36 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 	if err != nil {
 		return nil, err
 	}
-	pending := map[string]int{}
 	rows, err := q.Query(ctx, `
-		SELECT v.client_id::text, ROUND(SUM(`+visitAmount()+`))::int
+		SELECT v.client_id::text, `+serviceMonth()+`, SUM(`+visitAmount()+`)::float8,
+		       ROUND(SUM(SUM(`+visitAmount()+`)) OVER (PARTITION BY v.client_id))::int
 		FROM visits v JOIN service_types s ON s.id = v.service_type_id
 		LEFT JOIN invoices i ON i.id = v.invoice_id
 		WHERE v.tenant_id=$1 AND v.status='completed' AND (v.invoice_id IS NULL OR i.status = 'draft')
 		  AND v.actual_start IS NOT NULL AND v.actual_end IS NOT NULL
 		  AND s.category <> 'verhinderungspflege' AND ($2::text[] IS NULL OR v.client_id::text = ANY($2))
-		GROUP BY 1`, tenantID, clientIDs)
+		GROUP BY v.client_id, 2 ORDER BY 1, 2`, tenantID, clientIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	unbilled := map[string]*unbilledUse{}
 	for rows.Next() {
 		var (
-			id    string
-			cents int
+			id     string
+			month  time.Time
+			weight float64
+			total  int
 		)
-		if err := rows.Scan(&id, &cents); err != nil {
+		if err := rows.Scan(&id, &month, &weight, &total); err != nil {
 			return nil, err
 		}
-		pending[id] = cents
+		u := unbilled[id]
+		if u == nil {
+			u = &unbilledUse{total: total}
+			unbilled[id] = u
+		}
+		u.months, u.weights = append(u.months, budget.Of(month)), append(u.weights, weight)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -494,7 +541,7 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 		b := ClientBudget{
 			Year: a.Year, MonthlyRateCents: a.MonthlyRateCents, AccruedCents: a.AccruedCents, BilledCents: a.BilledCents,
 			CarryOverRemainingCents: a.CarryOverRemainingCents, CarryOverExpiresOn: a.CarryOverExpiresOn,
-			AvailableCents: a.AvailableCents, PendingCents: pending[id],
+			AvailableCents: a.AvailableCents, PendingCents: budget.OpenUse(*in, unbilled[id].byMonth(), today), Quarter: a.Quarter,
 			VerhinderungYearlyCents: a.Verhinderung.YearlyCents, VerhinderungAvailableCents: a.Verhinderung.AvailableCents,
 			Forecast: forecasts[id],
 		}

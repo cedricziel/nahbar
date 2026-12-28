@@ -1,12 +1,15 @@
 // Package budget computes a client's yearly budget account: the
-// Entlastungsbetrag (§ 45b SGB XI) accrues monthly, its unused remainder
-// carries over until 30 June of the following year, and Verhinderungspflege
-// is counted against its yearly amount (§ 42a SGB XI). The account is derived
-// from rates and billed amounts on every call and never stored.
+// Entlastungsbetrag (§ 45b SGB XI) accrues monthly and its unused remainder
+// carries over until 30 June of the following year, or, in years with the
+// quarterly rule, three monthly amounts are available from the first day of a
+// quarter and lapse at its end. Verhinderungspflege is counted against its
+// yearly amount. The account is derived from rates and billed amounts on every
+// call and never stored.
 package budget
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"time"
 )
@@ -47,14 +50,50 @@ func (s Schedule) Sorted() Schedule {
 	return out
 }
 
+// LevelRate is a rate for one care level, or for every level when CareLevel is nil.
+type LevelRate struct {
+	Rate
+	CareLevel *int
+}
+
+// LevelRates holds the rates of one kind for all care levels.
+type LevelRates []LevelRate
+
+// For returns the rates that apply to a client of the care level.
+func (l LevelRates) For(careLevel int) Schedule {
+	var out Schedule
+	for _, r := range l {
+		if r.CareLevel == nil || *r.CareLevel == careLevel {
+			out = append(out, r.Rate)
+		}
+	}
+	return out
+}
+
+// Period is how the Entlastungsbetrag accrues and lapses.
+type Period string
+
+const (
+	Monthly   Period = "month"
+	Quarterly Period = "quarter"
+)
+
+// Accrual is the period that applies to calendar years from ValidFrom, a 1 January, on.
+type Accrual struct {
+	ValidFrom time.Time
+	Period    Period
+}
+
 type Input struct {
 	Start time.Time
 	End   *time.Time
 	// MonthlyOverride and YearlyOverride replace the scheduled amounts for this client.
-	MonthlyOverride  *int
-	YearlyOverride   *int
-	CareLevel        int
-	Entlastung       Schedule
+	MonthlyOverride *int
+	YearlyOverride  *int
+	CareLevel       int
+	Entlastung      Schedule
+	// Accruals are the accrual rules in order of ValidFrom; without one years are monthly.
+	Accruals         []Accrual
 	Verhinderung     Schedule
 	EntlastungUsed   map[YM]int
 	VerhinderungUsed map[YM]int
@@ -76,6 +115,20 @@ type MonthRow struct {
 	AvailableCents     int    `json:"availableCents"`
 }
 
+// fromYear is the part of the month's use that the year's own amount paid.
+func (r MonthRow) fromYear() int {
+	return r.BilledCents + r.ExternalCents - r.FromCarryOverCents - r.UncoveredCents
+}
+
+// Quarter is the Entlastungsbetrag of the cut-off month's quarter, without any
+// carry-over. LapsedCents lapsed at the ends of the year's earlier quarters.
+type Quarter struct {
+	Cents          int    `json:"cents"`
+	AvailableCents int    `json:"availableCents"`
+	LapsedCents    int    `json:"lapsedCents"`
+	ExpiresOn      string `json:"expiresOn"`
+}
+
 type Verhinderung struct {
 	YearlyCents    int `json:"yearlyCents"`
 	BilledCents    int `json:"billedCents"`
@@ -86,7 +139,9 @@ type Verhinderung struct {
 
 // Account is one calendar year. Summary figures are as of the cut-off month:
 // the as-of month in the current year, December for past years, January for
-// future years. Billed and uncovered amounts cover the whole year.
+// future years. Billed and uncovered amounts cover the whole year. In a
+// quarterly year AccruedCents runs to the end of the cut-off month's quarter
+// and Quarter is set.
 type Account struct {
 	Year                    int          `json:"year"`
 	MonthlyRateCents        int          `json:"monthlyRateCents"`
@@ -101,6 +156,7 @@ type Account struct {
 	UncoveredCents          int          `json:"uncoveredCents"`
 	AvailableCents          int          `json:"availableCents"`
 	Months                  []MonthRow   `json:"months"`
+	Quarter                 *Quarter     `json:"quarter,omitempty"`
 	Verhinderung            Verhinderung `json:"verhinderung"`
 }
 
@@ -112,6 +168,28 @@ func (in Input) monthlyRate(m YM) int {
 		return *in.MonthlyOverride
 	}
 	return in.Entlastung.At(m.first())
+}
+
+func (in Input) quarterly(year int) bool {
+	period := Monthly
+	for _, a := range in.Accruals {
+		if a.ValidFrom.Year() <= year {
+			period = a.Period
+		}
+	}
+	return period == Quarterly
+}
+
+// CarriesInto reports whether a remainder of the year before can carry over into year.
+func (in Input) CarriesInto(year int) bool { return !in.quarterly(year - 1) }
+
+func quarterStart(m YM) YM { return m - m%3 }
+
+// quarterAmount is the amount of m's quarter: the monthly amounts of its
+// months within the contract.
+func (in Input) quarterAmount(m YM) int {
+	first := quarterStart(m)
+	return in.monthlyRate(first) + in.monthlyRate(first+1) + in.monthlyRate(first+2)
 }
 
 func (in Input) yearlyRespite(year int) int {
@@ -126,16 +204,22 @@ func (in Input) yearlyRespite(year int) int {
 
 // entlastungYear runs one year of the Entlastungsbetrag. carry is the
 // remainder of the previous year; it pays for January to June first and lapses
-// after June. It returns the rows and the remainder carried into next year.
+// after June. It returns the rows, the remainder carried into next year and
+// the lapsed carry-over.
 func (in Input) entlastungYear(year, carry int) ([]MonthRow, int, int) {
 	carry = in.carryInto(year, carry)
+	quarterly := in.quarterly(year)
 	rows := make([]MonthRow, 12)
 	current, lapsed := 0, 0
 	for i := range rows {
 		m := YM(year*12 + i)
 		row := MonthRow{Month: m.String(), AccruedCents: in.monthlyRate(m), BilledCents: in.EntlastungUsed[m],
 			ExternalCents: in.EntlastungExternal[m]}
-		current += row.AccruedCents
+		if !quarterly {
+			current += row.AccruedCents
+		} else if m == max(quarterStart(m), Of(in.Start)) {
+			current = in.quarterAmount(m)
+		}
 		use := row.BilledCents + row.ExternalCents
 		if i < 6 {
 			row.FromCarryOverCents = min(use, carry)
@@ -150,6 +234,9 @@ func (in Input) entlastungYear(year, carry int) ([]MonthRow, int, int) {
 		}
 		row.AvailableCents = carry + current
 		rows[i] = row
+	}
+	if quarterly {
+		current = 0
 	}
 	return rows, current, lapsed
 }
@@ -196,12 +283,18 @@ func Compute(in Input, year int, asOf time.Time) Account {
 	if a.MonthlyRateCents == 0 && in.MonthlyOverride == nil {
 		a.MonthlyRateCents = in.Entlastung.At(YM(year*12 + cutoff).first())
 	}
+	accruedThrough := cutoff
+	if in.quarterly(year) {
+		accruedThrough = cutoff - cutoff%3 + 2
+	}
 	for i, row := range rows {
 		a.BilledCents += row.BilledCents
 		a.ExternalCents += row.ExternalCents
 		a.UncoveredCents += row.UncoveredCents
-		if i <= cutoff {
+		if i <= accruedThrough {
 			a.AccruedCents += row.AccruedCents
+		}
+		if i <= cutoff {
 			a.CarryOverUsedCents += row.FromCarryOverCents
 		}
 	}
@@ -210,7 +303,46 @@ func Compute(in Input, year int, asOf time.Time) Account {
 	} else {
 		a.CarryOverRemainingCents = carry - a.CarryOverUsedCents
 	}
+	if in.quarterly(year) {
+		a.Quarter = in.quarterOf(YM(year*12+cutoff), rows)
+	}
 	return a
+}
+
+// quarterOf sums up the quarter of the cut-off month m from the rows of its year.
+func (in Input) quarterOf(m YM, rows []MonthRow) *Quarter {
+	q := &Quarter{Cents: in.quarterAmount(m),
+		ExpiresOn: (quarterStart(m) + 3).first().AddDate(0, 0, -1).Format("2006-01-02")}
+	cutoff := int(m % 12)
+	first := int(quarterStart(m) % 12)
+	for _, row := range rows[:first] {
+		q.LapsedCents += row.AccruedCents - row.fromYear()
+	}
+	q.AvailableCents = q.Cents
+	for _, row := range rows[first : cutoff+1] {
+		q.AvailableCents -= row.fromYear()
+	}
+	return q
+}
+
+// OpenUse is how much of the delivered but unbilled amounts per month burdens
+// what is available on asOf. In a quarterly year visits of earlier quarters
+// use the money of their own quarter, so only the carry-over they take counts.
+func OpenUse(in Input, unbilled map[YM]int, asOf time.Time) int {
+	quarterly, first := in.quarterly(asOf.Year()), quarterStart(Of(asOf))
+	open, before := 0, in
+	before.EntlastungUsed = maps.Clone(in.EntlastungUsed)
+	for m, cents := range unbilled {
+		if quarterly && m < first {
+			before.EntlastungUsed[m] += cents
+		} else {
+			open += cents
+		}
+	}
+	if !quarterly {
+		return open
+	}
+	return open + Compute(in, asOf.Year(), asOf).AvailableCents - Compute(before, asOf.Year(), asOf).AvailableCents
 }
 
 // Uncovered is the total billed amount, of both kinds and in all years, that
@@ -246,8 +378,12 @@ func firstYear(in Input) int {
 	return first
 }
 
-// carryInto is the carry-over into year: the fixed one if set, else computed.
+// carryInto is the carry-over into year: the fixed one if set, else computed;
+// none after a quarterly year.
 func (in Input) carryInto(year, computed int) int {
+	if !in.CarriesInto(year) {
+		return 0
+	}
 	if fixed, ok := in.CarryOver[year]; ok {
 		return fixed
 	}
