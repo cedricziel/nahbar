@@ -47,6 +47,7 @@ var moduleRoutes = []struct {
 	{"kundendokumente", (*Server).kundendokumenteRoutes},
 	{"assistent", (*Server).assistentRoutes},
 	{"webhooks", (*Server).webhooksRoutes},
+	{"chat", (*Server).chatRoutes},
 }
 
 func (s *Server) mountModules(r chi.Router, prefix string) {

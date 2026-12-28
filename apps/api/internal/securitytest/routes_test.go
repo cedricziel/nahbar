@@ -127,6 +127,12 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/webhooks/{id}/deliveries", Roles: office, Kind: "webhook"},
 	{Method: "POST", Pattern: "/api/v1/webhooks/{id}/deliveries/{deliveryId}/retry", Roles: office, Kind: "webhook"},
 
+	{Method: "GET", Pattern: "/api/v1/chat/rooms", Roles: staff},
+	{Method: "POST", Pattern: "/api/v1/chat/rooms", Roles: officePDLTeamlead},
+	{Method: "PUT", Pattern: "/api/v1/chat/rooms/{id}/mute", Roles: staff, Kind: "chatRoom"},
+	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/members", Roles: staff, Kind: "chatRoom"},
+	{Method: "GET", Pattern: "/api/v1/chat/candidates", Roles: officePDLTeamlead},
+
 	{Method: "GET", Pattern: "/api/v1/employees"},
 	{Method: "POST", Pattern: "/api/v1/employees", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/import/employees/preview", Roles: officePDL},

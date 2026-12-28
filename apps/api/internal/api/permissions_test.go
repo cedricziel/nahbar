@@ -148,6 +148,12 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/webhooks/{id}/deliveries", officeOnly, "webhooks.verwalten"},
 	{"POST", "/webhooks/{id}/deliveries/{deliveryId}/retry", officeOnly, "webhooks.verwalten"},
 
+	{"GET", "/chat/rooms", staffRolesBefore, "chat.nutzen"},
+	{"POST", "/chat/rooms", officePDLTeamlead, "chatraeume.verwalten"},
+	{"PUT", "/chat/rooms/{id}/mute", staffRolesBefore, "chat.nutzen"},
+	{"GET", "/chat/rooms/{id}/members", staffRolesBefore, "chat.nutzen"},
+	{"GET", "/chat/candidates", officePDLTeamlead, "chatraeume.verwalten"},
+
 	{"GET", "/schedule", officePDLTeamlead, "dienstplan.lesen"},
 	{"GET", "/assignments", officePDLTeamlead, "dienstplan.lesen"},
 	{"POST", "/assignments", officePDLTeamlead, "dienstplan.bearbeiten"},

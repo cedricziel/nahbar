@@ -133,6 +133,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 			if err := backfillMonthStarts(ctx, tx); err != nil {
 				return err
 			}
+			if err := seedChatRooms(ctx, tx); err != nil {
+				return err
+			}
 			return backfillPlanningDemo(ctx, tx)
 		}
 
@@ -146,7 +149,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) (seeded bool, err error) {
 			}
 		}
 		seeded = true
-		return nil
+		return seedChatRooms(ctx, tx)
 	})
 	return seeded, err
 }
