@@ -13,11 +13,12 @@ bool containsPhone(String value, String query) {
 }
 
 final _nonDigits = RegExp(r'\D');
+final _leadingPlus = RegExp(r'^\D*\+');
 
 /// The digits of [number], a German one in its national form with a leading 0.
 String _phoneDigits(String number) {
   final digits = number.replaceAll(_nonDigits, '');
-  final international = number.trimLeft().startsWith('+')
+  final international = number.startsWith(_leadingPlus)
       ? digits
       : digits.startsWith('00')
       ? digits.substring(2)

@@ -324,6 +324,8 @@ class _NahbarTableState<T> extends State<NahbarTable<T>> {
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
+      // Keeps a tap on the filter from landing on the sort target.
+      spacing: AppSpacing.xs,
       children: [
         if (column.numeric) filter,
         Flexible(child: heading),

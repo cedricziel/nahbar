@@ -132,8 +132,17 @@ void main() {
   testWidgets('opening the filter does not sort the column', (tester) async {
     await _pump(tester, 1280);
     await openColumnFilter(tester, 'Ort');
-    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_downward), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('sort-name')),
+        matching: find.byIcon(Icons.arrow_upward),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.text('Anna')).dy,
+      lessThan(tester.getTopLeft(find.text('Clara')).dy),
+    );
   });
 
   testWidgets('keeps its text while the filters are folded', (tester) async {
@@ -185,6 +194,7 @@ Future<void> _pump(
               label: 'Ort',
               cell: (_, row) => Text(row.city),
               filterValue: (row) => row.city,
+              compare: (a, b) => a.city.compareTo(b.city),
             ),
           ],
           summary: (rows) => ['Gesamt: ${rows.length}'],
