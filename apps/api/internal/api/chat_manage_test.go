@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -146,6 +147,73 @@ func TestSelectedPeopleWhoCannotSignInStayVisibleToManagersUntilRemoved(t *testi
 	e.exec(t, `UPDATE users SET active=true WHERE id=$1`, blocked)
 	if got := e.membership(t, pdl, room); !slices.Equal(got, []string{"pdl"}) {
 		t.Errorf("members after unblocking %v, want pdl alone", got)
+	}
+}
+
+func TestBlockedTakerOfARoleRoomIsListedUntilRemoved(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	leitung := e.addStaffLogin(t, fx, "leitung", "pdl")
+	taker := e.chatUser(t, fx, "leitung")
+	room := e.createRoom(t, pdl, map[string]any{"name": "Pflege", "kind": "rollen", "roleKeys": []string{"betreuungskraft"}})
+	e.expect(t, 200, "POST", chatRoomsPath+"/"+room+"/takeover", leitung, nil)
+	e.exec(t, `UPDATE users SET active=false WHERE id=$1`, taker)
+	e.expect(t, 200, "POST", chatRoomsPath+"/"+room+"/takeover", pdl, nil)
+
+	listed := []string{"field", "leitung (inactive)", "pdl"}
+	if got := e.membership(t, pdl, room); !slices.Equal(got, listed) {
+		t.Errorf("members %v, want %v", got, listed)
+	}
+	if got := e.membership(t, fx.Tokens["field"], room); !slices.Equal(got, []string{"field", "pdl"}) {
+		t.Errorf("a member without the right sees %v", got)
+	}
+	// Only those who took the room over can be named.
+	e.expect(t, 422, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"userIds": []string{e.chatUser(t, fx, "teamlead")}})
+	for _, body := range []map[string]any{{"name": "Pflege neu"}, {"userIds": []string{taker}}} {
+		e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, body)
+		if got := e.membership(t, pdl, room); !slices.Equal(got, listed) {
+			t.Errorf("after %v members %v, want %v", body, got, listed)
+		}
+	}
+
+	// Who took the room over and can take part stays, named or not.
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"userIds": []string{}})
+	e.exec(t, `UPDATE users SET active=true WHERE id=$1`, taker)
+	if got := e.membership(t, pdl, room); !slices.Equal(got, []string{"field", "pdl"}) {
+		t.Errorf("members %v after the removal", got)
+	}
+	if got, want := e.roomNotes(t, room), "taken_over by leitung leitung; taken_over by pdl pdl; members_removed by pdl leitung"; got != want {
+		t.Errorf("notes %q, want %q", got, want)
+	}
+
+	// Who holds a named role returns by it, so there is nothing to remove.
+	leitung = e.token(t, "leitung@"+fx.Slug+".test")
+	other := e.createRoom(t, pdl, map[string]any{"name": "Spät", "kind": "rollen", "roleKeys": []string{"betreuungskraft"}})
+	e.expect(t, 200, "POST", chatRoomsPath+"/"+other+"/takeover", leitung, nil)
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+other, leitung, map[string]any{"roleKeys": []string{"betreuungskraft", "pdl"}})
+	e.exec(t, `UPDATE users SET active=false WHERE id=$1`, taker)
+	if got := e.membership(t, pdl, other); !slices.Equal(got, []string{"field", "pdl"}) {
+		t.Errorf("members %v, want the blocked holder of a named role left out", got)
+	}
+}
+
+// Story: chat: Änderungsprotokoll ohne Mitgliedschaft
+func TestChangingPurposeAndSelectionTellsOutsidersNothing(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{
+		"purpose": "Übergaben", "userIds": []string{e.chatUser(t, fx, "teamlead")}})
+
+	// The creation, as event and change.
+	got := chatKinds(e.chatEntries(t, fx.Tokens["office"], "&entityId="+room))
+	if want := map[string]int{"chat_room create": 2}; !maps.Equal(got, want) {
+		t.Errorf("an outsider's feed lists %v, want %v", got, want)
+	}
+	if got := chatKinds(e.chatEntries(t, pdl, "&entityId="+room))["chat_room update"]; got != 2 {
+		t.Errorf("a member's feed lists %d updates of the room, want 2", got)
 	}
 }
 

@@ -124,20 +124,22 @@ func (s *Server) applyChatRoom(r *http.Request, before chatRoomRow, room chatRoo
 		}
 		return s.noteChatRoom(r, before.ID, "membership_changed", room.Kind, room.People)
 	}
-	switch {
-	case room.Kind == chatForRoles && !slices.Equal(before.RoleKeys, room.RoleKeys):
-		return s.noteChatRoom(r, before.ID, "membership_changed", room.Kind, nil)
-	case room.People != nil:
-		added, removed, err := s.selectChatPeople(r, before.ID, room.People)
-		if err == nil && len(added) > 0 {
-			err = s.noteChatRoom(r, before.ID, "members_added", "", added)
+	if room.Kind == chatForRoles && !slices.Equal(before.RoleKeys, room.RoleKeys) {
+		if err := s.noteChatRoom(r, before.ID, "membership_changed", room.Kind, nil); err != nil {
+			return err
 		}
-		if err == nil && len(removed) > 0 {
-			err = s.noteChatRoom(r, before.ID, "members_removed", "", removed)
-		}
-		return err
 	}
-	return nil
+	if room.People == nil {
+		return nil
+	}
+	added, removed, err := s.selectChatPeople(r, before.ID, room.People)
+	if err == nil && len(added) > 0 {
+		err = s.noteChatRoom(r, before.ID, "members_added", "", added)
+	}
+	if err == nil && len(removed) > 0 {
+		err = s.noteChatRoom(r, before.ID, "members_removed", "", removed)
+	}
+	return err
 }
 
 // takeOverChatRoom lets someone who manages rooms join a room in which no

@@ -85,7 +85,8 @@ type chatRoomRequest struct {
 }
 
 // chatRoomSettings is a room as a request leaves it. People is the new
-// selection, nil when the request does not change it.
+// selection, of a role room those who keep having taken it over, nil when the
+// request does not change it.
 type chatRoomSettings struct {
 	Name     string   `json:"name"`
 	Purpose  string   `json:"purpose"`
@@ -140,7 +141,18 @@ func (s *Server) settleChatRoom(r *http.Request, req chatRoomRequest, before cha
 		f.add("kind", "invalid")
 	}
 	f.ensure(req.RoleKeys == nil || out.Kind == chatForRoles, "roleKeys", "invalid")
-	f.ensure(req.UserIDs == nil || out.Kind == chatForPeople, "userIds", "invalid")
+	f.ensure(req.UserIDs == nil || out.Kind == chatForPeople || out.Kind == chatForRoles && before.Kind == chatForRoles,
+		"userIds", "invalid")
+	var named []string
+	if req.UserIDs != nil {
+		ids := make([]string, 0, len(*req.UserIDs))
+		for _, id := range *req.UserIDs {
+			ids = append(ids, strings.ToLower(id))
+		}
+		// Not slices.Sorted: an empty selection must stay distinct from none.
+		slices.Sort(ids)
+		named = slices.Compact(ids)
+	}
 
 	switch out.Kind {
 	case chatForRoles:
@@ -167,16 +179,21 @@ func (s *Server) settleChatRoom(r *http.Request, req chatRoomRequest, before cha
 		}
 		// A room whose only role was deleted can still be renamed.
 		f.ensure(len(out.RoleKeys) > 0 || req.RoleKeys == nil && before.Kind == chatForRoles, "roleKeys", "required")
+		if req.UserIDs != nil && before.Kind == chatForRoles {
+			f.ensure(!slices.ContainsFunc(named, func(id string) bool { return !slices.Contains(selected, id) }),
+				"userIds", "unknown_reference")
+			lapsed, err := s.lapsedChatPeople(r, before.ID)
+			if err != nil {
+				return out, f, err
+			}
+			out.People = slices.DeleteFunc(slices.Clone(selected), func(id string) bool {
+				return slices.Contains(lapsed, id) && !slices.Contains(named, id)
+			})
+		}
 	case chatForPeople:
 		switch {
 		case req.UserIDs != nil:
-			ids := make([]string, 0, len(*req.UserIDs))
-			for _, id := range *req.UserIDs {
-				ids = append(ids, strings.ToLower(id))
-			}
-			// Not slices.Sorted: an empty selection must stay distinct from none.
-			slices.Sort(ids)
-			out.People = slices.Compact(ids)
+			out.People = named
 			unknown, err := s.unknownChatPeople(r, out.People, selected)
 			if err != nil {
 				return out, f, err
@@ -287,8 +304,24 @@ type ChatPerson struct {
 	UserID   string   `json:"userId"`
 	Name     string   `json:"name"`
 	RoleKeys []string `json:"roleKeys,omitempty"`
-	// Inactive marks a selected person who cannot take part just now.
+	// Inactive marks a person chosen for the room, or who took it over, who
+	// cannot take part just now.
 	Inactive bool `json:"inactive,omitempty" db:"-"`
+}
+
+// chatLapsed selects, after chatMembership, the logins u chosen for room $3, or
+// who took it over, who cannot take part just now. One who holds a role of the
+// room returns by that role and is not among them.
+const chatLapsed = `FROM chat_room_members p JOIN chat_rooms r ON r.id = p.room_id JOIN users u ON u.id = p.user_id
+	WHERE p.room_id = $3 AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.id = u.id)
+	AND NOT EXISTS (SELECT 1 FROM user_roles h WHERE h.user_id = u.id AND h.role_key = ANY(r.role_keys))`
+
+func (s *Server) lapsedChatPeople(r *http.Request, room string) ([]string, error) {
+	rows, err := s.queryChatMembers(r, `SELECT u.id::text `+chatLapsed, room)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func (s *Server) listChatRoomMembers(w http.ResponseWriter, r *http.Request) {
@@ -296,14 +329,13 @@ func (s *Server) listChatRoomMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A selected person who cannot take part returns with the whole history,
-	// unless a member who manages the room sees them here and removes them.
-	inactive := room.Kind == chatForPeople && can(claimsFrom(r.Context()), "chatraeume.verwalten")
+	// A chosen person who cannot take part returns with the whole history, unless
+	// a member who manages the room sees them here and removes them.
+	inactive := room.Kind != chatForAll && can(claimsFrom(r.Context()), "chatraeume.verwalten")
 	rows, err := s.queryChatMembers(r, `SELECT * FROM (
 			SELECT user_id::text AS id, name, false FROM members WHERE room_id = $3
 			UNION ALL
-			SELECT u.id::text, u.name, true FROM chat_room_members p JOIN users u ON u.id = p.user_id
-			WHERE $4 AND p.room_id = $3 AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.id = u.id)
+			SELECT u.id::text, u.name, true `+chatLapsed+` AND $4
 		) listed ORDER BY lower(name), id`, room.ID, inactive)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load chat members")
