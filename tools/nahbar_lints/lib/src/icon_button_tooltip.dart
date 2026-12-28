@@ -44,7 +44,10 @@ class _Visitor extends SimpleAstVisitor<void> {
     final element = node.constructorName.type.element;
     if (element?.name != 'IconButton') return;
     final library = element?.library?.uri.toString() ?? '';
-    if (!library.startsWith('package:flutter/')) return;
+    if (!library.startsWith('package:material_ui/') &&
+        !library.startsWith('package:flutter/')) {
+      return;
+    }
     final hasTooltip = node.argumentList.arguments.any(
       (argument) =>
           argument is NamedArgument && argument.name.lexeme == 'tooltip',

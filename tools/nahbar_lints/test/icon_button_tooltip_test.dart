@@ -8,18 +8,22 @@ void main() {
   });
 }
 
-const _import = "import 'package:flutter/material.dart';\n";
+const _import = "import 'package:material_ui/material_ui.dart';\n";
+const _sdkImport = "import 'package:flutter/material.dart';\n";
+
+const _iconButton = '''
+class IconButton {
+  IconButton({String? tooltip, Object? icon});
+  IconButton.filled({String? tooltip, Object? icon});
+}
+''';
 
 @reflectiveTest
 class IconButtonTooltipTest extends AnalysisRuleTest {
   @override
   void setUp() {
-    newPackage('flutter').addFile('lib/material.dart', '''
-class IconButton {
-  IconButton({String? tooltip, Object? icon});
-  IconButton.filled({String? tooltip, Object? icon});
-}
-''');
+    newPackage('material_ui').addFile('lib/material_ui.dart', _iconButton);
+    newPackage('flutter').addFile('lib/material.dart', _iconButton);
     rule = IconButtonTooltip();
     super.setUp();
   }
@@ -29,6 +33,14 @@ class IconButton {
       "$_import"
       "var b = IconButton(icon: 1);",
       [lint(_import.length + 8, 10)],
+    );
+  }
+
+  void test_missing_tooltip_on_the_sdk_button() async {
+    await assertDiagnostics(
+      "$_sdkImport"
+      "var b = IconButton(icon: 1);",
+      [lint(_sdkImport.length + 8, 10)],
     );
   }
 
