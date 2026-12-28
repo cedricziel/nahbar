@@ -8,6 +8,7 @@
 
 - [ ] 2.1 Verschlüsselte IBAN, API und Berechtigungen (Verifikation: Story-Tests zu `zahlungsweg`, Security-Suite)
 - [ ] 2.2 Abschnitt „Zahlungsweg“ im Reiter (Verifikation: Widget-Tests bei 320 px und 1280 px)
+- [ ] 2.3 Vertrag, Statusgrund und Zahlungsweg im Änderungsprotokoll nach Leserecht und Reichweite filtern (Verifikation: Security-Suite mit eigener Rolle und mit `pdl`)
 
 ## 3. Datenschutz
 

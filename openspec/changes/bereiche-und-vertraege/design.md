@@ -25,6 +25,8 @@ Das vorhandene Recht `bankverbindung.lesen` passt hier nicht: Es zeigt das Konto
 
 Den Status dürfen weiter Zugänge mit `klienten.bearbeiten` ändern.
 
+Das Änderungsprotokoll ist ein zweiter Weg zu denselben Inhalten. Deshalb gilt dort zusätzlich zu `aenderungen.lesen` das Leserecht des jeweiligen Inhalts samt Reichweite der Kunden, in der App, der API und den Werkzeugen des Assistenten. So behandelt Nahbar heute schon Vergütung und Personalakte.
+
 ## Datenschutz und Aufbewahrung
 
 - Gründe wie Krankenhaus oder Tod sind Gesundheitsdaten. Sie stehen nur im Reiter und nicht im Kundenkopf.

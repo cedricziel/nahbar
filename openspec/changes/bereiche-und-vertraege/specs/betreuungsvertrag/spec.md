@@ -36,3 +36,17 @@ Vertragsdaten und Statusverlauf MUST beim Archivieren erhalten bleiben und mit d
 
 - **WHEN** die Datenauskunft eines Kunden mit Vertrag und zwei Statuswechseln abgerufen wird
 - **THEN** enthält sie die Vertragsdaten und beide Wechsel mit Grund
+
+### Requirement: Vertrag und Status im Änderungsprotokoll schützen
+
+Änderungsprotokoll, Versionen und Vergleiche MUST Vertragsdaten nur mit `vertraege.lesen` und Gründe eines Statuswechsels nur mit `klienten.lesen` zeigen, jeweils zusätzlich zu `aenderungen.lesen` und nur für Kunden, die der Zugang sehen darf. Das MUST auch für den Assistenten und API-Schlüssel gelten.
+
+#### Scenario: Protokoll ohne Recht auf Verträge
+
+- **WHEN** ein Zugang mit `aenderungen.lesen`, aber ohne `vertraege.lesen`, die Versionen eines Vertrags abruft
+- **THEN** erhält er weder Vertragsdaten noch Angaben zur Kündigung
+
+#### Scenario: Statusgrund eines fremden Kunden
+
+- **WHEN** ein Zugang mit `aenderungen.lesen` und `klienten.lesen:eigene` die Statuswechsel eines nicht zugeordneten Kunden im Protokoll abruft
+- **THEN** erhält er keinen Grund

@@ -55,3 +55,12 @@ SEPA-Mandate MUST bis zum Ende der Frist für Abrechnungsunterlagen erhalten ble
 
 - **WHEN** die Abrechnungsfrist eines archivierten Kunden abgelaufen ist
 - **THEN** löscht der Löschjob Kontoinhaber, IBAN und Mandatsreferenz
+
+### Requirement: Zahlungsweg im Änderungsprotokoll schützen
+
+Änderungsprotokoll, Versionen und Vergleiche MUST Kontoinhaber, Mandatsreferenz und Zahlungsweg nur zeigen, wenn der Zugang neben `aenderungen.lesen` auch `zahlungsweg.lesen` hat und den Kunden sehen darf. Die IBAN MUST dort immer fehlen. Das MUST auch für den Assistenten und API-Schlüssel gelten.
+
+#### Scenario: PDL liest das Protokoll
+
+- **WHEN** eine Pflegedienstleitung mit `aenderungen.lesen` die Versionen eines Zahlungswegs abruft
+- **THEN** erhält sie weder Kontoinhaber noch Mandatsreferenz oder Zahlungsweg
