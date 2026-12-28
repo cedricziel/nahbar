@@ -15,6 +15,9 @@ type routeSpec struct {
 	// Dispatch marks a route that runs tools; each tool call records its own
 	// action, so the route adds no default action.
 	Dispatch bool
+	// Private marks a writing route that leaves no business event, because
+	// what it writes is for the caller alone.
+	Private bool
 	// Entity is what the access log names a request of the route after; the
 	// module when empty.
 	Entity string
@@ -65,6 +68,11 @@ func (m moduleRouter) handle(method, pattern, permission string, h http.HandlerF
 // dispatch registers a route that runs tools, open to every signed-in caller.
 func (m moduleRouter) dispatch(method, pattern string, h http.HandlerFunc) {
 	m.register(routeSpec{Method: method, Pattern: pattern, Dispatch: true}, h)
+}
+
+// private registers a route that writes what is for the caller alone.
+func (m moduleRouter) private(method, pattern, permission string, h http.HandlerFunc) {
+	m.register(routeSpec{Method: method, Pattern: pattern, Permission: permission, Private: true}, h)
 }
 
 // export registers a route whose requests the access log files under entity

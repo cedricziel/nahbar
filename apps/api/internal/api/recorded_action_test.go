@@ -207,7 +207,7 @@ func TestEveryWritingRouteRecordsAnAction(t *testing.T) {
 	param := regexp.MustCompile(`\{[^}]+\}`)
 	tested := 0
 	for _, spec := range srv.routes {
-		if spec.Method == http.MethodGet || spec.Method == http.MethodHead || spec.Dispatch {
+		if spec.Method == http.MethodGet || spec.Method == http.MethodHead || spec.Dispatch || spec.Private {
 			continue
 		}
 		path := param.ReplaceAllString(spec.Pattern, probeID)

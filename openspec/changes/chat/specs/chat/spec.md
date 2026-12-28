@@ -141,7 +141,7 @@ Das System SHALL Mitgliedern erlauben, einen veröffentlichten Einsatz, den sie 
 
 ### Requirement: Ungelesenes und Erwähnungen
 
-Das System SHALL je Person und Raum den Lesestand führen. Ungelesene Räume MUST einen Punkt zeigen; Erwähnungen und Antworten auf eigene Nachrichten MUST als Zahl erscheinen. Die Zahl am Bereich „Chat“ MUST nur Erwähnungen und Antworten zählen, auch aus stummgeschalteten Räumen. Der Lesestand MUST auf allen Geräten einer Person gleich sein. Der Lesestand MUST nur der Person selbst dienen und weder für andere sichtbar sein noch im Änderungsprotokoll oder in Auswertungen erscheinen. Der Chat MUST NOT Hinweise an der Glocke erzeugen.
+Das System SHALL je Person und Raum den Lesestand führen. Ungelesene Räume MUST einen Punkt zeigen; Erwähnungen und Antworten auf eigene Nachrichten MUST als Zahl erscheinen. Die Zahl am Bereich „Chat“ MUST nur Erwähnungen und Antworten zählen, auch aus stummgeschalteten Räumen. Der Lesestand MUST auf allen Geräten einer Person gleich sein. Antworten haben einen eigenen Lesestand je Unterhaltung: Sie zählen, bis die Unterhaltung gelesen ist, auch wenn der Raum schon gelesen ist. Der Punkt eines Raums verschwindet, wenn der Raum gelesen ist und keine Erwähnung oder Antwort offen ist. Vermerke und eigene Nachrichten zählen nicht. Der Lesestand MUST nur der Person selbst dienen und weder für andere sichtbar sein noch im Änderungsprotokoll, im Zugriffsprotokoll oder in Auswertungen erscheinen. Automatische Abfragen MUST nur dann ohne Eintrag im Zugriffsprotokoll bleiben, wenn die Person den Raum in den letzten 24 Stunden selbst geöffnet hat. Der Chat MUST NOT Hinweise an der Glocke erzeugen.
 
 #### Scenario: Ungelesene Nachricht ohne Erwähnung
 

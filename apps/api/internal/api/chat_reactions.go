@@ -27,6 +27,9 @@ type ChatReplies struct {
 	Count  int          `json:"count"`
 	LastAt time.Time    `json:"lastAt"`
 	People []ChatAuthor `json:"people"`
+	// Unread and Mentions are about the replies the caller has not read.
+	Unread   bool `json:"unread"`
+	Mentions int  `json:"mentions"`
 }
 
 // chatReactionRow is a stored reaction.

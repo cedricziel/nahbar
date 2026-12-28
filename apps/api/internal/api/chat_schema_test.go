@@ -75,7 +75,7 @@ func TestChatReferencesToLoginsAreIndexed(t *testing.T) {
 				AND (i.indkey::int2[])[0:1] @> c.conkey AND (i.indkey::int2[])[0:1] <@ c.conkey)), '')
 		FROM pg_constraint c
 		WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND c.conrelid::regclass::text LIKE 'chat\_%'`)
-	if got != "5 " {
-		t.Errorf("keys to users and those without an index: %q, want 5 and none", got)
+	if got != "6 " {
+		t.Errorf("keys to users and those without an index: %q, want 6 and none", got)
 	}
 }
