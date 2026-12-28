@@ -212,7 +212,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
       title: 'Kundenbudgets',
       subtitle: quarter == null
           ? 'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres'
-          : 'Anspruch je Quartal ab Leistungsbeginn · Rest ${quarter.lapseLabel}',
+          : 'Anspruch je Monat ab Leistungsbeginn · Rest des Quartals ${quarter.lapseLabel}',
       minTableWidth: 1180,
       empty: EmptyState(
         icon: Icons.account_balance_wallet_outlined,
@@ -332,12 +332,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
             _RuleTile(
               icon: Icons.euro_outlined,
               title: 'Entlastungsbetrag',
-              value: quarter == null
-                  ? '${euro(rates.monthly, precise: true)} / Monat'
-                  : '${euro(rates.monthly * 3, precise: true)} / Quartal',
+              value: '${euro(rates.monthly, precise: true)} / Monat',
               detail: quarter == null
                   ? '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres'
-                  : '§ 45b SGB XI · Rest ${quarter.lapseLabel}, kein Übertrag',
+                  : '§ 45b SGB XI · im Quartal ansparbar, Rest ${quarter.lapseLabel}',
               color: context.colors.teal,
             ),
             _RuleTile(

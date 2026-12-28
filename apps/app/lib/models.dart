@@ -234,8 +234,6 @@ class Client {
   /// The client page line: "Anspruch 131,00 €/Monat, genutzt" or "kein Anspruch".
   String get reliefLabel => reliefEntitlement == 0
       ? 'kein Anspruch'
-      : account.quarter != null
-      ? 'Anspruch ${euro(reliefEntitlement * 3, precise: true)}/Quartal, $reliefUseLabel'
       : 'Anspruch ${euro(reliefEntitlement, precise: true)}/Monat, $reliefUseLabel';
 
   String get name => '$firstName $lastName';
@@ -2021,8 +2019,8 @@ class BudgetSummary {
   final int verhinderungYearlyCents;
   final int verhinderungAvailableCents;
 
-  /// The current quarter in years that grant the Entlastungsbetrag per
-  /// quarter (from 2027); null in monthly years.
+  /// The current quarter in years whose Entlastungsbetrag lapses at each
+  /// quarter's end (from 2027); null in earlier years.
   final BudgetQuarter? quarter;
 
   /// Outlook to 31 December; null for those who may not see it, for private
@@ -2037,8 +2035,8 @@ class BudgetSummary {
       : null;
 }
 
-/// The Entlastungsbetrag of the current quarter; its rest lapses on
-/// [expiresOn].
+/// The Entlastungsbetrag saved in the current quarter so far, [cents], and
+/// what is left of it; the rest lapses on [expiresOn].
 class BudgetQuarter {
   const BudgetQuarter({
     required this.cents,

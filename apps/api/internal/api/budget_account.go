@@ -456,7 +456,7 @@ type ClientBudget struct {
 	Percent                    float64 `json:"percent"`
 	VerhinderungYearlyCents    int     `json:"verhinderungYearlyCents"`
 	VerhinderungAvailableCents int     `json:"verhinderungAvailableCents"`
-	// Quarter is set in years the Entlastungsbetrag is granted per quarter.
+	// Quarter is set in years the Entlastungsbetrag lapses at each quarter's end.
 	Quarter *budget.Quarter `json:"quarter,omitempty"`
 	// Forecast is set where the caller may see it; see BudgetAccount.
 	Forecast *budget.Forecast `json:"forecast,omitempty"`

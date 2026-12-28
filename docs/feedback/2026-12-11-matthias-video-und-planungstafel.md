@@ -61,7 +61,7 @@ Gesetzestext, und müssen nach der Verkündung geprüft werden.
 
 | Regel                                 | Wert ab 1. Januar 2027                                     |
 | ------------------------------------- | ---------------------------------------------------------- |
-| Entlastungsbetrag § 45b               | bis 393 € je Quartal; der Rest verfällt am Quartalsende    |
+| Entlastungsbetrag § 45b               | 131 € je Monat, im Quartal ansparbar; Rest verfällt        |
 | Rest aus 2026                         | nutzbar bis 30. Juni 2027                                  |
 | Verhinderungspflege je Jahr           | PG 2: 1.100 €, PG 3: 1.650 €, PG 4: 2.375 €, PG 5: 3.000 € |
 | Überbrückungsbetrag („Notfallbudget“) | bis 3.539 € je Jahr; nicht gebaut                          |
@@ -73,8 +73,8 @@ Quellen:
 
 ## Fragen an Matthias
 
-- **G1 Budgets 2027:** Dürfen die vollen 393 € ab dem ersten Tag des Quartals
-  genutzt werden? So ist es gebaut. Was gilt für Pflegegrad 1? Bisher bleibt
+- **G1 Budgets 2027:** Geklärt am 28. Dezember: Der Betrag sammelt sich mit
+  131 € je Monat an, nur bis zum Quartalsende. Offen: Was gilt für Pflegegrad 1? Bisher bleibt
   dort alles, wie es ist. Wer darf den Überbrückungsbetrag abrechnen, und wird
   genutzte Verhinderungspflege davon abgezogen?
 - **G2 Umwandlungsanspruch § 45a:** In A3 lautete die Antwort „nein“, ÄW2 nennt
