@@ -1,9 +1,11 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
 import 'chat_emoji.dart';
 import 'chat_models.dart';
+import 'chat_rooms.dart' show ChatNewMark;
 import 'chat_visit.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -129,12 +131,20 @@ class _ChatMessageState extends State<ChatMessage> {
                       skipTraversal: true,
                       onFocusChange: (focused) =>
                           setState(() => _focused = focused),
-                      child: IgnorePointer(
-                        ignoring: !shown,
-                        child: Opacity(
-                          opacity: shown ? 1 : 0,
-                          alwaysIncludeSemantics: true,
-                          child: _menuButton(context, items),
+                      // A screen reader presses the button whether or not it
+                      // shows; a finger only hits it while it does.
+                      child: Semantics(
+                        container: true,
+                        button: true,
+                        label: _menuLabel,
+                        onTap: _menu.open,
+                        excludeSemantics: true,
+                        child: IgnorePointer(
+                          ignoring: !shown,
+                          child: Opacity(
+                            opacity: shown ? 1 : 0,
+                            child: _menuButton(context, items),
+                          ),
                         ),
                       ),
                     ),
@@ -146,6 +156,8 @@ class _ChatMessageState extends State<ChatMessage> {
       ),
     );
   }
+
+  String get _menuLabel => 'Aktionen zur Nachricht von ${_message.author.name}';
 
   Widget _menuButton(BuildContext context, List<Widget> items) => MenuAnchor(
     controller: _menu,
@@ -160,7 +172,7 @@ class _ChatMessageState extends State<ChatMessage> {
       ),
       child: AppIconButton(
         icon: Icons.more_horiz,
-        tooltip: 'Aktionen zur Nachricht von ${_message.author.name}',
+        tooltip: _menuLabel,
         size: ButtonSize.small,
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       ),
@@ -301,33 +313,36 @@ class _ChatMessageState extends State<ChatMessage> {
     );
   }
 
-  /// The text with every „@Name“ of a mention marked, the reader's own in the
-  /// warmer colour.
+  /// The text with every mention marked and naming the person as they are
+  /// called now, the reader's own in the warmer colour. A mention that does not
+  /// fit the text is left as written.
   Widget _text(BuildContext context) {
     final colors = context.colors;
-    final mentions = {
-      for (final mention in _message.mentions) mention.name: mention,
-    };
     final text = _message.text;
     final children = <TextSpan>[];
     var end = 0;
-    if (mentions.isNotEmpty) {
-      for (final match in mentionPattern(mentions.keys).allMatches(text)) {
-        final mine = mentions[match[1]]!.isMe;
-        children
-          ..add(TextSpan(text: text.substring(end, match.start)))
-          ..add(
-            TextSpan(
-              text: match[0],
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: mine ? colors.amberInk : colors.tealInk,
-                backgroundColor: mine ? colors.amberSoft : colors.tealSoft,
-              ),
-            ),
-          );
-        end = match.end;
+    final mentions = [..._message.mentions]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    for (final ChatMention(:start, end: stop, :name, :isMe) in mentions) {
+      if (start < end ||
+          stop <= start ||
+          stop > text.length ||
+          text[start] != '@') {
+        continue;
       }
+      children
+        ..add(TextSpan(text: text.substring(end, start)))
+        ..add(
+          TextSpan(
+            text: '@$name',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: isMe ? colors.amberInk : colors.tealInk,
+              backgroundColor: isMe ? colors.amberSoft : colors.tealSoft,
+            ),
+          ),
+        );
+      end = stop;
     }
     children.add(TextSpan(text: text.substring(end)));
     return Text.rich(TextSpan(children: children), style: AppText.chatText);
@@ -390,20 +405,37 @@ class _ChatMessageState extends State<ChatMessage> {
             'Nicht gesendet: ${_message.rejection ?? 'abgelehnt'}',
             color: context.colors.rose,
           ),
-        if (_actions.onDiscard case final discard?)
-          AppButton.tertiary(
-            label: 'Nachricht verwerfen',
-            size: ButtonSize.small,
-            tone: ButtonTone.destructive,
-            onPressed: () => _confirm(
-              title: 'Nachricht verwerfen?',
-              message: 'Sie wird nicht gesendet.',
-              confirm: 'Verwerfen',
-              then: () => discard(_message),
-            ),
-          ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            // What was refused would otherwise have to be typed again.
+            if (!waiting)
+              AppButton.tertiary(
+                label: 'Text kopieren',
+                size: ButtonSize.small,
+                onPressed: _copyText,
+              ),
+            if (_actions.onDiscard case final discard?)
+              AppButton.tertiary(
+                label: 'Nachricht verwerfen',
+                size: ButtonSize.small,
+                tone: ButtonTone.destructive,
+                onPressed: () => _confirm(
+                  title: 'Nachricht verwerfen?',
+                  message: 'Sie wird nicht gesendet.',
+                  confirm: 'Verwerfen',
+                  then: () => discard(_message),
+                ),
+              ),
+          ],
+        ),
       ],
     );
+  }
+
+  Future<void> _copyText() async {
+    await Clipboard.setData(ClipboardData(text: _message.text));
+    if (mounted) showNotice(context, 'Text kopiert');
   }
 
   Widget _replies(BuildContext context, ChatReplies replies) {
@@ -424,6 +456,11 @@ class _ChatMessageState extends State<ChatMessage> {
           },
         ),
         Text('zuletzt ${_clock(replies.lastAt)}', style: context.smallText),
+        if (replies.unread || replies.mentions > 0)
+          ChatNewMark(
+            mentions: replies.mentions,
+            unreadLabel: 'Neue Antworten',
+          ),
       ],
     );
   }
@@ -445,14 +482,16 @@ class _Reaction extends StatelessWidget {
     final padded =
         Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
     return Tooltip(
-      message: names.isEmpty ? 'Reagieren mit $emoji' : names.join(', '),
+      message: names.isEmpty
+          ? 'Reagieren mit ${chatEmojiName(emoji)}'
+          : names.join(', '),
       child: Semantics(
         container: true,
         button: true,
         enabled: onTap != null,
         toggled: mine,
         label: [
-          emoji,
+          chatEmojiName(emoji),
           count == 1 ? '1 Reaktion' : '$count Reaktionen',
           if (mine) 'deine eingeschlossen',
         ].join(', '),

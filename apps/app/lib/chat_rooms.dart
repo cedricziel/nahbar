@@ -134,10 +134,6 @@ class ChatRoomEntry extends StatelessWidget {
 
   bool get _isNew => room.unread || room.mentions > 0;
 
-  String get _mentionLabel => room.mentions == 1
-      ? '1 Erwähnung oder Antwort'
-      : '${room.mentions} Erwähnungen und Antworten';
-
   String get _members {
     final count = room.memberCount!;
     return count == 1 ? '1 Person' : '$count Personen';
@@ -146,7 +142,7 @@ class ChatRoomEntry extends StatelessWidget {
   String get _semanticsLabel => [
     'Raum ${room.name}',
     if (room.mentions > 0)
-      _mentionLabel
+      ChatNewMark.mentionLabel(room.mentions)
     else if (room.unread)
       'neue Nachrichten',
     if (room.muted) 'stummgeschaltet',
@@ -179,10 +175,7 @@ class ChatRoomEntry extends StatelessWidget {
       if (room.muted)
         const _Mark(Icons.notifications_off_outlined, 'Stummgeschaltet'),
       if (room.archived) const _Mark(Icons.archive_outlined, 'Archiviert'),
-      if (room.mentions > 0)
-        _Count(room.mentions, _mentionLabel)
-      else if (room.unread)
-        _Dot(muted: room.muted),
+      if (_isNew) ChatNewMark(mentions: room.mentions, muted: room.muted),
     ];
     final members = room.joined
         ? null
@@ -320,57 +313,62 @@ class _Mark extends StatelessWidget {
   );
 }
 
-/// The number of mentions and replies, muted rooms included: it is what the
-/// chat area's counter adds up.
-class _Count extends StatelessWidget {
-  const _Count(this.count, this.label);
+/// Something new at the end of a line: the number of [mentions] and replies to
+/// own messages, else a dot. The number counts in muted rooms too: it is what
+/// the chat area's counter adds up.
+class ChatNewMark extends StatelessWidget {
+  const ChatNewMark({
+    super.key,
+    this.mentions = 0,
+    this.muted = false,
+    this.unreadLabel = 'Neue Nachrichten',
+  });
 
-  final int count;
-  final String label;
+  final int mentions;
 
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: AppSpacing.sm),
-    child: Tooltip(
-      message: label,
-      child: Container(
-        // As wide as it is high at any text size, so one digit stays round.
-        constraints: BoxConstraints(
-          minWidth: MediaQuery.textScalerOf(context).scale(AppIconSize.md),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.colors.amber,
-          borderRadius: AppRadius.pill,
-        ),
-        child: Text(
-          count > 99 ? '99+' : '$count',
-          style: AppText.chatCount.copyWith(color: context.colors.onAccent),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.muted});
-
+  /// Greys the dot.
   final bool muted;
 
+  /// What the dot stands for.
+  final String unreadLabel;
+
+  static String mentionLabel(int mentions) => mentions == 1
+      ? '1 Erwähnung oder Antwort'
+      : '$mentions Erwähnungen und Antworten';
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: AppSpacing.sm),
     child: Tooltip(
-      message: 'Neue Nachrichten',
-      child: Container(
-        width: AppSpacing.sm,
-        height: AppSpacing.sm,
-        decoration: BoxDecoration(
-          color: muted ? context.colors.muted : context.colors.amber,
-          shape: BoxShape.circle,
-        ),
-      ),
+      message: mentions > 0 ? mentionLabel(mentions) : unreadLabel,
+      child: mentions > 0 ? _count(context) : _dot(context),
+    ),
+  );
+
+  Widget _count(BuildContext context) => Container(
+    // As wide as it is high at any text size, so one digit stays round.
+    constraints: BoxConstraints(
+      minWidth: MediaQuery.textScalerOf(context).scale(AppIconSize.md),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+    decoration: BoxDecoration(
+      color: context.colors.amber,
+      borderRadius: AppRadius.pill,
+    ),
+    child: Text(
+      mentions > 99 ? '99+' : '$mentions',
+      // Centred by the text itself: an aligned box would take the whole line.
+      textAlign: TextAlign.center,
+      style: AppText.chatCount.copyWith(color: context.colors.onAccent),
+    ),
+  );
+
+  Widget _dot(BuildContext context) => Container(
+    width: AppSpacing.sm,
+    height: AppSpacing.sm,
+    decoration: BoxDecoration(
+      color: muted ? context.colors.muted : context.colors.amber,
+      shape: BoxShape.circle,
     ),
   );
 }

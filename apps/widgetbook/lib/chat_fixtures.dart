@@ -123,17 +123,46 @@ final fixtureSwapRequest = ChatMessageView(
   ),
 );
 
+/// The mention of „@[name]“ in [text].
+ChatMention _mention(String text, String id, String name, {bool isMe = false}) {
+  final start = text.indexOf('@$name');
+  return ChatMention(
+    personId: id,
+    name: name,
+    start: start,
+    end: start + name.length + 1,
+    isMe: isMe,
+  );
+}
+
+const _gloves =
+    '@Nicole Hartmann @Petra Lindner die Handschuhe in Größe M sind leer. '
+    'Wisst ihr, ob im Lager noch welche sind?';
+
 final fixtureMention = ChatMessageView(
   id: 'm5',
   author: chatFatima,
   at: _on(14, 8, 20),
-  text:
-      '@Nicole Hartmann @Petra Lindner die Handschuhe in Größe M sind leer. '
-      'Wisst ihr, ob im Lager noch welche sind?',
-  mentions: const [
-    ChatMention(name: 'Nicole Hartmann'),
-    ChatMention(name: 'Petra Lindner', isMe: true),
+  text: _gloves,
+  mentions: [
+    _mention(_gloves, 'e-nicole', 'Nicole Hartmann'),
+    _mention(_gloves, 'e-petra', 'Petra Lindner', isMe: true),
   ],
+);
+
+/// Replies the person has not read, two of them for them.
+final fixtureNewReplies = ChatMessageView(
+  id: 'm6',
+  author: chatPetra,
+  at: _on(14, 8, 22),
+  text: 'Wer fährt heute am Lager vorbei?',
+  replies: ChatReplies(
+    count: 3,
+    lastAt: _on(14, 8, 40),
+    people: const [chatThomas, chatFatima],
+    unread: true,
+    mentions: 2,
+  ),
 );
 
 final fixtureWaiting = ChatMessageView(

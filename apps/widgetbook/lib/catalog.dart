@@ -118,7 +118,7 @@ final List<WidgetbookNode> catalog = [
   home('day_review_table.dart', [sollIstTable()]),
   home('utilization_chart.dart', [utilizationChart()]),
   home('year_planner.dart', [yearPlanner()]),
-  home('chat_rooms.dart', [chatRoomList(), chatRoomEntry()]),
+  home('chat_rooms.dart', [chatRoomList(), chatRoomEntry(), chatNewMark()]),
   home('chat_visit.dart', [chatVisitCard()]),
   home('chat_emoji.dart', [chatEmojiPicker()]),
   home('chat_message.dart', [chatMessage()]),

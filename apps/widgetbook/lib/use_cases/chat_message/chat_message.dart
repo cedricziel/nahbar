@@ -29,6 +29,7 @@ WidgetbookComponent chatMessage() => component('ChatMessage', [
     'mit Einsatz und Antworten',
     (context) => _message(context, fixtureSwapRequest),
   ),
+  useCase('neue Antworten', (context) => _message(context, fixtureNewReplies)),
   useCase('Erwähnung an mich', (context) => _message(context, fixtureMention)),
   useCase('wartet', (context) => _message(context, fixtureWaiting)),
   useCase('abgelehnt', (context) => _message(context, fixtureRejected)),

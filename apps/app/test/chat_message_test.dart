@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/chat_message.dart';
 import 'package:nahbar/chat_models.dart';
+import 'package:nahbar/chat_rooms.dart';
 import 'package:nahbar/chat_visit.dart';
 
 import 'support/chat.dart';
@@ -19,6 +21,46 @@ const _long = ChatPerson(
   name: 'Anna-Magdalena Berger-Schulte zu Hohenfelde-Lichtenberg',
   role: 'Pflegedienstleitung und Datenschutz',
 );
+
+/// The mention of „@[name]“ in [text], the [nth] one of that name.
+ChatMention _mention(
+  String text,
+  String name, {
+  String id = 'p',
+  bool isMe = false,
+  int nth = 0,
+  String? shown,
+}) {
+  var start = text.indexOf('@$name');
+  for (var i = 0; i < nth; i++) {
+    start = text.indexOf('@$name', start + 1);
+  }
+  return ChatMention(
+    personId: id,
+    name: shown ?? name,
+    start: start,
+    end: start + name.length + 1,
+    isMe: isMe,
+  );
+}
+
+/// The marked parts of the message text, in order, with their background.
+List<(String, Color)> _marked(WidgetTester tester, String containing) {
+  final marked = <(String, Color)>[];
+  tester.widget<Text>(find.textContaining(containing)).textSpan!.visitChildren((
+    span,
+  ) {
+    if (span is TextSpan && span.style?.backgroundColor != null) {
+      marked.add((span.text!, span.style!.backgroundColor!));
+    }
+    return true;
+  });
+  return marked;
+}
+
+const _fullText =
+    '@Petra Lindner die Handschuhe sind leer, '
+    '@Nicole Hartmann-Wolkenstein-Trotzenburg weißt du mehr?';
 
 ChatMessageView _message({
   String id = 'm1',
@@ -48,12 +90,10 @@ ChatMessageView _message({
 /// A message with everything a message can carry.
 ChatMessageView _full() => _message(
   author: _long,
-  text:
-      '@Petra Lindner die Handschuhe sind leer, '
-      '@Nicole Hartmann-Wolkenstein-Trotzenburg weißt du mehr?',
-  mentions: const [
-    ChatMention(name: 'Petra Lindner', isMe: true),
-    ChatMention(name: 'Nicole Hartmann-Wolkenstein-Trotzenburg'),
+  text: _fullText,
+  mentions: [
+    _mention(_fullText, 'Petra Lindner', isMe: true),
+    _mention(_fullText, 'Nicole Hartmann-Wolkenstein-Trotzenburg'),
   ],
   reactions: const [
     ChatReaction(emoji: '👍', count: 6, mine: true),
@@ -173,22 +213,65 @@ void main() {
   testWidgets('does not mark a longer name that starts with a mention', (
     tester,
   ) async {
+    const text = '@Anna und @Annabel';
+    await pumpChat(
+      tester,
+      _show(_message(text: text, mentions: [_mention(text, 'Anna')])),
+    );
+    expect(_marked(tester, '@Annabel').map((m) => m.$1), ['@Anna']);
+  });
+
+  testWidgets('tells two mentioned people of one name apart', (tester) async {
+    const text = '@Petra Lindner und @Petra Lindner';
     await pumpChat(
       tester,
       _show(
         _message(
-          text: '@Anna und @Annabel',
-          mentions: const [ChatMention(name: 'Anna')],
+          text: text,
+          mentions: [
+            _mention(text, 'Petra Lindner', id: 'me', isMe: true),
+            _mention(text, 'Petra Lindner', id: 'other', nth: 1),
+          ],
         ),
       ),
     );
-    final text = tester.widget<Text>(find.textContaining('@Annabel'));
-    var marked = 0;
-    text.textSpan!.visitChildren((span) {
-      if (span is TextSpan && span.style?.backgroundColor != null) marked++;
-      return true;
-    });
-    expect(marked, 1);
+    final marked = _marked(tester, 'und');
+    expect(marked, hasLength(2));
+    expect(marked[0].$2, isNot(marked[1].$2));
+  });
+
+  testWidgets('shows the name a mention has now, such as a pseudonym', (
+    tester,
+  ) async {
+    const text = 'Danke @Jana Peters!';
+    await pumpChat(
+      tester,
+      _show(
+        _message(
+          text: text,
+          mentions: [
+            _mention(text, 'Jana Peters', shown: 'Ehemalige Person 3'),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Danke @Ehemalige Person 3!'), findsOneWidget);
+  });
+
+  testWidgets('ignores a mention that does not fit the text', (tester) async {
+    await pumpChat(
+      tester,
+      _show(
+        _message(
+          text: 'Kurz',
+          mentions: const [
+            ChatMention(personId: 'p', name: 'Petra', start: 2, end: 40),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Kurz'), findsOneWidget);
   });
 
   testWidgets('dates a last reply of another day', (tester) async {
@@ -204,28 +287,22 @@ void main() {
   });
 
   testWidgets('highlights mentions, the own one differently', (tester) async {
+    const text = '@Petra Lindner und @Aylin Demir, seid ihr da?';
     await pumpChat(
       tester,
       _show(
         _message(
-          text: '@Petra Lindner und @Aylin Demir, seid ihr da?',
-          mentions: const [
-            ChatMention(name: 'Petra Lindner', isMe: true),
-            ChatMention(name: 'Aylin Demir'),
+          text: text,
+          mentions: [
+            _mention(text, 'Petra Lindner', isMe: true),
+            _mention(text, 'Aylin Demir'),
           ],
         ),
       ),
     );
-    final text = tester.widget<Text>(find.textContaining('seid ihr da'));
-    final marked = <String, Color?>{};
-    text.textSpan!.visitChildren((span) {
-      if (span is TextSpan && span.style?.backgroundColor != null) {
-        marked[span.text!] = span.style!.backgroundColor;
-      }
-      return true;
-    });
-    expect(marked.keys, ['@Petra Lindner', '@Aylin Demir']);
-    expect(marked['@Petra Lindner'], isNot(marked['@Aylin Demir']));
+    final marked = _marked(tester, 'seid ihr da');
+    expect(marked.map((m) => m.$1), ['@Petra Lindner', '@Aylin Demir']);
+    expect(marked[0].$2, isNot(marked[1].$2));
   });
 
   testWidgets('a reaction toggles and says who is in it', (tester) async {
@@ -240,7 +317,7 @@ void main() {
     );
     expect(find.byTooltip('Thomas Klein, Aylin Demir'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('👍, 6 Reaktionen, deine eingeschlossen'),
+      find.bySemanticsLabel('Daumen hoch, 6 Reaktionen, deine eingeschlossen'),
       findsOneWidget,
     );
     await tester.tap(find.text('👍'));
@@ -282,7 +359,7 @@ void main() {
       ),
     );
     await _openMenu(tester);
-    await tester.tap(find.byTooltip('🙏'));
+    await tester.tap(find.byTooltip('Gefaltete Hände'));
     await tester.pumpAndSettle();
     expect(chosen, ['🙏']);
     expect(find.byType(ChatEmojiPicker), findsNothing);
@@ -309,9 +386,56 @@ void main() {
     expect(deleted, 1);
   });
 
-  testWidgets('a mouse or the keyboard reaches the actions button', (
+  testWidgets('every emoji is a button with a German name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final picked = <String>[];
+    await pumpChat(tester, ChatEmojiPicker(onPick: picked.add));
+    for (final emoji in chatReactions) {
+      final name = chatEmojiName(emoji);
+      expect(name, isNot(emoji));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(name)),
+        isSemantics(label: name, isButton: true, hasTapAction: true),
+      );
+    }
+    tester.semantics.tap(find.semantics.byLabel('Herz'));
+    expect(picked, ['\u2764\uFE0F']);
+    semantics.dispose();
+  });
+
+  testWidgets('a screen reader presses the actions button while it is hidden', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpChat(tester, _show(_message()));
+    tester.semantics.tap(
+      find.semantics.byLabel('Aktionen zur Nachricht von Nicole Hartmann'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Link kopieren'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the keyboard reaches the actions button', (tester) async {
+    await pumpChat(tester, _show(_message()));
+    const tooltip = 'Aktionen zur Nachricht von Nicole Hartmann';
+    double opacity() => tester
+        .widget<Opacity>(
+          find.ancestor(
+            of: find.byTooltip(tooltip),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Link kopieren'), findsOneWidget);
+  });
+
+  testWidgets('a mouse reaches the actions button', (tester) async {
     await pumpChat(tester, _show(_message()));
     const tooltip = 'Aktionen zur Nachricht von Nicole Hartmann';
     double opacity() => tester
@@ -418,6 +542,68 @@ void main() {
     );
     await _openMenu(tester);
     expect(find.text('Link kopieren'), findsNothing);
+  });
+
+  testWidgets('copies the text of a rejected message', (tester) async {
+    final copied = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pumpChat(
+      tester,
+      _show(
+        _message(delivery: ChatDelivery.rejected),
+        actions: const ChatActions(),
+      ),
+    );
+    await tester.tap(find.text('Text kopieren'));
+    await tester.pump();
+    expect(copied, [
+      {'text': 'Heute wird bei Bus und Bahn gestreikt.'},
+    ]);
+    expect(find.text('Text kopiert'), findsOneWidget);
+
+    await pumpChat(
+      tester,
+      _show(_message(delivery: ChatDelivery.waiting), actions: _all),
+    );
+    expect(find.text('Text kopieren'), findsNothing);
+  });
+
+  testWidgets('marks a reply line with unread replies and mentions', (
+    tester,
+  ) async {
+    Future<void> show({bool unread = false, int mentions = 0}) => pumpChat(
+      tester,
+      _show(
+        _message(
+          replies: ChatReplies(
+            count: 3,
+            lastAt: DateTime(2026, 12, 14, 8),
+            unread: unread,
+            mentions: mentions,
+          ),
+        ),
+      ),
+    );
+    await show();
+    expect(find.byType(ChatNewMark), findsNothing);
+    await show(unread: true);
+    expect(find.byTooltip('Neue Antworten'), findsOneWidget);
+    await show(unread: true, mentions: 2);
+    expect(find.byTooltip('2 Erwähnungen und Antworten'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(tester.getSize(find.byType(ChatNewMark)).width, lessThan(48));
   });
 
   testWidgets('shows a pseudonym without a role', (tester) async {

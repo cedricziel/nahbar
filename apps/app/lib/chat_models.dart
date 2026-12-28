@@ -36,11 +36,25 @@ class ChatPerson {
   final bool pseudonymised;
 }
 
-/// Someone named in a text as „@“ followed by [name].
+/// Someone named in a text: the characters from [start] to [end] are „@“ and
+/// their name as it was written. The offsets count UTF-16 code units, as Dart
+/// strings do.
 class ChatMention {
-  const ChatMention({required this.name, this.isMe = false});
+  const ChatMention({
+    required this.personId,
+    required this.name,
+    required this.start,
+    required this.end,
+    this.isMe = false,
+  });
 
+  final String personId;
+
+  /// The name shown after the „@“: the one the person has now, or their
+  /// pseudonym, whatever was written.
   final String name;
+  final int start;
+  final int end;
   final bool isMe;
 }
 
@@ -68,11 +82,20 @@ class ChatReplies {
     required this.count,
     required this.lastAt,
     this.people = const [],
+    this.unread = false,
+    this.mentions = 0,
   });
 
   final int count;
   final DateTime lastAt;
   final List<ChatPerson> people;
+
+  /// A reply the person has not read: a dot.
+  final bool unread;
+
+  /// Unread replies that mention the person or answer their own message: a
+  /// number.
+  final int mentions;
 }
 
 /// Who removed a message's content, and when.
