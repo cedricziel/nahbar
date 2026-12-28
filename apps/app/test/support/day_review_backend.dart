@@ -79,7 +79,17 @@ Map<String, dynamic> workDay(String employeeId, String from, String to) => {
 
 /// The day review as the API of a team lead answers it.
 class Backend {
-  Backend({required this.items, this.workDays = const []});
+  Backend({
+    required this.items,
+    this.workDays = const [],
+    this.role = 'teamleitung',
+    this.refusal,
+  });
+
+  final String role;
+
+  /// The error body a correction of the times is refused with.
+  final Map<String, dynamic>? refusal;
 
   final List<Map<String, dynamic>> items;
   final List<Map<String, dynamic>> workDays;
@@ -104,7 +114,7 @@ class Backend {
                   'id': 'user',
                   'name': 'Nicole Neumann',
                   'email': 'nicole@matthias.de',
-                  ...meAccess('teamleitung'),
+                  ...meAccess(role),
                   'tenantId': 'tenant',
                   'tenantName': 'Testbetrieb',
                   'team': 'Nord',
@@ -138,6 +148,25 @@ class Backend {
                 i['reviewedByName'] = 'Nicole Neumann';
               }
               return handler.resolve(ok({'released': ids, 'refused': []}));
+          }
+          if (request.method == 'PUT' &&
+              request.path.endsWith('/review-times')) {
+            requests.add(request);
+            if (refusal case final body?) {
+              return handler.reject(
+                DioException.badResponse(
+                  statusCode: 409,
+                  requestOptions: request,
+                  response: Response(
+                    requestOptions: request,
+                    statusCode: 409,
+                    data: body,
+                  ),
+                ),
+                true,
+              );
+            }
+            return handler.resolve(ok(<String, dynamic>{}));
           }
           handler.resolve(ok({'items': []}));
         },
