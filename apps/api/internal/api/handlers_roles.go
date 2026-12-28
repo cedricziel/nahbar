@@ -323,7 +323,13 @@ func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, "role is assigned")
 		return
 	}
-	if _, err := s.q(r).Exec(r.Context(), `DELETE FROM roles WHERE id=$1`, role.id); err != nil {
+	_, err := s.q(r).Exec(r.Context(), `DELETE FROM roles WHERE id=$1`, role.id)
+	if err == nil {
+		// A new role of the same key must not open the chat rooms of this one.
+		_, err = s.q(r).Exec(r.Context(), `UPDATE chat_rooms SET role_keys = array_remove(role_keys, $1), updated_at = now()
+			WHERE $1 = ANY(role_keys)`, role.Key)
+	}
+	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not delete role")
 		return
 	}

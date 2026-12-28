@@ -248,6 +248,7 @@ var listsByKind = map[string]string{
 	"webhook":         "/api/v1/webhooks",
 	"user":            "/api/v1/users",
 	"oauthGrant":      "/api/v1/oauth/grants?scope=tenant",
+	"chatRoom":        "/api/v1/chat/rooms",
 }
 
 func loadTenant(t *testing.T, base string, emails map[string]string) *tenantFx {
