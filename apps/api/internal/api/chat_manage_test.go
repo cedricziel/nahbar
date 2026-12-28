@@ -217,6 +217,26 @@ func TestChangingPurposeAndSelectionTellsOutsidersNothing(t *testing.T) {
 	}
 }
 
+func TestChangeLogKeepsTheSelectionAChangeLeaves(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"purpose": "Übergaben"})
+
+	for _, entry := range e.chatEntries(t, pdl, "&entityId="+room) {
+		if entry["kind"] != "event" || entry["action"] != "update" {
+			continue
+		}
+		before, after := entry["before"].(map[string]any), entry["after"].(map[string]any)
+		if got, want := fmt.Sprint(after["userIds"]), fmt.Sprint(before["userIds"]); got != want {
+			t.Errorf("the selection is logged as %s after the change, want %s", got, want)
+		}
+		return
+	}
+	t.Error("no update event of the room")
+}
+
 // Both requests touch the role and the room; neither may fail with a deadlock.
 func TestDeletingARoleWhileItsChatRoomChanges(t *testing.T) {
 	e := newEnv(t)

@@ -104,6 +104,10 @@ func (s *Server) updateChatRoom(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not update chat room")
 		return
 	}
+	// A selection the request leaves alone is logged as it stays.
+	if room.People == nil && room.Kind == before.Kind {
+		room.People = selected
+	}
 	s.audit(r, "update", "chat_room", before.ID,
 		chatRoomSettings{Name: before.Name, Purpose: before.Purpose, Kind: before.Kind, RoleKeys: before.RoleKeys, People: selected}, room)
 	s.answerChatRoom(w, r, http.StatusOK, before.ID)
