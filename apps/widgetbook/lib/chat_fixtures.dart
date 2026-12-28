@@ -204,6 +204,57 @@ final fixtureFormer = ChatMessageView(
   text: 'Der Schlüssel für das Lager hängt wieder am Brett.',
 );
 
+final fixtureRoomNote = ChatRoomNoteView(
+  id: 'n-aylin',
+  at: _on(14, 7, 40),
+  text: 'Nicole Hartmann hat Aylin Demir hinzugefügt',
+);
+
+/// A morning in „Frühdienst“, oldest first; [fixtureMention] is unread.
+final List<ChatEntry> fixtureHistory = [
+  ChatMessageView(
+    id: 'm-fr',
+    author: chatThomas,
+    at: _on(11, 16, 40),
+    text: 'Der Dienstwagen steht wieder am Büro, Tank ist voll.',
+    reactions: const [ChatReaction(emoji: '🙏', count: 2)],
+  ),
+  fixtureGreeting,
+  fixtureFollowUp,
+  fixtureRoomNote,
+  fixtureSwapRequest,
+  fixtureMention,
+  fixtureWaiting,
+];
+
+const _planned =
+    'Danke euch. Ich passe den Dienstplan an. @Petra Lindner, den Hinweis '
+    'bekommst du dann über die Glocke.';
+
+/// The replies to [fixtureSwapRequest].
+final fixtureReplies = [
+  ChatMessageView(
+    id: 'r1',
+    author: chatPetra,
+    at: _on(14, 7, 55),
+    text: 'Donnerstag passt bei mir, ich bin bis 13:15 Uhr in der Nähe.',
+  ),
+  ChatMessageView(
+    id: 'r2',
+    author: chatAylin,
+    at: _on(14, 7, 57),
+    text: 'Super, danke dir!',
+    reactions: const [ChatReaction(emoji: '🙌', count: 1)],
+  ),
+  ChatMessageView(
+    id: 'r3',
+    author: chatNicole,
+    at: _on(14, 8, 3),
+    text: _planned,
+    mentions: [_mention(_planned, 'e-petra', 'Petra Lindner', isMe: true)],
+  ),
+];
+
 /// A room the person manages but is not in.
 const fixtureClosedRoom = ChatRoomView.notJoined(
   id: 'leitung',

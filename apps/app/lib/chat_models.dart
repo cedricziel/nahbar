@@ -132,6 +132,17 @@ sealed class ChatEntry {
   final DateTime at;
 }
 
+/// What the system records in a room, such as „Nicole hat Aylin hinzugefügt“.
+class ChatRoomNoteView extends ChatEntry {
+  const ChatRoomNoteView({
+    required super.id,
+    required super.at,
+    required this.text,
+  });
+
+  final String text;
+}
+
 class ChatMessageView extends ChatEntry {
   const ChatMessageView({
     required super.id,
