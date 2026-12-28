@@ -32,6 +32,7 @@ class EmployeesPage extends StatefulWidget {
 }
 
 class _EmployeesPageState extends State<EmployeesPage> {
+  /// The [_teamLabel] of the chosen team, empty for all teams.
   var _team = '';
   bool _reminderDue = false;
 
@@ -39,9 +40,12 @@ class _EmployeesPageState extends State<EmployeesPage> {
   Widget build(BuildContext context) =>
       ListenableBuilder(listenable: appState, builder: _buildTable);
 
+  static String _teamLabel(String team) =>
+      team.isEmpty ? 'Ohne Team' : 'Team $team';
+
   Widget _buildTable(BuildContext context, Widget? child) {
     final employees = appState.employees;
-    final teams = employees.map((e) => e.team).toSet();
+    final teams = employees.map((e) => _teamLabel(e.team)).toSet();
     final error = appState.refreshError;
 
     return NahbarTable<Employee>(
@@ -65,7 +69,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         FilterSearchSelect(
           label: 'Team',
           value: _team,
-          options: {for (final team in teams) team: 'Team $team'},
+          options: {for (final team in teams) team: team},
           clearLabel: 'Alle Teams',
           onChanged: (team) => setState(() => _team = team),
         ),
@@ -77,7 +81,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         ),
       ],
       pageFilter: (employee) =>
-          (_team.isEmpty || employee.team == _team) &&
+          (_team.isEmpty || _teamLabel(employee.team) == _team) &&
           (!_reminderDue || employee.documentReminders.isNotEmpty),
       export: _employeesCsv,
       summary: (rows) => ['Gesamt: ${rows.length} Personen'],

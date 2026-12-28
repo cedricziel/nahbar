@@ -65,6 +65,25 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('staff without a team have a team filter of their own', (
+        tester,
+      ) async {
+        final session = demoSavingFiles();
+        addTearDown(() => appState = session.original);
+        appState.employees
+          ..clear()
+          ..addAll([_employee(1), _employee(2), _employee(3, team: '')]);
+        Finder total(int n) =>
+            find.text(width < 600 ? 'Gesamt: $n Personen' : '$n Personen');
+
+        await _pump(tester, width, const EmployeesPage());
+        await searchAndSelect(tester, _field('Team'), 'Ohne Team');
+        expect(total(1), findsOneWidget);
+
+        await searchAndSelect(tester, _field('Team'), 'Alle Teams', query: '');
+        expect(total(3), findsOneWidget);
+      });
+
       testWidgets('staff table shows empty and load error states', (
         tester,
       ) async {
