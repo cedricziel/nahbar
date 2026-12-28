@@ -14,3 +14,17 @@ Beim Anlegen und Bearbeiten eines Kunden schlägt Nahbar zur Postleitzahl den Or
 | Bearbeitung | Nur Orte, deren Name GeoNames einem Ortsverzeichnis zuordnen konnte, je Postleitzahl alphabetisch. Postleitzahlen von Firmen, Behörden und Hochschulen fehlen. |
 
 Die Daten können veralten. Dann schlägt Nahbar keinen Ort vor und das Feld „Ort“ bleibt frei eingebbar. Eine Aktualisierung erzeugt `scripts/update-plz.sh`; ein Pull Request im Jahr genügt.
+
+## Hausadressen in Nordrhein-Westfalen
+
+Nahbar sucht die Position einer Adresse im eigenen Verzeichnis der Hausadressen. Die Adresse verlässt Nahbar dabei nicht; geladen wird nur die öffentliche Datei.
+
+| | |
+| --- | --- |
+| Quelle | [Gebäudereferenzen, Geobasis NRW](https://www.opengeodata.nrw.de/produkte/geobasis/lk/akt/gebref_txt/) |
+| Lizenz | [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0) |
+| Umfang | 4.513.544 Einträge in 396 Gemeinden, geprüft mit dem Datenstand 01.10.2026 |
+| Bearbeitung | Umrechnung von EPSG:25832 nach WGS84; angeglichene Schreibweise von Straßen und Orten |
+| Aktualisierung | Dienst `addresses`, siehe `docs/betrieb/betriebshandbuch.md` |
+
+Die Datei enthält keine Postleitzahlen und keine Ortsteile. Kommt eine Straße mit derselben Hausnummer in einer Gemeinde mehrfach vor, meldet Nahbar die Adresse als mehrdeutig. Das betrifft 0,13 % der Adressen, vor allem in Duisburg. Adressen außerhalb von NRW fehlen.

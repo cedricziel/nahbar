@@ -8,7 +8,7 @@ bekommt keine Dateien per SSH oder rsync, es zieht nur Images:
 
 | Image                              | Inhalt                                                                              |
 | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `ghcr.io/cedricziel/nahbar-api`    | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention`, `/app/tenant` |
+| `ghcr.io/cedricziel/nahbar-api`    | Go-Befehle `/app/api`, `/app/migrate`, `/app/seed`, `/app/retention`, `/app/tenant`, `/app/addresses` |
 | `ghcr.io/cedricziel/nahbar-web`    | nginx mit Flutter-Web und `nginx.conf`                                              |
 | `ghcr.io/cedricziel/nahbar-backup` | `pg_dump`, `age` und `rclone` für das nächtliche Backup                             |
 

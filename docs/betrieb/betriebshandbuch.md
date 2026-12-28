@@ -75,6 +75,7 @@ Die `.env` liegt neben `docker-compose.yml` auf Hive (`/mnt/hive/apps/matthias/.
 | `WEB_BIND_ADDRESS`              | nein    | `0.0.0.0`                  | Schnittstelle für den Host-Port. `127.0.0.1`, wenn der Proxy auf Hive selbst läuft.                                                                       |
 | `TRUSTED_PROXY_CIDR`            | nein    | `127.0.0.1/32`             | Adresse, mit der Pangolin (newt) nginx erreicht. Nur dieser Peer darf `X-Forwarded-For` setzen. Auf Hive: `10.242.20.1/32`, das Gateway von `APP_SUBNET`. |
 | `APP_SUBNET`                    | nein    | `10.242.17.0/24`           | Festes Subnetz des App-Netzes, damit dessen Gateway bei jedem Deployment gleich bleibt. Auf Hive: `10.242.20.0/24`.                                      |
+| `ADDRESS_REGISTER_URL` | nein | Datei von Geobasis NRW | Quelle des Adressverzeichnisses. Leer: Es wird nichts geladen. |
 | `OSRM_URL`                      | nein    | leer                       | Routing-Server. Leer: Luftlinie mal Umwegfaktor.                                                                                                          |
 | `ROUTE_DETOUR_FACTOR`           | nein    | `1.3`                      | Umwegfaktor für den Luftlinien-Fallback.                                                                                                                  |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | nein    | `60`                       | Anfragen je API-Schlüssel und Minute auf `/mcp`. `0` schaltet ab.                                                                                         |
@@ -186,6 +187,18 @@ Folgen für den Echtbetrieb:
 - `SEED_DEMO` im Echtbetrieb auf `false` lassen. Wer `true` setzt und die Demo-Mandanten löscht, bekommt sie beim nächsten Deploy zurück.
 - Echte Mandanten legt der Befehl `/app/tenant` an, nicht der Seed (siehe „Mandanten einrichten“).
 - Eine E-Mail-Adresse darf systemweit nur einmal vorkommen (Migration 014). Gibt es doppelte Adressen über Mandanten hinweg, bricht die Migration ab; die Duplikate müssen vorher bereinigt werden.
+
+### Adressverzeichnis
+
+Der Dienst `addresses` lädt nach den Migrationen das Verzeichnis der Hausadressen in NRW ([Datenquellen](../datenquellen.md)). Er läuft bei jedem Start und überspringt einen Bestand, der jünger als 90 Tage ist. Kein Dienst wartet auf ihn. Schlägt er fehl, endet er mit Fehlercode, und das bisherige Verzeichnis bleibt in Gebrauch. Solange es leer ist, erhalten neue Adressen keine Position.
+
+```bash
+dc logs addresses                              # „address register loaded“ mit Anzahl und Datenstand
+dc run --rm addresses /app/addresses           # sofort neu laden
+dc run --rm -v /pfad/datei.zip:/x.zip:ro addresses /app/addresses -file /x.zip   # ohne Internetzugang
+```
+
+Gemessen am 28.12.2026 auf einem stark ausgelasteten Rechner: 90 MB Download, 106 Sekunden zum Laden, 341 MB Arbeitsspeicher, 112 MB in der Datenbank. Während des Austauschs belegt die Datenbank kurz etwa den doppelten Platz.
 
 ### Mandanten einrichten
 
@@ -347,6 +360,7 @@ In dasselbe Volume zurückspielen (versehentlich gelöschte oder veränderte Dat
 
 ### Was die Sicherung nicht enthält
 
+- Den Inhalt des Adressverzeichnisses. Der Dienst `addresses` lädt es beim nächsten Start neu.
 - Die `.env` mit den Geheimnissen. Sichere sie getrennt und verschlüsselt.
 - Die Images. Sie liegen auf ghcr.io und entstehen aus dem Repository neu.
 - Nicht abgelaufene Anmelde-Token und die Zähler der Rate-Limits. Beides liegt nicht in der Datenbank. Wer `JWT_SECRET` wechselt, meldet damit alle Nutzer ab.

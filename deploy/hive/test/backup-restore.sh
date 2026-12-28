@@ -19,6 +19,7 @@ project="nahbar-backup-test-$$"
 s3_container="$project-s3"
 export POSTGRES_PASSWORD="bk$RANDOM$RANDOM" APP_DB_PASSWORD="bk$RANDOM$RANDOM"
 export JWT_SECRET="backup-test-jwt-secret-$RANDOM$RANDOM$RANDOM" SEED_DEMO=true
+export ADDRESS_REGISTER_URL="" # no download in tests
 export BACKUP_DIR="$work/backups" BACKUP_AGE_RECIPIENT=""
 export BACKUP_TZ=Europe/Berlin BACKUP_TIME=02:30
 export BACKUP_RCLONE_REMOTE="" BACKUP_UPLOAD_EU_CONFIRMED=""
