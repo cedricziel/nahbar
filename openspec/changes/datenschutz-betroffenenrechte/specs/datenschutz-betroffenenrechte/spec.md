@@ -57,7 +57,7 @@ Freitext in Chat-Nachrichten anderer ist von der sofortigen Entfernung ausgenomm
 #### Scenario: Kunde mit Rechnung
 
 - **WHEN** die Büroleitung einen Kunden mit ausgestellter Rechnung löschen will
-- **THEN** archiviert das System den Kunden, entfernt Telefon, E-Mail, Notizen und Kontakte, sperrt seinen Zugang und lässt die Rechnung unverändert
+- **THEN** archiviert das System den Kunden, entfernt Telefon, E-Mail, Notizen, Kennung und Kontakte, sperrt seinen Zugang und lässt die Rechnung unverändert
 
 #### Scenario: Archivierter Kunde ist nur lesbar
 

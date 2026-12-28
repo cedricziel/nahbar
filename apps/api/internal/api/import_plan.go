@@ -194,6 +194,10 @@ func importReason(field, code string) string {
 		if field == "birthDate" {
 			return futureBirthDateMessage
 		}
+	case "too_long":
+		if field == "identifier" {
+			return identifierLengthMessage
+		}
 	case "invalid":
 		switch field {
 		case "email":
@@ -316,14 +320,15 @@ func (p *importPlan) keepPreview(row map[string]string) {
 func (p *importPlan) planClient(r *http.Request, row importRow) {
 	s := p.s
 	req := clientRequest{
-		FirstName: row.get("firstName"),
-		LastName:  row.get("lastName"),
-		Street:    row.get("street"),
-		Zip:       row.get("zip"),
-		City:      row.get("city"),
-		Phone:     row.get("phone"),
-		Email:     row.get("email"),
-		Notes:     row.get("notes"),
+		FirstName:  row.get("firstName"),
+		LastName:   row.get("lastName"),
+		Street:     row.get("street"),
+		Zip:        row.get("zip"),
+		City:       row.get("city"),
+		Phone:      row.get("phone"),
+		Email:      row.get("email"),
+		Notes:      row.get("notes"),
+		Identifier: row.get("identifier"),
 	}
 	req.BillingMode, req.Status = "private", "active"
 	if raw := row.get("birthDate"); raw != "" {
@@ -422,6 +427,7 @@ func (p *importPlan) planClient(r *http.Request, row importRow) {
 		"Telefon":                   req.Phone,
 		"E-Mail":                    req.Email,
 		"Versichertennummer":        req.InsuranceNumber,
+		"Kennung":                   req.Identifier,
 		"Kostenträger":              payerName,
 		"Kontakt":                   contactName,
 		"Beginn":                    req.StartDate,

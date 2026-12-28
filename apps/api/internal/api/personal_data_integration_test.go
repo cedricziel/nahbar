@@ -219,7 +219,7 @@ func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.exec(t, `UPDATE clients SET phone='0211 123', email='karl@example.org', notes='mag Kaffee', care_hints='Hund im Haus',
+	e.exec(t, `UPDATE clients SET phone='0211 123', email='karl@example.org', notes='mag Kaffee', care_hints='Hund im Haus', identifier='Süd-17',
 		contacts='[{"name":"Tochter Anna"}]', status='ended', end_date=CURRENT_DATE - 1 WHERE id=$1`, fx.ClientID)
 	e.expect(t, 200, "PUT", "/api/v1/clients/"+fx.ClientID+"/care-demand", fx.Tokens["office"],
 		map[string]any{"visits": 2, "intervalWeeks": 1, "minutes": 90, "serviceTypeId": fx.ServiceID})
@@ -246,6 +246,10 @@ func TestClientWithInvoiceIsArchivedAndReadOnly(t *testing.T) {
 		AND ((entity_id=$2 AND (before ->> 'care_hints' <> '' OR after ->> 'care_hints' <> ''))
 		  OR (entity_id=$3 AND (before ->> 'team_hint' <> '' OR after ->> 'team_hint' <> '')))`, fx.ID, fx.ClientID, visit); count != "0" {
 		t.Errorf("history contains hints in %s entries after archiving", count)
+	}
+	if count := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE entity_id=$1 AND 'Süd-17' IN (before ->> 'identifier', after ->> 'identifier')`,
+		fx.ClientID); got["identifier"] != "" || count != "0" {
+		t.Errorf("archived client keeps its Kennung %v, %s history entries", got["identifier"], count)
 	}
 	if got["careDemand"] != nil {
 		t.Errorf("archived client keeps its care demand: %v", got["careDemand"])

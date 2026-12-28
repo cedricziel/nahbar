@@ -175,6 +175,7 @@ const _fieldLabels = {
   'first_name': 'Vorname',
   'home_address': 'Wohnanschrift',
   'iban': 'IBAN',
+  'identifier': 'Kennung',
   'ik_number': 'IK-Nummer',
   'insurance_number': 'Versichertennummer',
   'invoice_footer': 'Rechnungsfuß',

@@ -164,6 +164,7 @@ class Client {
     this.assignmentSigned = false,
     this.contacts = const [],
     this.insuranceNumber = '',
+    this.identifier = '',
     this.endDate,
     this.assignmentValidFrom,
     this.assignmentValidUntil,
@@ -256,6 +257,9 @@ class Client {
 
   /// Krankenversichertennummer; empty for self-payers.
   final String insuranceNumber;
+
+  /// The office's own free text for the client („Kennung“).
+  final String identifier;
 
   /// Last day of the care contract (Vertragsende); null while it runs on.
   final DateTime? endDate;
@@ -352,6 +356,7 @@ class Client {
     assignmentSigned: assignmentSigned,
     contacts: contacts,
     insuranceNumber: insuranceNumber,
+    identifier: identifier,
     endDate: endDate,
     assignmentValidFrom: assignmentValidFrom,
     assignmentValidUntil: assignmentValidUntil,
