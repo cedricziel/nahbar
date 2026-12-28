@@ -134,62 +134,81 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
     canSave: _complete,
     onSave: _create,
     children: [
-      textField(
-        _name,
-        'Name',
-        errorText: fieldError('name'),
-        onChanged: (_) => setState(() {}),
-      ),
-      textField(
-        _purpose,
-        'Wofür ist der Raum?',
-        errorText: fieldError('purpose'),
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Wer ist automatisch dabei?', style: context.smallText),
-          RadioGroup<ChatMembership>(
-            groupValue: _membership,
-            onChanged: (value) => setState(() => _membership = value),
-            child: Column(
-              children: [
-                for (final membership in ChatMembership.values)
-                  RadioListTile<ChatMembership>(
-                    value: membership,
-                    enabled: !saving,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(membership.label),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      if (_membership == ChatMembership.roles)
-        MultiSearchSelect<String>(
-          label: 'Rollen',
-          options: widget.roles,
-          selected: _roleKeys,
-          onChanged: (keys) => setState(() => _roleKeys = keys),
-        ),
-      if (_membership == ChatMembership.people)
-        MultiSearchSelect<String>(
-          label: 'Person suchen',
-          options: {for (final person in _others) person.id: person.name},
-          selected: _personIds,
-          fixed: ['${widget.me.name} (du)'],
-          onChanged: (ids) => setState(() => _personIds = ids),
-        ),
-      if (_summary case final summary?)
-        Semantics(
-          liveRegion: true,
-          child: WarningNotice(
-            summary,
-            icon: Icons.groups_outlined,
-            tone: NoticeTone.info,
+      // What is being sent stays as it is until the answer is there.
+      ExcludeFocus(
+        excluding: saving,
+        child: IgnorePointer(
+          ignoring: saving,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.md,
+            children: _fields(context),
           ),
         ),
+      ),
     ],
   );
+
+  List<Widget> _fields(BuildContext context) => [
+    textField(
+      _name,
+      'Name',
+      errorText: fieldError('name'),
+      onChanged: (_) => setState(() {}),
+    ),
+    textField(
+      _purpose,
+      'Wofür ist der Raum?',
+      errorText: fieldError('purpose'),
+    ),
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Wer ist automatisch dabei?', style: context.smallText),
+        RadioGroup<ChatMembership>(
+          groupValue: _membership,
+          onChanged: (value) => setState(() => _membership = value),
+          child: Column(
+            children: [
+              for (final membership in ChatMembership.values)
+                RadioListTile<ChatMembership>(
+                  value: membership,
+                  enabled: !saving,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(membership.label),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+    if (_membership == ChatMembership.roles)
+      MultiSearchSelect<String>(
+        label: 'Rollen',
+        options: widget.roles,
+        selected: _roleKeys,
+        onChanged: (keys) => setState(() => _roleKeys = keys),
+      ),
+    if (_membership == ChatMembership.people)
+      MultiSearchSelect<String>(
+        label: 'Person suchen',
+        // The role tells people of one name apart.
+        options: {
+          for (final person in _others)
+            person.id: [person.name, ?person.role].join(' · '),
+        },
+        selected: _personIds,
+        fixed: ['${widget.me.name} (du)'],
+        onChanged: (ids) => setState(() => _personIds = ids),
+      ),
+    if (_summary case final summary?)
+      Semantics(
+        liveRegion: true,
+        child: WarningNotice(
+          summary,
+          icon: Icons.groups_outlined,
+          tone: NoticeTone.info,
+        ),
+      ),
+  ];
 }

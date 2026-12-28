@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/api_client.dart';
@@ -40,6 +42,8 @@ Future<_Run> _open(
   Brightness brightness = Brightness.light,
   double textScale = 1,
   ApiError? failure,
+  List<ChatPerson> people = _people,
+  Future<void>? saved,
 }) async {
   final run = _Run();
   await pumpChat(
@@ -49,11 +53,12 @@ Future<_Run> _open(
         onPressed: () async => run.result = await showNewRoomDialog(
           context,
           me: _me,
-          people: _people,
+          people: people,
           roles: _roles,
           onCreate: (room) async {
             if (failure != null) throw failure;
             run.created.add(room);
+            await saved;
           },
         ),
         child: const Text('Öffnen'),
@@ -258,6 +263,55 @@ void main() {
     expect(find.text('Diesen Raum gibt es schon.'), findsOneWidget);
     expect(run.result, isNull);
     expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('tells people of one name apart by their role', (tester) async {
+    const namesakes = [
+      ChatPerson(id: 'a', name: 'Petra Lindner', role: 'PDL'),
+      ChatPerson(id: 'b', name: 'Petra Lindner', role: 'Betreuungskraft'),
+    ];
+    final run = await _open(tester, people: namesakes);
+    await _name(tester, 'Frühdienst');
+    await _tap(tester, find.text('Bestimmte Personen'));
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Person suchen'),
+      'Petra Lindner · Betreuungskraft',
+    );
+    await _tap(tester, find.text('Raum anlegen'));
+    expect(run.created.single.personIds, ['nh', 'b']);
+  });
+
+  testWidgets('nothing changes while the room is being created', (
+    tester,
+  ) async {
+    final saved = Completer<void>();
+    final run = await _open(tester, saved: saved.future);
+    await _name(tester, 'Frühdienst');
+    await _tap(tester, find.text('Bestimmte Personen'));
+    await searchAndSelect(
+      tester,
+      find.widgetWithText(TextField, 'Person suchen'),
+      'Petra Lindner',
+    );
+    await tester.ensureVisible(find.text('Raum anlegen'));
+    await tester.tap(find.text('Raum anlegen'));
+    await tester.pump();
+
+    final name = find.widgetWithText(TextField, 'Name');
+    await tester.enterText(name, 'Spätdienst');
+    await tester.tap(
+      find.byTooltip('Petra Lindner entfernen'),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(tester.widget<TextField>(name).controller!.text, 'Frühdienst');
+    expect(find.byTooltip('Petra Lindner entfernen'), findsOneWidget);
+
+    saved.complete();
+    await tester.pumpAndSettle();
+    expect(run.result, true);
+    expect(run.created.single.personIds, ['nh', 'pl']);
   });
 
   testWidgets('returns false when cancelled', (tester) async {
