@@ -327,6 +327,152 @@ void main() {
     expect(sent.single.mentions, isEmpty);
   });
 
+  testWidgets('picking another of one name drops the first', (tester) async {
+    final sent = await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    // Backspace takes the space; the whole name is what is typed again.
+    await _type(tester, '', from: '@Petra Lindner'.length, to: 15);
+    await tester.tap(find.text('Betreuung'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Senden'));
+    expect(_named(sent.single), [('bk', '@Petra Lindner')]);
+  });
+
+  testWidgets(
+    'picking the same person again names them once',
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    (tester) async {
+      final drafts = <ChatDraft>[];
+      final sent = <ChatDraft>[];
+      await pumpChat(
+        tester,
+        ChatComposer(
+          hint: 'Nachricht',
+          members: _members,
+          onChanged: drafts.add,
+          onSend: sent.add,
+        ),
+      );
+      await tester.enterText(find.byType(TextField), '@petr');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await _type(tester, '', from: '@Petra Lindner'.length, to: 15);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(_named(drafts.last), [('pl', '@Petra Lindner')]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(_named(sent.single), [('pl', '@Petra Lindner')]);
+    },
+  );
+
+  Future<(List<ChatDraft>, List<ChatDraft>)> annas(
+    WidgetTester tester, {
+    List<ChatPerson> longer = const [ChatPerson(id: 'ab', name: 'Anna Berger')],
+  }) async {
+    final drafts = <ChatDraft>[];
+    final sent = <ChatDraft>[];
+    await pumpChat(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: ChatComposer(
+          hint: 'Nachricht',
+          members: [
+            const ChatPerson(id: 'a', name: 'Anna'),
+            ...longer,
+          ],
+          onChanged: drafts.add,
+          onSend: sent.add,
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await _type(tester, '@Ann', from: 0);
+    await tester.tap(find.text('Anna'));
+    await tester.pump();
+    return (drafts, sent);
+  }
+
+  testWidgets('picking a longer name over a picked one replaces it', (
+    tester,
+  ) async {
+    final (drafts, sent) = await annas(tester);
+    await _type(tester, 'B');
+    await tester.tap(find.text('Anna Berger'));
+    await tester.pump();
+    expect(_named(drafts.last), [('ab', '@Anna Berger')]);
+    await tester.tap(find.byTooltip('Senden'));
+    expect(_named(sent.single), [('ab', '@Anna Berger')]);
+  });
+
+  testWidgets('a longer name typed on by hand is the one meant', (
+    tester,
+  ) async {
+    final (drafts, sent) = await annas(tester);
+    await _type(tester, 'Berger');
+    // No longer Anna; the name typed by hand is resolved when sending.
+    expect(drafts.last.mentions, isEmpty);
+    await tester.tap(find.byTooltip('Senden'));
+    expect(_named(sent.single), [('ab', '@Anna Berger')]);
+  });
+
+  testWidgets('a longer name that two have mentions nobody', (tester) async {
+    final (_, sent) = await annas(
+      tester,
+      longer: const [
+        ChatPerson(id: 'ab', name: 'Anna Berger'),
+        ChatPerson(id: 'ab2', name: 'Anna Berger'),
+      ],
+    );
+    await _type(tester, 'Berger');
+    expect(find.textContaining('erwähnt niemanden'), findsNothing);
+    await _type(tester, ' hallo');
+    expect(find.textContaining('„@Anna Berger“ erwähnt'), findsOneWidget);
+    await tester.tap(find.byTooltip('Senden'));
+    expect(sent.single.mentions, isEmpty);
+  });
+
+  testWidgets('says that a name several have mentions nobody', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await namesakes(tester);
+    await _pickNamesake(tester, 'PDL');
+    expect(find.textContaining('erwähnt niemanden'), findsNothing);
+    // Deleted and brought back, as undo does: who was meant is gone.
+    await _type(tester, '', from: 0, to: _text(tester).length);
+    await _type(tester, '@Petra Lindner ');
+    final note = find.textContaining('„@Petra Lindner“ erwähnt niemanden');
+    expect(note, findsOneWidget);
+    expect(tester.getSemantics(note), isSemantics(isLiveRegion: true));
+
+    await _cursor(tester, '@Petra Lindner'.length);
+    expect(note, findsNothing);
+    await tester.tap(find.text('Betreuung'));
+    await tester.pump();
+    expect(note, findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('the note about a name fits a narrow window with large text', (
+    tester,
+  ) async {
+    await pumpChat(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: ChatComposer(
+          hint: 'Nachricht',
+          members: _namesakes,
+          initialDraft: const ChatDraft(text: '@Petra Lindner kommst du?'),
+          onSend: (_) {},
+        ),
+      ),
+      width: 320,
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('erwähnt niemanden'), findsOneWidget);
+  });
+
   testWidgets(
     'the cursor inside a mention offers no names',
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
@@ -361,6 +507,17 @@ void main() {
       await tester.pump();
       expect(_text(tester), '@Petra Lindner ');
       expect(sent, isEmpty);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      expect(sent, hasLength(1));
+      // More text while the key is still down, so a repeat has something to send.
+      await tester.enterText(find.byType(TextField), 'und noch');
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(sent, hasLength(1));
+      expect(_text(tester), 'und noch');
     },
   );
 

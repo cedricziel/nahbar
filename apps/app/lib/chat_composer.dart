@@ -129,7 +129,11 @@ class _ChatComposerState extends State<ChatComposer> {
   }
 
   void _report() => widget.onChanged?.call(
-    ChatDraft(text: _controller.text, mentions: [..._picked], visit: _visit),
+    ChatDraft(
+      text: _controller.text,
+      mentions: _pickedIn(_controller.text),
+      visit: _visit,
+    ),
   );
 
   static ChatMention _moved(ChatMention mention, int by) => ChatMention(
@@ -166,39 +170,71 @@ class _ChatComposerState extends State<ChatComposer> {
     ];
   }
 
-  /// Who [text] names, [lead] characters having been cut from the front of the
-  /// field's text: the picked mentions, and any name typed in full that only
-  /// one member has.
-  List<ChatMention> _mentionsIn(String text, {int lead = 0}) {
-    final found = [
-      for (final mention in _picked)
-        if (mention.start >= lead &&
-            mention.end - lead <= text.length &&
-            (mention.end - lead == text.length ||
-                !_wordCharacter.hasMatch(text[mention.end - lead])))
-          _moved(mention, -lead),
-    ];
+  /// The members by name; several may share one.
+  Map<String, List<ChatPerson>> get _byName {
     final byName = <String, List<ChatPerson>>{};
     for (final person in widget.members) {
       (byName[person.name] ??= []).add(person);
     }
-    if (byName.isNotEmpty) {
-      for (final match in mentionPattern(byName.keys).allMatches(text)) {
-        final people = byName[match[1]]!;
-        if (people.length == 1 &&
-            !found.any((m) => m.start < match.end && match.start < m.end)) {
-          found.add(
-            ChatMention(
-              personId: people.single.id,
-              name: match[1]!,
-              start: match.start,
-              end: match.end,
-            ),
-          );
-        }
+    return byName;
+  }
+
+  /// The names written in [text], at each „@“ the longest of [names].
+  static Iterable<RegExpMatch> _namesIn(String text, Iterable<String> names) =>
+      names.isEmpty ? const [] : mentionPattern(names).allMatches(text);
+
+  /// The picked mentions [text] still names, [lead] characters having been cut
+  /// from the front of the field's text.
+  List<ChatMention> _pickedIn(String text, {int lead = 0}) {
+    // A longer name typed on by hand is the one meant.
+    final ends = {
+      for (final match in _namesIn(text, _byName.keys)) match.start: match.end,
+    };
+    return [
+      for (final mention in _picked)
+        if (mention.start >= lead &&
+            mention.end - lead <= text.length &&
+            (mention.end - lead == text.length ||
+                !_wordCharacter.hasMatch(text[mention.end - lead])) &&
+            (ends[mention.start - lead] ?? 0) <= mention.end - lead)
+          _moved(mention, -lead),
+    ];
+  }
+
+  /// Who [text] names: the picked mentions, and any name typed in full that
+  /// only one member has.
+  List<ChatMention> _mentionsIn(String text, {int lead = 0}) {
+    final found = _pickedIn(text, lead: lead);
+    final byName = _byName;
+    for (final match in _namesIn(text, byName.keys)) {
+      final people = byName[match[1]]!;
+      if (people.length == 1 &&
+          !found.any((m) => m.start < match.end && match.start < m.end)) {
+        found.add(
+          ChatMention(
+            personId: people.single.id,
+            name: match[1]!,
+            start: match.start,
+            end: match.end,
+          ),
+        );
       }
     }
     return found..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  /// A name in the text that several members have, with nobody picked for it.
+  String? get _unclearName {
+    final text = _controller.text;
+    final byName = _byName;
+    final named = _mentionsIn(text);
+    for (final match in _namesIn(text, byName.keys)) {
+      if (byName[match[1]]!.length > 1 &&
+          !named.any((m) => m.start == match.start)) {
+        return match[1];
+      }
+    }
+    return null;
   }
 
   /// The cursor, or the end of the text while the field never had one.
@@ -270,6 +306,8 @@ class _ChatComposerState extends State<ChatComposer> {
   void _pick(ChatPerson person) {
     final mention = _mention;
     if (mention == null) return;
+    // A pick being written over can read like the new one and would stay.
+    _picked.removeWhere((m) => m.start < mention.end && mention.at < m.end);
     _replace(mention.at, mention.end, '@${person.name} ');
     _picked.add(
       ChatMention(
@@ -365,6 +403,7 @@ class _ChatComposerState extends State<ChatComposer> {
     final colors = context.colors;
     final candidates = _candidates;
     final active = !widget.archived;
+    final unclear = active && candidates.isEmpty ? _unclearName : null;
     // A tap on the list or a button must not take the keyboard from the field.
     return TextFieldTapRegion(
       child: Padding(
@@ -397,7 +436,19 @@ class _ChatComposerState extends State<ChatComposer> {
                     ),
                   ),
                 ),
-              if (!active) _archivedLine(context),
+              if (!active)
+                _note(context, Icons.archive_outlined, _archivedHint),
+              if (unclear != null)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: _note(
+                    context,
+                    Icons.person_off_outlined,
+                    '„@$unclear“ erwähnt niemanden, weil mehrere so heißen. '
+                    'Setze den Cursor hinter den Namen und wähle aus.',
+                  ),
+                ),
               Semantics(
                 container: true,
                 label: 'Nachricht',
@@ -431,7 +482,8 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
-  Widget _archivedLine(BuildContext context) => Padding(
+  /// A line above the field about what it cannot do.
+  Widget _note(BuildContext context, IconData icon, String text) => Padding(
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.md,
       AppSpacing.md,
@@ -441,13 +493,9 @@ class _ChatComposerState extends State<ChatComposer> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.archive_outlined,
-          size: AppIconSize.sm,
-          color: context.colors.muted,
-        ),
+        Icon(icon, size: AppIconSize.sm, color: context.colors.muted),
         const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(_archivedHint, style: context.smallText)),
+        Expanded(child: Text(text, style: context.smallText)),
       ],
     ),
   );

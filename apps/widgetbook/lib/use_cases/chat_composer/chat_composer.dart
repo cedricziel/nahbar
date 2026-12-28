@@ -13,8 +13,22 @@ WidgetbookComponent chatComposer() => component('ChatComposer', [
     (context) => _composer(context, visits: false),
   ),
   useCase('mit Entwurf', (context) => _composer(context, draft: _draft)),
+  useCase(
+    'Name mehrfach',
+    (context) => _composer(
+      context,
+      draft: const ChatDraft(text: '@Petra Lindner kannst du übernehmen?'),
+      others: const [_otherPetra],
+    ),
+  ),
   useCase('archiviert', (context) => _composer(context, archived: true)),
 ]);
+
+const _otherPetra = ChatPerson(
+  id: 'e-petra-2',
+  name: 'Petra Lindner',
+  role: 'Betreuung',
+);
 
 final _draft = ChatDraft(
   text: '@Nicole Hartmann magst du kurz draufschauen?',
@@ -34,9 +48,17 @@ Widget _composer(
   bool visits = true,
   bool archived = false,
   ChatDraft? draft,
+  List<ChatPerson> others = const [],
 }) => ChatComposer(
   hint: 'Nachricht an Frühdienst',
-  members: const [chatPetra, chatNicole, chatThomas, chatAylin, chatFatima],
+  members: [
+    chatPetra,
+    chatNicole,
+    chatThomas,
+    chatAylin,
+    chatFatima,
+    ...others,
+  ],
   loadVisits: visits ? () async => [fixtureVisit, fixtureClientVisit] : null,
   archived: archived,
   initialDraft: draft,
