@@ -9,6 +9,7 @@ import 'screens/billing_run.dart';
 import 'screens/care_demand_plan.dart';
 import 'screens/budgets.dart';
 import 'screens/change_log.dart';
+import 'screens/chat.dart';
 import 'screens/client_home.dart';
 import 'screens/clients.dart';
 import 'screens/dashboard.dart';
@@ -166,6 +167,23 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           AdminShell(location: state.uri.path, child: child),
       routes: [
         GoRoute(path: '/dashboard', builder: (_, _) => const DashboardPage()),
+        // One page key for the three, so that moving between them keeps the
+        // list and the open room and does not animate.
+        for (final path in [
+          ChatPage.path,
+          '${ChatPage.path}/:room',
+          '${ChatPage.path}/:room/:message',
+        ])
+          GoRoute(
+            path: path,
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: const ValueKey(ChatPage.path),
+              child: ChatPage(
+                roomId: state.pathParameters['room'],
+                messageId: state.pathParameters['message'],
+              ),
+            ),
+          ),
         GoRoute(
           path: '/termine',
           builder: (_, state) => TerminePage(

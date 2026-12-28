@@ -292,6 +292,8 @@ const pageAccess = <String, PageAccess>{
     scope: Scope.team,
     module: 'assistent',
   ),
+  // After the desk pages: [homeFor] takes the first one a custom role may open.
+  '/chat': PageAccess('chat.nutzen'),
   '/field': PageAccess('einsaetze.durchfuehren'),
   '/visits': PageAccess('einsaetze.durchfuehren'),
 };

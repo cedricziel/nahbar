@@ -254,7 +254,7 @@ void main() {
           byPath['/utilization/board']!.breadcrumb,
           'Mitarbeiter › Planungstafel',
         );
-        expect(navEntries.map((e) => e.path).toSet(), hasLength(19));
+        expect(navEntries.map((e) => e.path).toSet(), hasLength(20));
       },
     );
   });
