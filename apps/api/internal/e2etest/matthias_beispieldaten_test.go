@@ -110,6 +110,21 @@ func eraseRecord(t *testing.T, s *session, kind, id, name string) {
 	}
 }
 
+// retirePayer removes a payer again, or deactivates one still in use, so later
+// imports do not find its name twice. It never fails the test.
+func retirePayer(t *testing.T, s *session, id string) {
+	t.Helper()
+	path := "/api/v1/payers/" + id
+	if s.send(t, "DELETE", path, nil, nil).status != http.StatusConflict {
+		return
+	}
+	payer := s.must(t, http.StatusOK, "GET", path, nil).object(t)
+	body := map[string]any{"name": payer["name"], "type": payer["type"], "active": false}
+	if res := s.send(t, "PUT", path, body, nil); res.status != http.StatusOK {
+		t.Logf("could not deactivate payer %s: %d %s", id, res.status, res.body)
+	}
+}
+
 // samplePayers creates the insurers of the sample data and removes them when
 // the test ends; the client import refuses insurers the tenant does not know.
 func samplePayers(t *testing.T, s *session) map[string]string {
@@ -119,7 +134,7 @@ func samplePayers(t *testing.T, s *session) map[string]string {
 		id := s.must(t, http.StatusCreated, "POST", "/api/v1/payers",
 			map[string]any{"name": name, "type": "pflegekasse"}).object(t)["id"].(string)
 		ids[name] = id
-		t.Cleanup(func() { s.send(t, "DELETE", "/api/v1/payers/"+id, nil, nil) })
+		t.Cleanup(func() { retirePayer(t, s, id) })
 	}
 	return ids
 }

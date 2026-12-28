@@ -229,11 +229,11 @@ func TestPayerCRUD(t *testing.T) {
 	}
 	e.do("POST", "/api/v1/clients", mdOtherTeam, mdClientPayload(id)).want(t, 422).field(t, "payerId")
 
-	// Referenced payers are deactivated, unreferenced ones are removed.
+	// Referenced payers can only be deactivated, unreferenced ones are removed.
 	client := e.do("POST", "/api/v1/clients", mdOffice, mdClientPayload(id)).want(t, 201)
-	if got := e.do("DELETE", "/api/v1/payers/"+id, mdOffice, nil).want(t, 200); got.Body["result"] != "deactivated" {
-		t.Fatalf("referenced payer: %v", got.Body)
-	}
+	e.do("DELETE", "/api/v1/payers/"+id, mdOffice, nil).want(t, 409)
+	payload["active"] = false
+	e.do("PUT", "/api/v1/payers/"+id, mdOffice, payload).want(t, 200)
 	e.do("POST", "/api/v1/clients", mdOffice, mdClientPayload(id)).want(t, 422).field(t, "payerId")
 	if got := e.do("GET", "/api/v1/clients/"+client.Body["id"].(string), mdOffice, nil).want(t, 200); got.Body["payerId"] != id {
 		t.Fatalf("client lost its payer: %v", got.Body)

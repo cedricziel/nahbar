@@ -58,7 +58,7 @@ func (w *travelWorld) kasse(t *testing.T) {
 	f := w.f
 	payer := w.office.must(t, http.StatusCreated, "POST", "/api/v1/payers",
 		map[string]any{"name": e2ePrefix + " Pflegekasse Anfahrt " + f.run, "type": "pflegekasse"}).object(t)["id"].(string)
-	w.root.Cleanup(func() { w.office.send(w.root, "DELETE", "/api/v1/payers/"+payer, nil, nil) })
+	w.root.Cleanup(func() { retirePayer(w.root, w.office, payer) })
 	w.office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+f.clientID, map[string]any{
 		"firstName": e2ePrefix, "lastName": "Feld " + f.run, "birthDate": "1940-01-01", "careLevel": 2,
 		"street": "Teststraße 1", "zip": "40217", "city": "Düsseldorf", "lat": 51.22, "lng": 6.78,

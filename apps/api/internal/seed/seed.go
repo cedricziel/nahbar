@@ -333,8 +333,10 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	for i, p := range payerDefs {
 		var id string
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO payers (tenant_id, name, type, ik_number, email, phone, street, zip, city)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::text`,
+			INSERT INTO payers (tenant_id, name, type, ik_number, email, phone, street, zip, city,
+				entlastung_payment, verhinderung_payment, umwandlung_payment)
+			SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9, own, own, own
+			FROM (SELECT CASE WHEN $3='pflegekasse' THEN 'self' ELSE '' END AS own) preset RETURNING id::text`,
 			tenantID, p.Name, p.Type, p.IK, "abrechnung@"+spec.Slug+".de",
 			"0211 555-"+fmt.Sprintf("%04d", 1000+i), streets[(i+2)%len(streets)]+" "+(fmt.Sprint(20+i)),
 			spec.Zip, spec.City).Scan(&id); err != nil {

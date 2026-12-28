@@ -22,6 +22,7 @@ var userMessages = map[string]userMessage{
 	"a required module is not active":                                       {"module_prerequisite_inactive", "Erst die vorausgesetzten Module einschalten."},
 	"active modules require this module":                                    {"module_in_use", "Andere eingeschaltete Module setzen dieses Modul voraus. Bitte sie zuerst ausschalten."},
 	"enabled is required":                                                   {"", "Bitte angeben, ob das Modul ein- oder ausgeschaltet werden soll."},
+	"payer is in use":                                                       {"payer_in_use", "Der Kostenträger gehört zu Kunden, Rechnungen oder einem anderen Kostenträger und lässt sich nicht löschen. Bitte ihn stattdessen deaktivieren."},
 	"module not found":                                                      {"", "Dieses Modul gibt es nicht."},
 	"role is assigned":                                                      {"role_in_use", "Die Rolle ist noch Zugängen zugeordnet. Bitte sie dort zuerst entfernen."},
 	"role not found":                                                        {"", "Diese Rolle gibt es nicht."},
