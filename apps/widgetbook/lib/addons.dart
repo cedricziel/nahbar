@@ -1,15 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' as sdk;
 import 'package:nahbar/theme.dart';
 import 'package:widgetbook/widgetbook.dart';
 
 const catalogLocale = Locale('de', 'DE');
 
-const catalogLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
-  sdk.GlobalMaterialLocalizations.delegate,
-  sdk.GlobalWidgetsLocalizations.delegate,
-  sdk.GlobalCupertinoLocalizations.delegate,
-];
+const catalogLocalizationsDelegates = GlobalMaterialLocalizations.delegates;
 
 /// Viewport widths of the house rule for widget tests (320 and 1280 px) and
 /// 800 px between the app's layout switches at 720 and 1000 px.

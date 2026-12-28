@@ -684,6 +684,33 @@ abstract final class AppButtonStyles {
 /// loads no fonts from a CDN, so without them these characters render as boxes.
 const symbolFallbackFonts = ['NotoSansMath', 'NotoSansSymbols2'];
 
+/// Dims the page behind dialogs and the drawer; the Material default is lighter.
+const _scrim = Colors.black54;
+
+/// Shows pages at once: go_router animates them through the theme.
+final _instantPages = PageTransitionsTheme(
+  builders: {
+    for (final platform in TargetPlatform.values)
+      platform: const _InstantPageTransitionsBuilder(),
+  },
+);
+
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
 ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
   final dark = brightness == Brightness.dark;
   final palette = dark ? NahbarPalette.dark : NahbarPalette.light;
@@ -760,6 +787,9 @@ ThemeData buildNahbarTheme([Brightness brightness = Brightness.light]) {
     textButtonTheme: TextButtonThemeData(
       style: AppButtonStyles.text(AppButtonSize.medium, palette),
     ),
+    pageTransitionsTheme: _instantPages,
+    dialogTheme: const DialogThemeData(barrierColor: _scrim),
+    drawerTheme: const DrawerThemeData(scrimColor: _scrim),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: palette.sidebar,
