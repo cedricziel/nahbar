@@ -88,6 +88,10 @@ type Config struct {
 	// WebhookAllowPrivateTargets lifts the https and address checks of webhook
 	// targets. Tests and local development only.
 	WebhookAllowPrivateTargets bool
+	// ChatDisabled withholds the module "chat" from every tenant;
+	// CHAT_ENABLED=false sets it.
+	ChatDisabled bool
+
 	// TestClock lets a request set the time the publication deadline is judged
 	// at through the X-Test-Now header. End-to-end tests only.
 	TestClock bool
@@ -147,6 +151,7 @@ func Load() Config {
 		WebhookDispatchTimeout:     envDuration("WEBHOOK_DISPATCH_TIMEOUT", 30*time.Second),
 		WebhookAllowPrivateTargets: envBool("WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
 		TestClock:                  envBool("TEST_CLOCK", false),
+		ChatDisabled:               !envBool("CHAT_ENABLED", true),
 
 		BackupStatusFile: env("BACKUP_STATUS_FILE", ""),
 		BackupMaxAge:     envDuration("BACKUP_MAX_AGE", 26*time.Hour),

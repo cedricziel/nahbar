@@ -327,12 +327,13 @@ func TestManagementSystemRoleGrants(t *testing.T) {
 		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
 		"mahnwesen.einstellen", "datenschutz.verwalten", "kundenpreise.festlegen",
 	}
+	notForVerwaltung := append(slices.Clone(executiveOnly), "chatnachrichten.loeschen")
 	for _, role := range []string{"verwaltung", "geschaeftsfuehrung"} {
 		t.Run(role, func(t *testing.T) {
 			grants := effectiveGrants(role)
 			for _, p := range permissions {
 				want := ScopeAll
-				if slices.Contains(adminOnly, p.Key) || (role == "verwaltung" && slices.Contains(executiveOnly, p.Key)) {
+				if slices.Contains(adminOnly, p.Key) || (role == "verwaltung" && slices.Contains(notForVerwaltung, p.Key)) {
 					want = ScopeNone
 				}
 				if got := grants.scope(p.Key); got != want {

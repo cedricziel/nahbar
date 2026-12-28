@@ -26,8 +26,8 @@ func TestMigrationGivesACustomRoleWithWageAccessTheScopeAll(t *testing.T) {
 	}
 
 	for key, want := range map[string]string{
-		"buchhaltung": "rechnungen.lesen:alle,verguetung.lesen:alle,verguetung.bearbeiten",
-		"ohne-lohn":   "rechnungen.lesen:alle",
+		"buchhaltung": "rechnungen.lesen:alle,verguetung.lesen:alle,verguetung.bearbeiten,chat.nutzen",
+		"ohne-lohn":   "rechnungen.lesen:alle,chat.nutzen",
 	} {
 		if got := p.scalar(`SELECT array_to_string(permissions, ',') FROM roles WHERE tenant_id=$1 AND key=$2`, tenant, key); got != want {
 			t.Errorf("role %s holds %q, want %q", key, got, want)

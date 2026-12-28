@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -109,6 +110,9 @@ func newCaller(claims auth.Claims, a sessionAccess) *Caller {
 			c.Grants[key] = scope
 		}
 	}
+	if isClientAccount(c) {
+		maps.DeleteFunc(c.Grants, func(permission string, _ Scope) bool { return chatPermission(permission) })
+	}
 	return c
 }
 
@@ -121,7 +125,7 @@ func (s *Server) loadCaller(ctx context.Context, claims auth.Claims) (*Caller, b
 	if err != nil {
 		return nil, false
 	}
-	return newCaller(claims, a), true
+	return s.callerFor(claims, a), true
 }
 
 // userOf is the caller as /me and the login answer describe them.
