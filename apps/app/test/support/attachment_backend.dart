@@ -14,6 +14,12 @@ class AttachmentBackend {
   final uploads = <RequestOptions>[];
   final checkouts = <RequestOptions>[];
   final notesPuts = <RequestOptions>[];
+
+  /// The shopping trip requests that arrived and the trips stored per
+  /// Idempotency-Key; [loseAnswers] stores a trip but drops the answer.
+  final tripPosts = <RequestOptions>[];
+  final trips = <String, Map<String, dynamic>>{};
+  bool loseAnswers = false;
   String notes = '';
   String status = 'in_progress';
   String signatureData = '';
@@ -61,6 +67,48 @@ class AttachmentBackend {
       body = {
         'items': [visit()],
       };
+    } else if (request.path == '/trips') {
+      body = {'items': trips.values.toList()};
+    } else if (request.path.endsWith('/shopping-trips')) {
+      tripPosts.add(request);
+      if (conflictReason case final reason?) {
+        return handler.reject(
+          DioException(
+            requestOptions: request,
+            response: Response(
+              requestOptions: request,
+              statusCode: 409,
+              data: {'error': 'visit is already reviewed', 'reason': reason},
+            ),
+            type: DioExceptionType.badResponse,
+          ),
+        );
+      }
+      final sent = request.data as Map<String, dynamic>;
+      body = trips.putIfAbsent(
+        request.headers['Idempotency-Key'] as String,
+        () => {
+          'id': 'trip-${trips.length + 1}',
+          'employeeName': 'Sabine Vogt',
+          'tripDate': '2026-12-07',
+          'fromLabel': 'Einkaufsfahrt',
+          'toLabel': 'Anna Müller',
+          ...sent,
+          'distanceSource': 'manual',
+          'amountCents': 192,
+          'status': 'complete',
+          'kind': 'shopping',
+          'visitId': 'v1',
+        },
+      );
+      if (loseAnswers) {
+        return handler.reject(
+          DioException(
+            requestOptions: request,
+            type: DioExceptionType.receiveTimeout,
+          ),
+        );
+      }
     } else if (isUpload) {
       uploads.add(request);
       if (conflictReason case final reason?) {

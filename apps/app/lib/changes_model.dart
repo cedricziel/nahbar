@@ -155,6 +155,7 @@ const _fieldLabels = {
   'city': 'Ort',
   'client_id': 'Kunde',
   'code': 'Kürzel',
+  'company_car': 'Dienstwagen',
   'contacts': 'Kontaktpersonen',
   'created_at': 'Angelegt am',
   'datev_client_number': 'DATEV-Mandantennummer',

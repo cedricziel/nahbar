@@ -83,6 +83,9 @@ int isoWeekNumber(DateTime day) {
   return 1 + thursday.difference(DateTime(thursday.year)).inDays ~/ 7;
 }
 
+/// „6,4 km".
+String kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+
 String hours(double h) => '${h.toStringAsFixed(1).replaceAll('.', ',')} h';
 
 /// Name of the qualification the employee dialog ticks as one checkbox.
@@ -1786,6 +1789,11 @@ class Trip {
     required this.source,
     this.status = 'complete',
     this.serverAmountCents,
+    this.statementId = '',
+    this.visitId = '',
+    this.shopping = false,
+    this.companyCar = false,
+    this.pending = false,
   });
   final String id;
   final String employeeName;
@@ -1796,8 +1804,35 @@ class Trip {
   final String source;
   String status;
   final int? serverAmountCents;
-  int get amountCents => serverAmountCents ?? (km * 30).round();
+  final String statementId;
+  final String visitId;
+
+  /// An Einkaufsfahrt with the client, entered by the carer on [visitId].
+  final bool shopping;
+  final bool companyCar;
+
+  /// Captured on this device and not yet received by the server.
+  final bool pending;
+  int get amountCents =>
+      serverAmountCents ?? (companyCar ? 0 : (km * 30).round());
 }
+
+const shoppingKmMessage =
+    'Bitte Kilometer größer als 0 und höchstens 300 angeben.';
+
+/// The kilometres of a shopping trip from typed [text], with one decimal;
+/// null unless they are above 0 and at most 300.
+double? shoppingKm(String text) {
+  final typed = double.tryParse(text.trim().replaceAll(',', '.'));
+  if (typed == null || !typed.isFinite) return null;
+  final km = (typed * 10).round() / 10;
+  return km > 0 && km <= 300 ? km : null;
+}
+
+/// „6,4 km · privates Auto".
+String shoppingTripText(double km, bool companyCar) =>
+    '${kmText(km)} · '
+    '${companyCar ? 'Dienstwagen' : 'privates Auto'}';
 
 /// A Kilometerpauschale in cents per km, valid from [validFrom] on.
 class MileageRate {

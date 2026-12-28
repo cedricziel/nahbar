@@ -23,6 +23,7 @@ import '../widgets.dart';
 import 'notices.dart';
 import 'password.dart';
 import 'shell.dart' show NotificationsButton;
+import 'shopping_trips.dart';
 import 'sync_conflicts.dart';
 import 'travel_signature.dart';
 import 'visit_correction.dart';
@@ -1658,6 +1659,7 @@ class _VisitDetailPageState extends State<VisitDetailPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
+            ShoppingTripsCard(visit: visit),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(

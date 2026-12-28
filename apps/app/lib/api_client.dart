@@ -1738,6 +1738,15 @@ class ApiClient {
         ),
       );
 
+  /// Sends a queued shopping trip. Its key keeps a retry from adding a second.
+  Future<Trip> sendShoppingTrip(QueuedMutation mutation) async => tripFromJson(
+    await _request(
+      mutation.path,
+      data: mutation.body,
+      headers: {'Idempotency-Key': mutation.key},
+    ),
+  );
+
   /// Sends a queued signature of a travel statement. Its key makes a retry
   /// harmless.
   Future<TravelStatement> sendStatementSignature(

@@ -2752,6 +2752,76 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// Records a shopping trip on the visit [id], queued like a check-out.
+  /// Without a server (demo) it only joins the loaded trips.
+  Future<void> addShoppingTrip(
+    String id, {
+    required double km,
+    required bool companyCar,
+  }) async {
+    if (connected) {
+      return _submit(id, VisitAction.shoppingTrip, {
+        'distanceKm': km,
+        'companyCar': companyCar,
+      });
+    }
+    final visit = visits.firstWhere((v) => v.id == id);
+    trips.insert(
+      0,
+      _shoppingTrip(
+        const Uuid().v4(),
+        visit.id,
+        visit.clientName,
+        visit.employeeName,
+        visit.start,
+        km,
+        companyCar,
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// The shopping trips of the visit [visitId], the queued ones last.
+  List<Trip> shoppingTripsOf(String visitId) => [
+    for (final t in trips)
+      if (t.shopping && t.visitId == visitId && t.status == 'complete') t,
+    for (final m in queue)
+      if (m.action == VisitAction.shoppingTrip && m.visitId == visitId)
+        _shoppingTrip(
+          m.key,
+          visitId,
+          m.clientName,
+          userName,
+          m.visitStart,
+          (m.payload['distanceKm'] as num).toDouble(),
+          m.payload['companyCar'] == true,
+          pending: true,
+        ),
+  ];
+
+  static Trip _shoppingTrip(
+    String id,
+    String visitId,
+    String clientName,
+    String employeeName,
+    DateTime date,
+    double km,
+    bool companyCar, {
+    bool pending = false,
+  }) => Trip(
+    id: id,
+    employeeName: employeeName,
+    date: date,
+    from: companyCar ? 'Einkaufsfahrt (Dienstwagen)' : 'Einkaufsfahrt',
+    to: clientName,
+    km: km,
+    source: 'manual',
+    visitId: visitId,
+    shopping: true,
+    companyCar: companyCar,
+    pending: pending,
+  );
+
   /// Adds a photo or voice memo to a visit: queued with the file kept on the
   /// device, then sent when the network allows. Without a server (demo) it is
   /// only listed.
@@ -3072,6 +3142,15 @@ class AppState extends ChangeNotifier implements ImportService {
       final statement = await _api.sendStatementSignature(mutation);
       if (identical(currentUser, user)) {
         _replace(statements, (s) => s.id == mutation.visitId, statement);
+      }
+      return;
+    }
+    if (mutation.action == VisitAction.shoppingTrip) {
+      final trip = await _api.sendShoppingTrip(mutation);
+      if (identical(currentUser, user)) {
+        trips
+          ..removeWhere((t) => t.id == trip.id)
+          ..add(trip);
       }
       return;
     }
