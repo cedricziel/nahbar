@@ -369,14 +369,7 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
                 for (final (s, section) in navSectionsOf(entries).indexed) ...[
-                  if (s > 0 && compact)
-                    Divider(
-                      key: const Key('nav-divider'),
-                      height: AppSpacing.xl,
-                      color: context.colors.onSidebarStrong.withValues(
-                        alpha: 0.12,
-                      ),
-                    ),
+                  if (s > 0 && compact) const _RailDivider(),
                   if (!compact && section.group != null)
                     Semantics(
                       header: true,
@@ -416,6 +409,7 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Column(
               children: [
+                if (compact) const _RailDivider(),
                 if (mayOpen(appState.access, '/field')) ...[
                   _NavItem(
                     icon: Icons.smartphone_outlined,
@@ -451,6 +445,16 @@ class _Sidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _RailDivider extends StatelessWidget {
+  const _RailDivider();
+
+  @override
+  Widget build(BuildContext context) => Divider(
+    height: AppSpacing.xl,
+    color: context.colors.onSidebarStrong.withValues(alpha: 0.12),
+  );
 }
 
 class _TenantSwitcher extends StatelessWidget {
