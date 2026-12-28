@@ -149,6 +149,7 @@ const _fieldLabels = {
   'cancels_invoice_id': 'Storniert Rechnung',
   'care_hints': 'Besonderheiten des Kunden',
   'care_level': 'Pflegegrad',
+  'care_level_since': 'Pflegegrad seit',
   'care_record_retention_years': 'Aufbewahrung Pflegedokumentation (Jahre)',
   'category': 'Kategorie',
   'changed': 'Geändert seit Veröffentlichung',

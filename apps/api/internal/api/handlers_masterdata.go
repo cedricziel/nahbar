@@ -15,7 +15,7 @@ import (
 )
 
 var clientSelect = `
-	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
+	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level, c.care_level_since,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
@@ -41,6 +41,7 @@ type clientRequest struct {
 	LastName                string    `json:"lastName"`
 	BirthDate               string    `json:"birthDate"`
 	CareLevel               int       `json:"careLevel"`
+	CareLevelSince          *string   `json:"careLevelSince"`
 	Street                  string    `json:"street"`
 	Zip                     string    `json:"zip"`
 	City                    string    `json:"city"`
@@ -205,16 +206,16 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse, req.Identifier,
+		req.ReliefInUse, req.Identifier, nilIfEmpty(derefString(req.CareLevelSince)),
 	}, req.ClientIntake.args()...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, identifier, `+intakeInsertColumns+`)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, identifier, care_level_since, `+intakeInsertColumns+`)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,
-			`+placeholders(32, len(intakeColumnNames))+`)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,$32,
+			`+placeholders(33, len(intakeColumnNames))+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
@@ -290,7 +291,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse, req.Identifier,
+		req.ReliefInUse, req.Identifier, nilIfEmpty(derefString(req.CareLevelSince)),
 	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
@@ -298,8 +299,8 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			relief_in_use=$31, identifier=$32,
-			`+intakeAssignments(33)+`
+			relief_in_use=$31, identifier=$32, care_level_since=$33,
+			`+intakeAssignments(34)+`
 		WHERE tenant_id=$23 AND id=$24`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
@@ -334,7 +335,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 func (c Client) request() clientRequest {
 	req := clientRequest{
 		FirstName: c.FirstName, LastName: c.LastName, BirthDate: c.BirthDate.Format(dayLayout),
-		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
+		CareLevel: c.CareLevel, CareLevelSince: formatOptionalDate(c.CareLevelSince), Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
 		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, Status: c.Status,
@@ -497,7 +498,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var contacts, tasks, healthNotes string
 	var intake ClientIntake
 	err := row.Scan(append([]any{
-		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
+		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel, &item.CareLevelSince,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
@@ -599,7 +600,7 @@ func validateClient(req clientRequest) fieldErrors {
 	for _, field := range []struct {
 		name  string
 		value *string
-	}{{"assignmentValidFrom", req.AssignmentValidFrom}, {"assignmentValidUntil", req.AssignmentValidUntil}} {
+	}{{"careLevelSince", req.CareLevelSince}, {"assignmentValidFrom", req.AssignmentValidFrom}, {"assignmentValidUntil", req.AssignmentValidUntil}} {
 		if field.value != nil {
 			errs.optionalDate(field.name, *field.value)
 		}

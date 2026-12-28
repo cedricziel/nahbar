@@ -179,6 +179,7 @@ type Client struct {
 	LastName             string     `json:"lastName"`
 	BirthDate            time.Time  `json:"birthDate"`
 	CareLevel            int        `json:"careLevel"`
+	CareLevelSince       *time.Time `json:"careLevelSince,omitempty"`
 	Street               string     `json:"street"`
 	Zip                  string     `json:"zip"`
 	City                 string     `json:"city"`

@@ -55,6 +55,8 @@ Future<AppState> _state(
   WidgetTester tester,
   String role, {
   Map<String, Object?> budget = _budget2026,
+  int careLevel = 3,
+  String? careLevelSince,
 }) async {
   final state = makeState(
     (request) => switch (request.uri.path.replaceFirst('/api/v1', '')) {
@@ -76,7 +78,8 @@ Future<AppState> _state(
             'firstName': 'Anna',
             'lastName': 'Berger',
             'birthDate': '1940-01-01',
-            'careLevel': 3,
+            'careLevel': careLevel,
+            'careLevelSince': ?careLevelSince,
             'billingMode': 'assignment',
             'budgetCents': null,
             'budgetUsedCents': 4000,
@@ -207,6 +210,46 @@ void main() {
       await _pump(tester, width, ClientHomePage(state: own));
       expectAccount();
     });
+  }
+
+  // Story: budgetkonto: Pflegegrad seit fehlt
+  for (final width in [320.0, 1280.0]) {
+    testWidgets(
+      'the client page asks for the day of Pflegegrad 1 at ${width}px',
+      (tester) async {
+        final original = appState;
+        addTearDown(() => appState = original);
+        Future<void> open(int careLevel, String? since) async {
+          appState = await _state(
+            tester,
+            'office',
+            budget: _budget2027,
+            careLevel: careLevel,
+            careLevelSince: since,
+          );
+          await _pump(
+            tester,
+            width,
+            ClientDetailPage(key: UniqueKey(), clientId: 'c1', tab: 'budgets'),
+          );
+          expect(tester.takeException(), isNull);
+        }
+
+        await open(1, null);
+        expect(find.text('Pflegegrad seit fehlt'), findsOne);
+        expect(find.text('${_eur(21200)} verfügbar'), findsOne);
+
+        await open(1, '2026-09-01T00:00:00Z');
+        expect(find.text('Pflegegrad seit fehlt'), findsNothing);
+        expect(
+          appState.clients.single.careLevelLabel,
+          'Pflegegrad 1 seit 01.09.2026',
+        );
+
+        await open(2, null);
+        expect(find.text('Pflegegrad seit fehlt'), findsNothing);
+      },
+    );
   }
 
   testWidgets('visits beyond their month count as overdrawn', (tester) async {

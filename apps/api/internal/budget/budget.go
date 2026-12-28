@@ -81,6 +81,9 @@ const (
 type Accrual struct {
 	ValidFrom time.Time
 	Period    Period
+	// LevelOneUntil is the last day Pflegegrad 1 gets the Entlastungsbetrag,
+	// given it was held before ValidFrom; nil sets no limit.
+	LevelOneUntil *time.Time
 }
 
 type Input struct {
@@ -90,7 +93,9 @@ type Input struct {
 	MonthlyOverride *int
 	YearlyOverride  *int
 	CareLevel       int
-	Entlastung      Schedule
+	// CareLevelSince is the first day of CareLevel; nil while not recorded.
+	CareLevelSince *time.Time
+	Entlastung     Schedule
 	// Accruals are the accrual rules in order of ValidFrom; without one years are monthly.
 	Accruals         []Accrual
 	Verhinderung     Schedule
@@ -161,13 +166,27 @@ type Account struct {
 }
 
 func (in Input) monthlyRate(m YM) int {
-	if in.End != nil && m > Of(*in.End) || m < Of(in.Start) {
+	if in.End != nil && m > Of(*in.End) || m < Of(in.Start) || !in.entitled(m) {
 		return 0
 	}
 	if in.MonthlyOverride != nil {
 		return *in.MonthlyOverride
 	}
 	return in.Entlastung.At(m.first())
+}
+
+// entitled reports whether the care level gives the Entlastungsbetrag in m;
+// only Pflegegrad 1 can lose it.
+func (in Input) entitled(m YM) bool {
+	for _, a := range in.Accruals {
+		if in.CareLevel != 1 || a.LevelOneUntil == nil || a.ValidFrom.After(m.first()) {
+			continue
+		}
+		if m.first().After(*a.LevelOneUntil) || in.CareLevelSince != nil && !in.CareLevelSince.Before(a.ValidFrom) {
+			return false
+		}
+	}
+	return true
 }
 
 func (in Input) quarterly(year int) bool {
@@ -293,8 +312,9 @@ func Compute(in Input, year int, asOf time.Time) Account {
 		Months: rows, Verhinderung: in.verhinderungYear(year),
 		AvailableCents: rows[cutoff].AvailableCents,
 	}
-	if a.MonthlyRateCents == 0 && in.MonthlyOverride == nil {
-		a.MonthlyRateCents = in.Entlastung.At(YM(year*12 + cutoff).first())
+	// Outside the contract the account still names the rate that would apply.
+	if m := YM(year*12 + cutoff); a.MonthlyRateCents == 0 && in.MonthlyOverride == nil && in.entitled(m) {
+		a.MonthlyRateCents = in.Entlastung.At(m.first())
 	}
 	for i, row := range rows {
 		a.BilledCents += row.BilledCents
