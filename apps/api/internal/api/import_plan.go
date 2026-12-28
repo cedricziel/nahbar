@@ -74,6 +74,7 @@ type importResult struct {
 	Kind            string        `json:"kind"`
 	FileName        string        `json:"fileName"`
 	Imported        int           `json:"imported"`
+	Updated         int           `json:"updated"`
 	Accounts        int           `json:"accounts"`
 	Errors          []importIssue `json:"errors"`
 	InvitationLinks []importLink  `json:"invitationLinks"`
@@ -136,7 +137,12 @@ type importPlan struct {
 	assignments []plannedAssignment
 	slots       []plannedSlot
 	payers      payerIndex
-	services    serviceTypeIndex
+	// The following serve the import of the payers themselves. A planned payer
+	// without an ID is new; payerRows holds the first row of each payer.
+	plannedPayers []PayerDetail
+	storedPayers  storedPayers
+	payerRows     map[string]int
+	services      serviceTypeIndex
 	// reliefRate is the monthly Entlastungsbetrag valid on the import day.
 	reliefRate int
 	// fullTime is the tenant's full-time weekly hours, read with the first employee row.
@@ -186,6 +192,8 @@ func importReason(field, code string) string {
 		return "Pflichtfeld"
 	case "duplicate":
 		return "Wert bereits vergeben"
+	case "email_missing":
+		return "Für den Versand per E-Mail fehlt die E-Mail-Adresse"
 	case "out_of_range":
 		return "Wert außerhalb des erlaubten Bereichs"
 	case "before_start":
@@ -204,6 +212,8 @@ func importReason(field, code string) string {
 			return "Ungültige E-Mail-Adresse"
 		case "zip":
 			return "Ungültige Postleitzahl"
+		case "ikNumber":
+			return "Ungültige IK-Nummer (erwartet 9 Ziffern)"
 		case "insuranceNumber":
 			return "Ungültige Versichertennummer"
 		case "birthDate":
@@ -297,6 +307,12 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 		}
 		p.reliefRate = schedules["entlastung"].For(0).At(budgetToday())
 	}
+	if kind.Key == "payers" {
+		if p.storedPayers, err = s.loadStoredPayers(r); err != nil {
+			return nil, err
+		}
+		p.payerRows = map[string]int{}
+	}
 	for i, raw := range table.Rows {
 		row := kind.readRow(i+1, raw, mapping, table.Columns)
 		switch kind.Key {
@@ -306,6 +322,10 @@ func (s *Server) planImport(r *http.Request, kind *importKind, req importRequest
 			p.planEmployee(r, row)
 		case "assignments":
 			p.planAssignment(r, row)
+		case "payers":
+			if err := p.planPayer(r, row); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return p, nil

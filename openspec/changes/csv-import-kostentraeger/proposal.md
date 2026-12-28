@@ -8,11 +8,12 @@ Die Kundentabelle eines Trägers nennt je Kunde die Krankenkasse. Der Kunden-Imp
 
 - Neues Importfeld „Kostenträger“ für Kunden. Der Import ordnet den Namen einem vorhandenen Kostenträger des Mandanten zu und trägt ihn als `payerId` ein.
 - Die Zuordnung vergleicht ohne Rücksicht auf Groß- und Kleinschreibung, Leerzeichen, Bindestriche und Umlautschreibung. Sie rät nicht unscharf und kennt keine Kürzel („TK“ trifft „Techniker Krankenkasse“ nicht).
-- Ein unbekannter oder mehrdeutiger Kostenträger ist ein Fehler der Zeile. Der Import legt keinen Kostenträger an: Das Anlegen verlangt `kataloge.bearbeiten` und die Art des Kostenträgers, beides gibt eine CSV-Datei nicht her.
+- Ein unbekannter oder mehrdeutiger Kostenträger ist ein Fehler der Zeile. Der Kundenimport legt keinen Kostenträger an: Das Anlegen verlangt `kataloge.bearbeiten` und die Art des Kostenträgers, beides gibt eine CSV-Datei nicht her.
 - „Privatversichert“ (und leere Zelle) heißt Selbstzahler: kein `payerId`, Abrechnungsart `private`. Es entsteht kein Kostenträger dieses Namens.
+- Eigener Import der Kassenstammdaten mit Anlegen und Aktualisieren (Matthias, 28. Dezember 2026).
 - Die Abrechnungsart bleibt `private`. Die Abtretungserklärung kann eine CSV-Datei nicht belegen.
 
-Nicht-Ziele: Kostenträger aus der Datei anlegen, Kürzel und unscharfe Zuordnung, Abrechnungsart `assignment` setzen.
+Nicht-Ziele: Kostenträger aus der Kundendatei anlegen, Kürzel und unscharfe Zuordnung, Abrechnungsart `assignment` setzen.
 
 ## Capabilities
 

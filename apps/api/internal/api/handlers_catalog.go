@@ -25,9 +25,20 @@ var serviceCategories = map[string]bool{
 	"entlastung": true, "individuelle_hilfe": true, "verhinderungspflege": true,
 }
 
-var payerTypes = map[string]bool{
-	"pflegekasse": true, "private_insurance": true, "social_welfare": true,
-	"municipality": true, "self_payer": true, "other": true,
+// payerTypes are the kinds of payer with the labels the app shows for them.
+var payerTypes = []struct{ key, label string }{
+	{"pflegekasse", "Pflegekasse"}, {"private_insurance", "Private Pflegeversicherung"},
+	{"social_welfare", "Sozialamt"}, {"municipality", "Kommune"},
+	{"self_payer", "Selbstzahler"}, {"other", "Sonstiger"},
+}
+
+func isPayerType(value string) bool {
+	for _, known := range payerTypes {
+		if known.key == value {
+			return true
+		}
+	}
+	return false
 }
 
 // isPublicPayerType reports statutory payers (Pflegekasse, Sozialamt,
@@ -425,7 +436,7 @@ func validatePayer(req Payer, currentIK string) fieldErrors {
 	errs := fieldErrors{}
 	errs.require("name", req.Name)
 	errs.ensure(len(req.Name) <= 150, "name", "invalid")
-	errs.ensure(payerTypes[req.Type], "type", "invalid")
+	errs.ensure(isPayerType(req.Type), "type", "invalid")
 	errs.ensure(req.IKNumber == "" || req.IKNumber == currentIK || fieldcheck.IK.MatchString(req.IKNumber), "ikNumber", "invalid")
 	errs.email("email", req.Email)
 	errs.zip("zip", req.Zip)

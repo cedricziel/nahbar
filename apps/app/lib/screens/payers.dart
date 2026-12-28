@@ -5,10 +5,12 @@ import '../app_state.dart';
 import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
+import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'import_wizard.dart';
 import 'payer_detail.dart';
 
 /// "Kassen & Kostenträger": every payer with the number of its clients.
@@ -85,6 +87,12 @@ class _PayersPageState extends State<PayersPage> {
           title: 'Kassen & Kostenträger',
           subtitle: 'Wer welches Budget zahlt und wer dort zuständig ist',
           actions: [
+            if (appState.connected && appState.can('kataloge.bearbeiten'))
+              AppButton.secondary(
+                label: 'Importieren',
+                onPressed: () => showImportWizard(context, ImportKind.payers),
+                icon: Icons.upload_file_outlined,
+              ),
             ?export,
             AppButton.primary(
               label: 'Neuer Kostenträger',

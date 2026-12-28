@@ -106,6 +106,65 @@ ImportPreview previewWith({
 );
 
 void main() {
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('the payer import tells new from updated entries at '
+        '${width.toInt()} px', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final service = FakeImportService(
+        preview: const ImportPreview(
+          kind: 'payers',
+          fields: [ImportFieldInfo(key: 'name', label: 'Name', required: true)],
+          columns: ['Name'],
+          mapping: {'name': 'Name'},
+          missingFields: [],
+          missingColumns: [],
+          message: '',
+          rows: [
+            {'Name': 'AOK Musterland', 'Status': 'wird aktualisiert'},
+          ],
+          totalRows: 12,
+          errorRows: 0,
+          errors: [],
+        ),
+        result: const ImportResult(
+          imported: 12,
+          updated: 3,
+          accounts: 0,
+          errors: [],
+          invitationLinks: [],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildNahbarTheme(),
+          home: Scaffold(
+            body: ImportWizard(
+              kind: ImportKind.payers,
+              service: service,
+              saveFile: (_) async {},
+              pickFile: () async =>
+                  (name: 'kassen.xlsx', bytes: Uint8List.fromList([1])),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Datei auswählen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kostenträger importieren'), findsOneWidget);
+      final table = tester.widget<DataTable>(find.byType(DataTable));
+      expect((table.columns.first.label as Text).data, 'Status');
+      expect(find.text('wird aktualisiert'), findsOneWidget);
+
+      await tester.tap(find.text('Importieren'));
+      await tester.pumpAndSettle();
+      expect(find.text('12 Kostenträger importiert.'), findsOneWidget);
+      expect(find.text('9 angelegt, 3 aktualisiert.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   final insuranceColumn = find.descendant(
     of: find.byKey(const ValueKey('insuranceNumber')),
     matching: find.byType(TextField),

@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'api_mapping.dart' show Json, jsonRows;
 
-/// The three kinds the import wizard offers, in the order of the pages.
-enum ImportKind { clients, employees, assignments }
+/// The kinds the import wizard offers, in the order of the pages.
+enum ImportKind { clients, employees, assignments, payers }
 
 extension ImportKindInfo on ImportKind {
   String get key => name;
@@ -12,6 +12,7 @@ extension ImportKindInfo on ImportKind {
     ImportKind.clients => 'Kunden',
     ImportKind.employees => 'Mitarbeitende',
     ImportKind.assignments => 'Einsatzserien',
+    ImportKind.payers => 'Kostenträger',
   };
 
   /// The permission the page already needs, plus access management or the
@@ -20,6 +21,7 @@ extension ImportKindInfo on ImportKind {
     ImportKind.clients => 'klienten.bearbeiten',
     ImportKind.employees => 'mitarbeitende.bearbeiten',
     ImportKind.assignments => 'dienstplan.bearbeiten',
+    ImportKind.payers => 'kataloge.bearbeiten',
   };
 }
 
@@ -153,15 +155,20 @@ class ImportResult {
     required this.accounts,
     required this.errors,
     required this.invitationLinks,
+    this.updated = 0,
   });
 
   final int imported;
+
+  /// How many of the [imported] rows changed an existing entry.
+  final int updated;
   final int accounts;
   final List<ImportIssue> errors;
   final List<InvitationLink> invitationLinks;
 
   factory ImportResult.fromJson(Json json) => ImportResult(
     imported: (json['imported'] as num?)?.toInt() ?? 0,
+    updated: (json['updated'] as num?)?.toInt() ?? 0,
     accounts: (json['accounts'] as num?)?.toInt() ?? 0,
     errors: jsonRows(json['errors']).map(ImportIssue.fromJson).toList(),
     invitationLinks: jsonRows(json['invitationLinks'])

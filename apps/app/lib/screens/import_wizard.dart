@@ -445,8 +445,10 @@ class _ImportWizardState extends State<ImportWizard> {
   Widget _previewBox() {
     final preview = _preview!;
     final labels = preview.rows.isEmpty
-        ? const <String>[]
+        ? <String>[]
         : preview.rows.first.keys.toList();
+    // What happens to a row reads first.
+    if (labels.remove('Status')) labels.insert(0, 'Status');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -516,6 +518,11 @@ class _ImportWizardState extends State<ImportWizard> {
         Text('Ergebnis', style: AppText.h3),
         const SizedBox(height: 6),
         Text('${result.imported} ${widget.kind.title} importiert.'),
+        if (result.updated > 0)
+          Text(
+            '${result.imported - result.updated} angelegt, '
+            '${result.updated} aktualisiert.',
+          ),
         if (result.accounts > 0)
           Text('${result.accounts} Zugänge angelegt, je mit Einladungslink.'),
         if (fallbackCount > 0) ...[
