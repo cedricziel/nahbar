@@ -16,12 +16,17 @@ export 'chat_emoji.dart';
 /// Side of a message's avatar and width of the column that holds it.
 const _avatarSize = 36.0;
 
-/// The initials of a person, a question mark for a pseudonym.
-Widget _avatar(BuildContext context, ChatPerson person, {double? size}) {
+/// The avatar of a person in the chat: initials, or a question mark for a
+/// pseudonym.
+Widget chatAvatar(
+  BuildContext context,
+  ChatPerson person, {
+  double size = _avatarSize,
+}) {
   final words = person.name.trim().split(RegExp(r'\s+'));
   final series = context.colors.chartSeries;
   return Avatar(
-    size: size ?? _avatarSize,
+    size: size,
     color: person.pseudonymised
         ? context.colors.muted
         // The same colour for a person on every device and in every session.
@@ -118,7 +123,7 @@ class _ChatMessageState extends State<ChatMessage> {
                         child: widget.continued
                             ? null
                             : ExcludeSemantics(
-                                child: _avatar(context, message.author),
+                                child: chatAvatar(context, message.author),
                               ),
                       ),
                       const SizedBox(width: AppSpacing.md),
@@ -450,7 +455,7 @@ class _ChatMessageState extends State<ChatMessage> {
       children: [
         for (final person in replies.people.take(3))
           ExcludeSemantics(
-            child: _avatar(context, person, size: AppIconSize.xl),
+            child: chatAvatar(context, person, size: AppIconSize.xl),
           ),
         AppButton.tertiary(
           label: antworten(replies.count),

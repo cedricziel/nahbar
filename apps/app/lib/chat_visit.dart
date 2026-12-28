@@ -4,6 +4,86 @@ import 'buttons.dart';
 import 'chat_models.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'widgets.dart';
+
+/// Lets a person choose a visit to link to a message. [load] returns the
+/// published visits they may open themselves. Returns null when cancelled.
+Future<ChatVisitView?> showChatVisitPicker(
+  BuildContext context, {
+  required Future<List<ChatVisitView>> Function() load,
+}) => showDialog<ChatVisitView>(
+  context: context,
+  builder: (_) => _VisitPicker(load),
+);
+
+class _VisitPicker extends StatefulWidget {
+  const _VisitPicker(this.load);
+
+  final Future<List<ChatVisitView>> Function() load;
+
+  @override
+  State<_VisitPicker> createState() => _VisitPickerState();
+}
+
+class _VisitPickerState extends State<_VisitPicker> {
+  late var _visits = widget.load();
+
+  static String _label(ChatVisitView visit) => [
+    weekdayDateShort(visit.start),
+    '${timeDe(visit.start)}–${timeDe(visit.end)}',
+    visit.service,
+    ?visit.client,
+  ].join(' · ');
+
+  Widget _choices(List<ChatVisitView> visits) => visits.isEmpty
+      ? const EmptyState(
+          icon: Icons.event_busy_outlined,
+          title: 'Keine Einsätze',
+          message: 'Es gibt keinen veröffentlichten Einsatz zum Verknüpfen.',
+        )
+      : SearchSelect<String>(
+          label: 'Einsatz',
+          value: null,
+          options: {for (final visit in visits) visit.id: _label(visit)},
+          onChanged: (id) {
+            if (id == null) return;
+            Navigator.pop(context, visits.firstWhere((v) => v.id == id));
+          },
+        );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Einsatz verknüpfen'),
+    scrollable: true,
+    content: SizedBox(
+      width: 420,
+      child: FutureBuilder(
+        future: _visits,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const LoadingState();
+          }
+          if (snapshot.hasError) {
+            return LoadError(
+              title: 'Einsätze konnten nicht geladen werden',
+              error: snapshot.error,
+              onRetry: () => setState(() {
+                _visits = widget.load();
+              }),
+            );
+          }
+          return _choices(snapshot.requireData);
+        },
+      ),
+    ),
+    actions: [
+      AppButton.tertiary(
+        label: 'Abbrechen',
+        onPressed: () => Navigator.pop(context),
+      ),
+    ],
+  );
+}
 
 /// A linked visit: day, time and service for every member of the room, the
 /// client only when the data holds one. [onOpen] makes the card a link, for a

@@ -177,6 +177,16 @@ class ChatMessageView extends ChatEntry {
   final ChatDeletion? deletion;
 }
 
+/// What a person has written. [mentions] says who is named where in [text], in
+/// the order of the text; one person may be named more than once.
+class ChatDraft {
+  const ChatDraft({required this.text, this.mentions = const [], this.visit});
+
+  final String text;
+  final List<ChatMention> mentions;
+  final ChatVisitView? visit;
+}
+
 /// What a person may do with the messages of a room. A null action is not
 /// offered, so the screen passes only what the person's rights and the room
 /// allow. Deleting and discarding are confirmed before the callback runs.
