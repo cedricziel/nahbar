@@ -14,7 +14,7 @@
 
 ## 3. Digital unterschreiben
 
-- [ ] 3.1 Unterschrift im eigenen Zugang und auf einem Gerät der Verwaltung, unveränderlich, mit PDF; Verifikation: Integrationstests in `apps/api/internal/api`
+- [x] 3.1 Unterschrift im eigenen Zugang und auf einem Gerät der Verwaltung, unveränderlich, mit PDF; Verifikation: `assignment_signature_integration_test.go` und `apps/api/internal/pdf/assignment_test.go`
 
 ## 4. Erklärungen in der App
 
