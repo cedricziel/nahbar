@@ -108,8 +108,8 @@ func (s *Server) setClientNumbers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.q(r).Exec(r.Context(), `
-		UPDATE tenants SET client_number_prefix=$1, client_number_start=least($2, $5), client_number_digits=$3 WHERE id=$4`,
-		req.Prefix, req.NextNumber, req.Digits, c.TenantID, maxClientNumberStart); err != nil {
+		UPDATE tenants SET client_number_prefix=$1, client_number_start=$2, client_number_digits=$3 WHERE id=$4`,
+		req.Prefix, min(req.NextNumber, maxClientNumberStart), req.Digits, c.TenantID); err != nil {
 		fail(w, http.StatusInternalServerError, "could not save customer number settings")
 		return
 	}

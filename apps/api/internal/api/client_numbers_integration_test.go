@@ -55,7 +55,8 @@ func TestClientNumberCannotBeChanged(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	path := "/api/v1/clients/" + fx.ClientID
-	got := e.expect(t, 200, "PUT", path, fx.Tokens["office"], map[string]any{"clientNumber": "7", "notes": "neu"})
+	e.expect(t, 400, "PUT", path, fx.Tokens["office"], map[string]any{"clientNumber": "7"})
+	got := e.expect(t, 200, "PUT", path, fx.Tokens["office"], map[string]any{"notes": "neu"})
 	if got["clientNumber"] != "10001" || got["notes"] != "neu" {
 		t.Errorf("after PUT: number %v, notes %v", got["clientNumber"], got["notes"])
 	}
