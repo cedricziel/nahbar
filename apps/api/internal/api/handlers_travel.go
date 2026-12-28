@@ -29,7 +29,7 @@ const travelStatementSelect = `
 	       to_char(ts.period_start,'YYYY-MM-DD'), to_char(ts.period_end,'YYYY-MM-DD'),
 	       ts.total_km, ts.total_cents, ts.status, ts.submitted_at, ts.approved_at, ts.note, e.team,
 	       CASE WHEN ts.status<>'approved' THEN 'not_required' WHEN ts.signed_at IS NULL THEN 'open' ELSE 'signed' END,
-	       ts.signed_at
+	       ts.signed_at, ts.supplement
 	FROM travel_statements ts JOIN employees e ON e.id=ts.employee_id`
 
 type correctTripRequest struct {
@@ -379,12 +379,17 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 	}
 	end := start.AddDate(0, 1, 0).AddDate(0, 0, -1)
 
-	var exists string
-	_ = s.q(r).QueryRow(r.Context(), `
-		SELECT COALESCE(id::text,'') FROM travel_statements
-		WHERE tenant_id=$1 AND employee_id=$2 AND period_start=$3 AND status <> 'rejected'`,
-		c.TenantID, req.EmployeeID, start).Scan(&exists)
-	if exists != "" {
+	// A submitted or approved statement never changes; trips that arrived after
+	// it go into a supplement.
+	var draft, supplement bool
+	if err := s.q(r).QueryRow(r.Context(), `
+		SELECT COALESCE(bool_or(status='draft'),false), COALESCE(bool_or(status IN ('submitted','approved')),false)
+		FROM travel_statements WHERE tenant_id=$1 AND employee_id=$2 AND period_start=$3`,
+		c.TenantID, req.EmployeeID, start).Scan(&draft, &supplement); err != nil {
+		fail(w, http.StatusInternalServerError, "could not load travel statements")
+		return
+	}
+	if draft {
 		fail(w, http.StatusConflict, "a travel statement for this month already exists")
 		return
 	}
@@ -408,15 +413,19 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 		fail(w, http.StatusInternalServerError, "could not load trips")
 		return
 	}
+	if count == 0 && supplement {
+		fail(w, http.StatusConflict, "a travel statement for this month already exists")
+		return
+	}
 	if count == 0 {
 		fail(w, http.StatusBadRequest, "no uninvoiced trips in this month")
 		return
 	}
 	var id string
 	err = s.q(r).QueryRow(r.Context(), `
-		INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents, status)
-		VALUES ($1,$2,$3,$4,$5,$6,'draft') RETURNING id::text`,
-		c.TenantID, req.EmployeeID, start, end, round1(totalKm), totalCents).Scan(&id)
+		INSERT INTO travel_statements (tenant_id, employee_id, period_start, period_end, total_km, total_cents, status, supplement)
+		VALUES ($1,$2,$3,$4,$5,$6,'draft',$7) RETURNING id::text`,
+		c.TenantID, req.EmployeeID, start, end, round1(totalKm), totalCents, supplement).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create travel statement")
 		return
@@ -431,7 +440,7 @@ func (s *Server) generateTravelStatement(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.audit(r, "generate", "travel_statement", id, nil, map[string]any{
-		"employeeId": req.EmployeeID, "month": start.Format("2006-01"), "totalKm": round1(totalKm), "totalCents": totalCents,
+		"employeeId": req.EmployeeID, "month": start.Format("2006-01"), "totalKm": round1(totalKm), "totalCents": totalCents, "supplement": supplement,
 	})
 	item, _ := scanTravelStatement(s.q(r).QueryRow(r.Context(), travelStatementSelect+" WHERE ts.tenant_id=$1 AND ts.id=$2", c.TenantID, id))
 	writeJSON(w, http.StatusCreated, item)
@@ -585,7 +594,11 @@ func signingDate(st TravelStatement) string {
 }
 
 func statementPeriod(st TravelStatement) string {
-	return deDate(st.PeriodStart) + "-" + deDate(st.PeriodEnd)
+	period := deDate(st.PeriodStart) + "-" + deDate(st.PeriodEnd)
+	if st.Supplement {
+		period += " (Nachtrag)"
+	}
+	return period
 }
 
 func (s *Server) exportTravelStatementCSV(w http.ResponseWriter, r *http.Request) {
@@ -774,7 +787,7 @@ func scanTravelStatement(row interface{ Scan(...any) error }) (TravelStatement, 
 	var submittedAt, approvedAt, signedAt *time.Time
 	err := row.Scan(&item.ID, &item.EmployeeID, &item.EmployeeName, &item.PeriodStart, &item.PeriodEnd,
 		&item.TotalKm, &item.TotalCents, &item.Status, &submittedAt, &approvedAt, &item.Note, &item.Team,
-		&item.SignatureState, &signedAt)
+		&item.SignatureState, &signedAt, &item.Supplement)
 	if submittedAt != nil {
 		v := submittedAt.Format(time.RFC3339)
 		item.SubmittedAt = &v
