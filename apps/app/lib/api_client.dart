@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'access.dart';
 import 'care_demand_model.dart';
+import 'chat_api.dart';
 import 'device_identity.dart';
 import 'api_mapping.dart';
 import 'download.dart';
@@ -364,6 +365,9 @@ class ApiClient {
 
   final Dio _dio;
   String? token;
+
+  /// The staff chat; [chat] below is the assistant's.
+  late final ChatApi staffChat = HttpChatApi(_request);
 
   Future<Json> _request(
     String path, {
