@@ -7,6 +7,7 @@
 
 - [x] 2.1 Spalten und Export der Kundenliste, Filter nach Entlastungsbetrag neben der Suche; Verifikation: `flutter test test/client_table_test.dart test/client_export_test.dart test/client_relief_test.dart`
 - [x] 2.2 Kennung im Kundendialog und in der Kundenakte; Verifikation: `flutter test test/master_data_test.dart`
+- [x] 2.3 Textfilter für Kennung, Telefon und Versichertennummer; Verifikation: `flutter test test/client_table_test.dart test/text_match_test.dart`
 
 ## 3. Auslieferung
 

@@ -58,7 +58,10 @@ void main() {
     await pumpClients(tester);
     final kept = appState.clients.first;
 
-    await tester.enterText(find.byType(FilterSearchField), kept.lastName);
+    await tester.enterText(
+      find.widgetWithText(FilterSearchField, 'Suche'),
+      kept.lastName,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
@@ -70,7 +73,10 @@ void main() {
 
   testWidgets('a list without clients cannot be exported', (tester) async {
     await pumpClients(tester);
-    await tester.enterText(find.byType(FilterSearchField), 'gibt es nicht');
+    await tester.enterText(
+      find.widgetWithText(FilterSearchField, 'Suche'),
+      'gibt es nicht',
+    );
     await tester.pumpAndSettle();
 
     final button = tester.widget<OutlinedButton>(
