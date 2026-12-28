@@ -2,7 +2,7 @@
 
 ### Requirement: Automatische Kundennummer
 
-Das System SHALL jedem neuen Kunden eine Kundennummer geben, die im Mandanten eindeutig ist. Eine vergebene Nummer MUST NOT geändert oder ein zweites Mal vergeben werden, auch nicht nach dem Löschen des Kunden. Bestehende Kunden MUST ihre Nummer in der Reihenfolge ihrer Anlage erhalten.
+Das System SHALL jedem neuen Kunden eine Kundennummer geben, die im Mandanten eindeutig ist. Eine vergebene Nummer MUST NOT geändert werden. Das System MUST NOT eine Nummer ein zweites Mal vergeben, auch nicht nach dem Löschen des Kunden. Bestehende Kunden MUST ihre Nummer in der Reihenfolge ihrer Anlage erhalten.
 
 #### Scenario: Neuer Kunde erhält die nächste Nummer
 
@@ -21,7 +21,7 @@ Das System SHALL jedem neuen Kunden eine Kundennummer geben, die im Mandanten ei
 
 ### Requirement: Format je Mandant
 
-Das System SHALL Zugängen mit `mandant.verwalten` erlauben, Vorsatz, nächste Zahl und Mindeststellen der Kundennummer festzulegen. Ohne Einstellung MUST die Zählung bei 10001 ohne Vorsatz beginnen. Eine Änderung MUST nur für neue Kunden gelten. Das System MUST eine nächste Zahl ablehnen, die nicht höher ist als die höchste bereits vergebene.
+Das System SHALL Zugängen mit `mandant.verwalten` erlauben, Vorsatz, nächste Zahl und Mindeststellen der Kundennummer festzulegen. Der Vorsatz MUST höchstens 10 Zeichen haben und nicht mit einer Ziffer enden. Ohne Einstellung MUST die Zählung bei 10001 ohne Vorsatz beginnen. Eine Änderung MUST nur für neue Kunden gelten. Das System MUST eine nächste Zahl ablehnen, die nicht höher ist als die höchste bereits vergebene mit demselben Vorsatz.
 
 #### Scenario: Vorsatz und Stellen festlegen
 
@@ -40,7 +40,7 @@ Das System SHALL Zugängen mit `mandant.verwalten` erlauben, Vorsatz, nächste Z
 
 ### Requirement: Kundennummern importieren
 
-Der CSV-Import der Kunden SHALL ein optionales Feld „Kundennummer“ annehmen. Eine leere Zelle MUST zu einer automatischen Nummer führen. Eine doppelte Nummer in der Datei oder im Bestand MUST als Fehler der Zeile gelten. Nach dem Import MUST die nächste Zahl höher sein als jede importierte Zahl im eingestellten Format.
+Der CSV-Import der Kunden SHALL ein optionales Feld „Kundennummer“ annehmen, unabhängig von der Kennung. Eine Kundennummer MUST höchstens 30 Zeichen haben und nur aus Buchstaben, Ziffern und den Zeichen . / _ - bestehen. Eine leere Zelle MUST zu einer automatischen Nummer führen. Eine doppelte Nummer in der Datei oder im Bestand MUST als Fehler der Zeile gelten. Nach dem Import MUST die nächste Zahl höher sein als jede importierte Zahl im eingestellten Format.
 
 #### Scenario: Nummern aus dem Altsystem
 
