@@ -70,6 +70,21 @@ const weekdayNames = [
 ];
 String weekdayShort(DateTime d) => _weekdayShort.format(d);
 String timeDe(DateTime d) => _time.format(d);
+
+/// „Do., 17.12.“
+String weekdayDateShort(DateTime d) => '${weekdayShort(d)}, ${dateShort(d)}';
+
+/// The time of a chat message in a list: the clock today, „Gestern“, „Fr.,
+/// 11.12.“ earlier this year, the full date before that.
+String chatTimeDe(DateTime at, DateTime now) {
+  bool isOn(int day) =>
+      DateTime(at.year, at.month, at.day) == DateTime(now.year, now.month, day);
+  if (isOn(now.day)) return timeDe(at);
+  if (isOn(now.day - 1)) return 'Gestern';
+  if (at.year == now.year) return weekdayDateShort(at);
+  return dateDe(at);
+}
+
 String minutesDe(int minutes) => '$minutes Min.';
 
 /// The first word of a full name, e.g. „Petra“ for „Petra Beispiel“.

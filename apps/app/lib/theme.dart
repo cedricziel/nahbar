@@ -865,6 +865,20 @@ class AppText {
     height: 1.45,
   );
 
+  /// A room of the chat list, semibold while something in it is new.
+  static const chatRoom = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
+  static const chatRoomNew = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// The number in a chat's mention badge.
+  static const chatCount = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.6,
+  );
+
   /// Digits of equal width, so figures in a column line up. Merge it into the
   /// style of numbers.
   static const numeric = TextStyle(
