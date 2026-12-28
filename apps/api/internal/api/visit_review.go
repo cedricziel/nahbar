@@ -64,10 +64,14 @@ type ReviewItem struct {
 
 // ReviewWorkDay is a carer's work day that started on the reviewed date.
 type ReviewWorkDay struct {
+	ID           string     `json:"id"`
 	EmployeeID   string     `json:"employeeId"`
 	EmployeeName string     `json:"employeeName"`
 	StartedAt    time.Time  `json:"startedAt"`
 	EndedAt      *time.Time `json:"endedAt"`
+	StartOrt     string     `json:"startOrt"`
+	Backfilled   bool       `json:"backfilled"`
+	Corrected    bool       `json:"corrected"`
 }
 
 func (i *ReviewItem) setHighlights() {
@@ -162,7 +166,8 @@ func (s *Server) listVisitReview(w http.ResponseWriter, r *http.Request) {
 func (e actionEnv) reviewWorkDays(from, to time.Time) ([]ReviewWorkDay, error) {
 	args := append([]any{e.Claims.TenantID}, teamScopeParams(e.Claims, reviewPermission)...)
 	rows, err := e.Q.Query(e.Ctx, `
-		SELECT w.employee_id::text, e.first_name || ' ' || e.last_name, w.started_at, w.ended_at
+		SELECT w.id::text, w.employee_id::text, e.first_name || ' ' || e.last_name, w.started_at, w.ended_at,
+		       w.start_place, w.backfilled, w.corrected
 		FROM work_days w JOIN employees e ON e.id=w.employee_id
 		WHERE w.tenant_id=$1 AND `+teamScopeCond("e.team", "e.id", 2)+` AND w.started_at >= $5 AND w.started_at < $6
 		ORDER BY w.started_at, w.id`, append(args, from, to)...)
@@ -173,7 +178,7 @@ func (e actionEnv) reviewWorkDays(from, to time.Time) ([]ReviewWorkDay, error) {
 	out := []ReviewWorkDay{}
 	for rows.Next() {
 		var d ReviewWorkDay
-		if err := rows.Scan(&d.EmployeeID, &d.EmployeeName, &d.StartedAt, &d.EndedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.EmployeeID, &d.EmployeeName, &d.StartedAt, &d.EndedAt, &d.StartOrt, &d.Backfilled, &d.Corrected); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
