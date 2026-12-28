@@ -40,6 +40,13 @@ List<ChatRoomView> _rooms() => [
   const ChatRoomView(id: 'r6', name: _longName, unread: true, mentions: 120),
 ];
 
+const _closed = ChatRoomView.notJoined(
+  id: 'r9',
+  name: _longName,
+  membership: ChatMembership.people,
+  memberCount: 4,
+);
+
 Widget _list({
   ChatRoomListStyle style = ChatRoomListStyle.compact,
   List<ChatRoomView>? rooms,
@@ -74,7 +81,7 @@ void main() {
           (tester) async {
             await pumpChat(
               tester,
-              _list(style: style),
+              _list(style: style, rooms: [..._rooms(), _closed]),
               width: width,
               brightness: brightness,
               textScale: 2,
@@ -172,6 +179,37 @@ void main() {
     );
     semantics.dispose();
   });
+
+  for (final style in ChatRoomListStyle.values) {
+    testWidgets('${style.name}: a room one may not read shows name, kind and '
+        'size, and does not open', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final opened = <String>[];
+      await pumpChat(
+        tester,
+        _list(
+          style: style,
+          rooms: const [_closed],
+          onSelect: (room) => opened.add(room.id),
+        ),
+      );
+      expect(find.text('Bestimmte Personen · 4 Personen'), findsOneWidget);
+      expect(find.text('Noch keine Nachrichten'), findsNothing);
+      await tester.tap(find.text(_longName));
+      expect(opened, isEmpty);
+      expect(
+        tester.getSemantics(find.byType(ChatRoomEntry)),
+        isSemantics(
+          label:
+              'Raum $_longName, Bestimmte Personen, 4 Personen, '
+              'du bist nicht dabei',
+          isButton: false,
+          hasTapAction: false,
+        ),
+      );
+      semantics.dispose();
+    });
+  }
 
   testWidgets('shows the loading, failed and empty states', (tester) async {
     await pumpChat(tester, const ChatRoomList.loading());

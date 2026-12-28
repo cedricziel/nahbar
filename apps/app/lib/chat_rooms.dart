@@ -15,7 +15,8 @@ enum ChatRoomListStyle {
 }
 
 /// The rooms in the order given: they never move when something is written, so
-/// a room is always in the same place. Does not scroll by itself.
+/// a room is always in the same place. A room the person has not joined does
+/// not open. Does not scroll by itself.
 class ChatRoomList extends StatelessWidget {
   const ChatRoomList({
     super.key,
@@ -86,7 +87,7 @@ class ChatRoomList extends StatelessWidget {
           style: style,
           selected: room.id == selectedId,
           now: now,
-          onTap: () => onSelect!(room),
+          onTap: room.joined ? () => onSelect!(room) : null,
         ),
     ];
     if (!roomy) {
@@ -113,19 +114,20 @@ class ChatRoomList extends StatelessWidget {
 }
 
 /// One room: its name, whether something is new, and whether it is muted or
-/// archived.
+/// archived. A room the person has not joined shows who is in it instead and
+/// has no [onTap].
 class ChatRoomEntry extends StatelessWidget {
   const ChatRoomEntry({
     super.key,
     required this.room,
-    required this.onTap,
+    this.onTap,
     required this.now,
     this.style = ChatRoomListStyle.compact,
     this.selected = false,
   });
 
   final ChatRoomView room;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final DateTime now;
   final ChatRoomListStyle style;
   final bool selected;
@@ -136,6 +138,11 @@ class ChatRoomEntry extends StatelessWidget {
       ? '1 Erwähnung oder Antwort'
       : '${room.mentions} Erwähnungen und Antworten';
 
+  String get _members {
+    final count = room.memberCount!;
+    return count == 1 ? '1 Person' : '$count Personen';
+  }
+
   String get _semanticsLabel => [
     'Raum ${room.name}',
     if (room.mentions > 0)
@@ -144,7 +151,11 @@ class ChatRoomEntry extends StatelessWidget {
       'neue Nachrichten',
     if (room.muted) 'stummgeschaltet',
     if (room.archived) 'archiviert',
-    if (style == ChatRoomListStyle.roomy) ...[
+    if (!room.joined) ...[
+      room.membership!.label,
+      _members,
+      'du bist nicht dabei',
+    ] else if (style == ChatRoomListStyle.roomy) ...[
       ?room.preview,
       if (room.lastAt case final at?) chatTimeDe(at, now),
     ],
@@ -173,9 +184,16 @@ class ChatRoomEntry extends StatelessWidget {
       else if (room.unread)
         _Dot(muted: room.muted),
     ];
+    final members = room.joined
+        ? null
+        : Text(
+            '${room.membership!.label} · $_members',
+            style: context.smallText,
+          );
+    final icon = room.joined ? Icons.tag : Icons.lock_outline;
     return Semantics(
       container: true,
-      button: true,
+      button: room.joined,
       selected: selected,
       label: _semanticsLabel,
       onTap: onTap,
@@ -197,16 +215,23 @@ class ChatRoomEntry extends StatelessWidget {
                   ? Row(
                       children: [
                         Icon(
-                          Icons.tag,
+                          icon,
                           size: AppIconSize.md,
                           color: selected ? colors.tealInk : colors.muted,
                         ),
                         const SizedBox(width: AppSpacing.md),
-                        Expanded(child: name),
+                        Expanded(
+                          child: members == null
+                              ? name
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [name, members],
+                                ),
+                        ),
                         ...marks,
                       ],
                     )
-                  : _roomy(context, name, marks),
+                  : _roomy(context, icon, name, members, marks),
             ),
           ),
         ),
@@ -214,7 +239,13 @@ class ChatRoomEntry extends StatelessWidget {
     );
   }
 
-  Widget _roomy(BuildContext context, Widget name, List<Widget> marks) {
+  Widget _roomy(
+    BuildContext context,
+    IconData icon,
+    Widget name,
+    Widget? members,
+    List<Widget> marks,
+  ) {
     final colors = context.colors;
     return Row(
       children: [
@@ -226,7 +257,7 @@ class ChatRoomEntry extends StatelessWidget {
             borderRadius: AppRadius.lg,
           ),
           child: Icon(
-            Icons.tag,
+            icon,
             size: AppIconSize.lg,
             color: _isNew ? colors.tealInk : colors.muted,
           ),
@@ -254,10 +285,12 @@ class ChatRoomEntry extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: EllipsisText(
-                      room.preview ?? 'Noch keine Nachrichten',
-                      style: context.smallText,
-                    ),
+                    child:
+                        members ??
+                        EllipsisText(
+                          room.preview ?? 'Noch keine Nachrichten',
+                          style: context.smallText,
+                        ),
                   ),
                   ...marks,
                 ],

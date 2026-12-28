@@ -44,3 +44,11 @@ final fixtureRooms = [
     lastAt: DateTime(2026, 7, 3, 12),
   ),
 ];
+
+/// A room the person manages but is not in.
+const fixtureClosedRoom = ChatRoomView.notJoined(
+  id: 'leitung',
+  name: 'Leitungsrunde',
+  membership: ChatMembership.people,
+  memberCount: 4,
+);

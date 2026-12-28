@@ -13,7 +13,22 @@ class ChatRoomView {
     this.archived = false,
     this.preview,
     this.lastAt,
-  });
+  }) : membership = null,
+       memberCount = null;
+
+  /// A room the person may manage but is not in: they see that it exists and
+  /// nothing of what is said.
+  const ChatRoomView.notJoined({
+    required this.id,
+    required this.name,
+    required ChatMembership this.membership,
+    required int this.memberCount,
+    this.archived = false,
+  }) : unread = false,
+       mentions = 0,
+       muted = false,
+       preview = null,
+       lastAt = null;
 
   final String id;
   final String name;
@@ -29,4 +44,22 @@ class ChatRoomView {
   /// The last message as one line, e.g. „Thomas: Winterreifen sind drauf.“
   final String? preview;
   final DateTime? lastAt;
+
+  /// Who is in a room the person has not joined, and how many; else null.
+  final ChatMembership? membership;
+  final int? memberCount;
+
+  bool get joined => membership == null;
+}
+
+/// Who is in a room: every member of staff, holders of certain roles, or chosen
+/// people.
+enum ChatMembership {
+  all('Alle Mitarbeitenden'),
+  roles('Bestimmte Rollen'),
+  people('Bestimmte Personen');
+
+  const ChatMembership(this.label);
+
+  final String label;
 }

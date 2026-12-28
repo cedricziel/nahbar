@@ -34,6 +34,11 @@ WidgetbookComponent chatRoomList() => component('ChatRoomList', [
   useCase('Fehler', (context) => ChatRoomList.failed(onRetry: tapped(context))),
 ]);
 
+Widget _closedEntry(ChatRoomListStyle style) => capped(
+  ChatRoomEntry(room: fixtureClosedRoom, style: style, now: chatNow),
+  maxWidth: style == ChatRoomListStyle.compact ? 260 : 420,
+);
+
 Widget _entry(
   BuildContext context,
   int index, {
@@ -57,6 +62,14 @@ WidgetbookComponent chatRoomEntry() => component('ChatRoomEntry', [
   useCase('ausgewählt', (context) => _entry(context, 3, selected: true)),
   useCase('stummgeschaltet', (context) => _entry(context, 2)),
   useCase('archiviert', (context) => _entry(context, 5)),
+  useCase(
+    'ohne Mitgliedschaft',
+    (_) => _closedEntry(ChatRoomListStyle.compact),
+  ),
+  useCase(
+    'ohne Mitgliedschaft, Telefon',
+    (_) => _closedEntry(ChatRoomListStyle.roomy),
+  ),
   useCase(
     'Telefon',
     (context) => _entry(context, 3, style: ChatRoomListStyle.roomy),
