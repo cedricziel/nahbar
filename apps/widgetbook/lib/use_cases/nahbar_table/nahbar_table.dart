@@ -7,6 +7,7 @@ import 'package:nahbar/demo_data.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/nahbar_table.dart';
+import 'package:nahbar/text_match.dart';
 import 'package:nahbar/widgets.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -36,6 +37,7 @@ List<NahbarTableColumn<Client>> _columns({
   bool totals = false,
   bool actions = false,
   bool longTexts = false,
+  bool phone = false,
 }) => [
   NahbarTableColumn(
     id: 'name',
@@ -53,6 +55,13 @@ List<NahbarTableColumn<Client>> _columns({
     filterValue: (client) => client.city,
     cell: (_, client) => EllipsisText(client.city),
   ),
+  if (phone)
+    NahbarTableColumn(
+      id: 'phone',
+      label: 'Telefon',
+      filterMatch: (client, query) => containsPhone(client.phone, query),
+      cell: (_, client) => EllipsisText(client.phone),
+    ),
   if (longTexts)
     NahbarTableColumn(
       id: 'hint',
@@ -132,6 +141,7 @@ Widget _table(
   bool totals = false,
   bool actions = false,
   bool longTexts = false,
+  bool phone = false,
   bool loading = false,
   LoadError? error,
   Map<String, String> initialFilters = const {},
@@ -145,6 +155,7 @@ Widget _table(
     totals: totals,
     actions: actions,
     longTexts: longTexts,
+    phone: phone,
   ),
   rows: rows ?? demoClients(),
   summary: _summary,
@@ -205,6 +216,12 @@ WidgetbookComponent nahbarTable() => component('NahbarTable', [
   useCase(
     'Filter-Chips',
     (context) => _table(context, initialFilters: const {'level': '3'}),
+    scroll: false,
+  ),
+  useCase(
+    'Textfilter einer Spalte',
+    (context) =>
+        _table(context, phone: true, initialFilters: const {'phone': '02'}),
     scroll: false,
   ),
   useCase(

@@ -107,6 +107,18 @@ WidgetbookComponent appButton() => component('AppButton', [
 
 WidgetbookComponent appIconButton() => component('AppIconButton', [
   useCase(
+    'Umschalter',
+    (context) => wrapped([
+      for (final selected in [false, true])
+        AppIconButton.toggle(
+          icon: selected ? Icons.filter_alt : Icons.filter_alt_outlined,
+          tooltip: 'Filtern',
+          selected: selected,
+          onPressed: _handler(context, enabled: true),
+        ),
+    ]),
+  ),
+  useCase(
     'Standard',
     (context) => wrapped([
       for (final tone in ButtonTone.values)

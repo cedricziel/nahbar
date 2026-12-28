@@ -301,7 +301,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Kräfte'), findsWidgets);
+        expect(
+          find.textContaining(RegExp(r'^kräfte$', caseSensitive: false)),
+          findsWidgets,
+        );
         expect(find.text('2. Kraft fehlt'), findsOneWidget);
         expect(find.text('Herr Krause'), findsOneWidget);
         expect(tester.takeException(), isNull);

@@ -4,13 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
-import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/travel.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
 import 'support/reveal.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -180,15 +180,7 @@ void main() {
     expect(find.text('Unterschrift offen'), findsOneWidget);
     expect(find.text('3 Abrechnungen'), findsOneWidget);
 
-    final signature = find.byWidgetPredicate(
-      (w) => w is FilterDropdown && w.label == 'Unterschrift',
-    );
-    await tester.ensureVisible(signature);
-    await tester.pumpAndSettle();
-    await tester.tap(signature);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Unterschrift offen').last);
-    await tester.pumpAndSettle();
+    await filterColumn(tester, 'Unterschrift', 'Unterschrift offen');
 
     expect(find.text('Peter Probst'), findsOneWidget);
     expect(find.text('Petra Peters'), findsNothing);

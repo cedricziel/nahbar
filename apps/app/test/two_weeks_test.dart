@@ -355,11 +355,7 @@ void main() {
         final env = (await tester.runAsync(_connect))!;
         await _pump(tester, env, width);
 
-        await openTableFilters(tester);
-        await tester.tap(find.byType(DropdownButton<String>).last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Ungleich verteilt').last);
-        await tester.pumpAndSettle();
+        await filterColumn(tester, 'Verteilung', 'Ungleich verteilt');
 
         expect(text('1 Kraft'), findsOne);
         expectSummaryRow(

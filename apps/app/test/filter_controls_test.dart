@@ -54,6 +54,12 @@ Future<void> _pump(WidgetTester tester, double width) async {
               options: const {'a': 'Team A'},
               onChanged: (_) {},
             ),
+            FilterDropdown(
+              label: 'Zeitraum',
+              value: '',
+              options: const {'week': 'Woche'},
+              onChanged: (_) {},
+            ),
           ],
           export: (rows) => Download(
             name: 'x.csv',
@@ -96,7 +102,8 @@ void main() {
         'chip': find.widgetWithText(SizedBox, 'Alle').first,
         'search field': find.byType(FilterSearchField),
         'search select': find.byType(FilterSearchSelect),
-        'column search select': find.byType(SearchSelect<String>).last,
+        if (width == 320)
+          'column search select': find.byType(SearchSelect<String>).last,
         'dropdown': find.byType(FilterDropdown),
         // The button's tap target is padded to 48 on touch platforms; its
         // painted surface is the Material inside.

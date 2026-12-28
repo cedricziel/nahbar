@@ -12,7 +12,6 @@ import 'package:nahbar/screens/schedule.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/csv_capture.dart';
-import 'support/search_select.dart';
 import 'support/table_summary.dart';
 import 'support/table_filters.dart';
 
@@ -436,14 +435,7 @@ void main() {
       final saved = <Download>[];
       await pump(tester, 1280, [renate, helga, hans], saved: saved);
 
-      await searchAndSelect(
-        tester,
-        find.descendant(
-          of: find.byKey(const ValueKey('city')),
-          matching: find.byType(TextField),
-        ),
-        'Düsseldorf',
-      );
+      await filterColumn(tester, 'Ort', 'Düsseldorf');
 
       expect(find.text('Renate Lange'), findsNothing);
       expectSummary(tester, 'name', '2 Kunden');
@@ -482,14 +474,7 @@ void main() {
       expect(find.text('Hauswirtschaft'), findsOneWidget);
       expect(find.text('Nicht erfasst'), findsOneWidget);
 
-      await searchAndSelect(
-        tester,
-        find.descendant(
-          of: find.byKey(const ValueKey('serviceType')),
-          matching: find.byType(TextField),
-        ),
-        'Alltagsbegleitung',
-      );
+      await filterColumn(tester, 'Leistungsart', 'Alltagsbegleitung');
 
       expect(find.text('Helga Schneider'), findsNothing);
       expect(find.text('Hans Becker'), findsNothing);
@@ -595,15 +580,7 @@ void main() {
             columns: {'name': '2 Kunden · 3 Einsätze'},
           );
 
-          await openTableFilters(tester);
-          await searchAndSelect(
-            tester,
-            find.descendant(
-              of: find.byKey(const ValueKey('carer')),
-              matching: find.byType(TextField),
-            ),
-            'Petra Kaiser',
-          );
+          await filterColumn(tester, 'Stammkraft', 'Petra Kaiser');
 
           expect(find.text('Renate Lange'), findsNothing);
           expect(find.text('abends'), findsNothing);

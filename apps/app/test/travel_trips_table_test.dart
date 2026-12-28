@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
-import 'package:nahbar/filter_bar.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/nahbar_table.dart';
 import 'package:nahbar/screens/travel.dart';
@@ -98,19 +97,7 @@ void main() {
         WidgetTester tester,
         String label,
         String option,
-      ) async {
-        await openTableFilters(tester, table: table);
-        final filter = inTable(
-          find.byWidgetPredicate(
-            (w) => w is FilterDropdown && w.label == label,
-          ),
-        );
-        await reveal(tester, filter);
-        await tester.tap(filter);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(option).last);
-        await tester.pumpAndSettle();
-      }
+      ) => filterColumn(tester, label, option, table: table);
 
       testWidgets('sums the month in the summary row', (tester) async {
         await pumpTrips(tester);

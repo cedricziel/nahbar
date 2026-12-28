@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'buttons.dart';
 import 'models.dart';
 import 'search_select.dart';
+import 'text_match.dart';
 import 'theme.dart';
 import 'two_weeks_model.dart';
 
@@ -289,13 +292,37 @@ class FilterDropdown extends StatelessWidget {
 /// Free-text filter of a filter row, built like the other filter controls:
 /// label in the border, [AppControlHeight.filter] tall, icon at the end. The
 /// search shortcuts of `PaletteHost` focus it through [focusOnPage].
+/// [FilterSearchField.column] filters one table column and leaves the
+/// shortcuts to the search of the page.
 class FilterSearchField extends StatefulWidget {
   const FilterSearchField({
     super.key,
     required this.hint,
     required this.onChanged,
     this.width = filterFieldWidth,
-  });
+  }) : label = 'Suche',
+       value = null,
+       autofocus = false,
+       onSubmitted = null;
+
+  const FilterSearchField.column({
+    super.key,
+    required this.label,
+    required String this.value,
+    required this.onChanged,
+    this.width = filterFieldWidth,
+    this.autofocus = false,
+    this.onSubmitted,
+  }) : hint = 'enthält …';
+
+  final String label;
+
+  /// The text the owner holds; null leaves the text to the field.
+  final String? value;
+
+  /// Takes the focus once it appears, even inside an open menu.
+  final bool autofocus;
+  final VoidCallback? onSubmitted;
 
   /// What the search covers, e.g. „Name oder Ort“.
   final String hint;
@@ -317,13 +344,25 @@ class FilterSearchField extends StatefulWidget {
 }
 
 class _FilterSearchFieldState extends State<FilterSearchField> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.value);
   final _focus = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    FilterSearchField._mounted.add(this);
+    if (widget.value == null) FilterSearchField._mounted.add(this);
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusAndSelect();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(FilterSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final value = widget.value;
+    if (value != null && value != _controller.text) _controller.text = value;
   }
 
   @override
@@ -362,10 +401,14 @@ class _FilterSearchFieldState extends State<FilterSearchField> {
       controller: _controller,
       focusNode: _focus,
       onChanged: widget.onChanged,
+      onSubmitted: switch (widget.onSubmitted) {
+        final submit? => (_) => submit(),
+        null => null,
+      },
       style: context.filterControlStyle,
       textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
-        labelText: 'Suche',
+        labelText: widget.label,
         floatingLabelBehavior: FloatingLabelBehavior.always,
         hintText: widget.hint,
         hintStyle: context.filterControlStyle.copyWith(
@@ -386,6 +429,142 @@ class _FilterSearchFieldState extends State<FilterSearchField> {
       ),
     ),
   );
+}
+
+/// The filter of one table column, opened from an icon in its heading. Without
+/// [options] it takes free text; more than five options get a search field.
+/// A null [value] means "all"; the empty string is a value like any other.
+class ColumnFilterButton extends StatefulWidget {
+  const ColumnFilterButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.options,
+  });
+
+  final String label;
+  final String? value;
+  final Map<String, String>? options;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<ColumnFilterButton> createState() => _ColumnFilterButtonState();
+}
+
+class _ColumnFilterButtonState extends State<ColumnFilterButton> {
+  static const _width = 260.0;
+  static const _itemHeight = AppControlHeight.filter;
+  static const _visibleItems = 7;
+
+  final _menu = MenuController();
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.value != null;
+    return MenuAnchor(
+      controller: _menu,
+      onOpen: () => setState(() => _query = ''),
+      menuChildren: [
+        SizedBox(
+          width: _width,
+          child: switch (widget.options) {
+            null => _textField(),
+            final options => _optionList(options),
+          },
+        ),
+      ],
+      builder: (context, menu, _) => AppIconButton.toggle(
+        icon: active ? Icons.filter_alt : Icons.filter_alt_outlined,
+        tooltip: '${widget.label} filtern',
+        selected: active,
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      ),
+    );
+  }
+
+  Widget _textField() => Padding(
+    padding: const EdgeInsets.all(AppSpacing.md),
+    child: FilterSearchField.column(
+      label: widget.label,
+      value: widget.value ?? '',
+      onChanged: (text) => widget.onChanged(text.trim().isEmpty ? null : text),
+      autofocus: true,
+      onSubmitted: _menu.close,
+    ),
+  );
+
+  Widget _optionList(Map<String, String> options) {
+    final query = _query.trim();
+    final items = <({String? value, String label})>[
+      if (query.isEmpty) (value: null, label: 'Alle'),
+      for (final MapEntry(:key, :value) in options.entries)
+        if (query.isEmpty || containsText(value, query))
+          (value: key, label: value),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (options.length > 5)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: FilterSearchField.column(
+              label: widget.label,
+              value: _query,
+              onChanged: (text) => setState(() => _query = text),
+              width: _width,
+              autofocus: true,
+            ),
+          ),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text('Keine Treffer', style: context.smallText),
+          )
+        else
+          SizedBox(
+            width: _width,
+            height: _itemHeight * math.min(items.length, _visibleItems),
+            child: ListView.builder(
+              // The menu around it already scrolls the primary controller.
+              primary: false,
+              padding: EdgeInsets.zero,
+              itemExtent: _itemHeight,
+              itemCount: items.length,
+              itemBuilder: (context, index) => _option(items[index]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _option(({String? value, String label}) option) {
+    final selected = option.value == widget.value;
+    return Semantics(
+      selected: selected,
+      child: MenuItemButton(
+        // Hovering an option must not take the focus from the search field.
+        requestFocusOnHover: false,
+        trailingIcon: selected
+            ? Icon(
+                Icons.check,
+                size: AppIconSize.sm,
+                color: context.colors.teal,
+              )
+            : null,
+        onPressed: () => widget.onChanged(option.value),
+        child: SizedBox(
+          width: _width - 72,
+          child: Text(
+            option.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class FilterSearchSelect extends StatelessWidget {

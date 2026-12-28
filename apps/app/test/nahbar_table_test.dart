@@ -72,18 +72,8 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
 
       await tap(find.text('Ersten Eintrag ausblenden'));
-      await openTableFilters(tester);
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(SearchSelect<String>),
-          matching: find.byType(TextField),
-        ),
-        'Gruppe A',
-      );
-      await tester.pumpAndSettle();
-      await tap(find.widgetWithText(MenuItemButton, 'Gruppe A'));
-      await tap(find.byType(FilterDropdown));
-      await tap(find.text('Offen').last);
+      await filterColumn(tester, 'Gruppe', 'Gruppe A');
+      await filterColumn(tester, 'Status', 'Offen');
 
       expect(find.text('Gesamt: 3'), findsOneWidget);
       expect(find.text('Summe: 70'), findsOneWidget);
@@ -240,10 +230,13 @@ void main() {
       expect(find.byType(FilterDropdown), findsOneWidget);
     });
 
-    testWidgets('never fold on a wide table', (tester) async {
+    testWidgets('stand in the column headings of a wide table', (tester) async {
       await _pump(tester, 1280, rows: rows);
       expect(button, findsNothing);
-      expect(find.byType(FilterDropdown), findsOneWidget);
+      expect(find.byType(FilterDropdown), findsNothing);
+      expect(find.byTooltip('Gruppe filtern'), findsOneWidget);
+      expect(find.byTooltip('Status filtern'), findsOneWidget);
+      expect(find.byTooltip('Betrag filtern'), findsNothing);
     });
   });
 }

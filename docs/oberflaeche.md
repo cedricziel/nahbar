@@ -66,6 +66,11 @@ und Status.
 
 - Definiere Darstellung, Vergleich und Filterwerte mit `NahbarTableColumn<T>`.
   `pageFilter` kombiniert die Seitensuche mit den Spaltenfiltern.
+- Mit `filterMatch` filtert eine Spalte nach eingegebenem Text. Nutze
+  `containsText`, für Telefonnummern `containsPhone`: „+49 170 1234567“ findet
+  auch „0170/123 45 67“.
+- Auf breiten Bildschirmen öffnet ein Filtersymbol in der Überschrift den
+  Filter der Spalte. Aktive Filter stehen als Chips über der Tabelle.
 - Auf schmalen Bildschirmen bleiben die `pageFilters` (Suche, Zeitraum, Team)
   sichtbar. Sobald `NahbarTable` ihre Zeilen als Karten zeigt und die Filter
   nicht in eine Zeile passen, klappt sie die Spaltenfilter hinter die
