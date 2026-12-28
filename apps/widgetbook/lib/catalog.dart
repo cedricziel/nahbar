@@ -101,6 +101,7 @@ final List<WidgetbookNode> catalog = [
     utilizationViewSwitch(),
     filterPanel(),
     filterDropdown(),
+    filterSearchField(),
     filterSearchSelect(),
   ]),
   home('form_dialog.dart', [formDialog()]),
