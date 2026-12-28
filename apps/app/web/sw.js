@@ -6,6 +6,9 @@
 // The web image names the cache after the build (deploy/hive/version-web.sh),
 // so an offline start never mixes files of two builds.
 const CACHE = 'nahbar-app';
+// Fallback fonts carry their version in their names, so they are kept across
+// builds: emoji already seen still show offline after a deployment.
+const FONTS = 'nahbar-fonts';
 // Keep in step with the proxied locations in deploy/hive/nginx.conf.
 const NETWORK_ONLY = /^\/(api|mcp|oauth|healthz|readyz|\.well-known)(\/|$)/;
 
@@ -18,7 +21,10 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name.startsWith('nahbar-') && name !== CACHE)
+            .filter(
+              (name) =>
+                name.startsWith('nahbar-') && name !== CACHE && name !== FONTS,
+            )
             .map((name) => caches.delete(name)),
         ),
       )
@@ -30,13 +36,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type !== 'cache') return;
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      Promise.all(
-        event.data.urls.filter(cacheable).map(async (url) => {
-          if (await cache.match(url)) return;
-          await cache.add(url).catch(() => {});
-        }),
-      ),
+    Promise.all(
+      event.data.urls.filter(cacheable).map(async (url) => {
+        const cache = await caches.open(cacheName(url));
+        if (await cache.match(url)) return;
+        await cache.add(url).catch(() => {});
+      }),
     ),
   );
 });
@@ -44,10 +49,10 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || !cacheable(request.url)) return;
-  const immutable = new URL(request.url).pathname.startsWith('/v/');
-  event.respondWith(
-    immutable ? cacheFirst(event, request) : networkFirst(event, request),
-  );
+  const name = cacheName(request.url);
+  const immutable =
+    name === FONTS || new URL(request.url).pathname.startsWith('/v/');
+  event.respondWith((immutable ? cacheFirst : networkFirst)(event, request, name));
 });
 
 function cacheable(href) {
@@ -55,14 +60,19 @@ function cacheable(href) {
   return url.origin === self.location.origin && !NETWORK_ONLY.test(url.pathname);
 }
 
-// Files under /v/<content hash>/ never change, so a cached copy is current.
-async function cacheFirst(event, request) {
-  const cached = await caches.match(request, { cacheName: CACHE });
-  return cached ?? networkFirst(event, request);
+function cacheName(href) {
+  return new URL(href).pathname.startsWith('/fallback-fonts/') ? FONTS : CACHE;
 }
 
-async function networkFirst(event, request) {
-  const cache = await caches.open(CACHE);
+// Files under /v/<content hash>/ and the fallback fonts never change, so a
+// cached copy is current.
+async function cacheFirst(event, request, name) {
+  const cached = await caches.match(request, { cacheName: name });
+  return cached ?? networkFirst(event, request, name);
+}
+
+async function networkFirst(event, request, name) {
+  const cache = await caches.open(name);
   try {
     const response = await fetch(request);
     if (response.ok) event.waitUntil(cache.put(request, response.clone()));

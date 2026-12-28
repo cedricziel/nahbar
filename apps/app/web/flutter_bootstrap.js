@@ -6,9 +6,12 @@
 // the files are loaded from where `flutter build web` put them.
 const BUILD_DIR = "";
 
-// Keep the engine from loading fallback fonts from a third-party server: the app
-// bundles Roboto, and a glyph it lacks renders as a box instead of leaking the
-// user's IP address to a third party.
+// Keep the engine from loading fallback fonts from a third-party server, which
+// would get the user's IP address. It asks this origin instead, when a text
+// needs a glyph the bundled fonts lack. Only the emoji fonts are there
+// (fallback-fonts/, checked by tool/emoji_fonts.sh); any other missing glyph
+// renders as a box. The address is relative to <base href>, not to BUILD_DIR:
+// the fonts carry their version in their names and stay put across builds.
 _flutter.loader.load({
   config: {
     entrypointBaseUrl: BUILD_DIR,

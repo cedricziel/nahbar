@@ -11,7 +11,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 fake_build() {
-  mkdir -p "$1/canvaskit" "$1/assets/fonts" "$1/icons"
+  mkdir -p "$1/canvaskit" "$1/assets/fonts" "$1/icons" "$1/fallback-fonts/emoji"
+  echo emoji >"$1/fallback-fonts/emoji/0.woff2"
   echo "main $2" >"$1/main.dart.js"
   echo part >"$1/main.dart.js_1.part.js"
   echo wasm >"$1/canvaskit/canvaskit.wasm"
@@ -47,7 +48,7 @@ expect "other content, other hash" "$(yes_no test "$hash_c" != "$hash_a")" yes
 for f in main.dart.js main.dart.js_1.part.js canvaskit/canvaskit.wasm assets/fonts/Roboto.ttf; do
   expect "$f moved" "$(yes_no test -f "$dir/$f" -a ! -e "$work/a/$f")" yes
 done
-for f in index.html flutter_bootstrap.js sw.js icons/Icon-192.png; do
+for f in index.html flutter_bootstrap.js sw.js icons/Icon-192.png fallback-fonts/emoji/0.woff2; do
   expect "$f stays" "$(yes_no test -f "$work/a/$f")" yes
 done
 expect "bootstrap loads from v/<hash>/" "$(grep '^const BUILD_DIR' "$work/a/flutter_bootstrap.js")" \

@@ -148,7 +148,9 @@ Icons) nach `v/<Inhalts-Hash>/`. nginx liefert `v/` mit
 `no-cache`. Ein Neustart der App lädt deshalb sofort den neuen Build und mischt
 nie Dateien zweier Builds; nicht mehr ausgelieferte Builds unter `v/` antworten
 mit 404. Der Cache des Service Workers trägt denselben Hash, ein neuer Build
-löscht die Caches älterer. Eine offene App fragt das ETag von
+löscht die Caches älterer. Die Emoji-Schriften unter `fallback-fonts/` bleiben an
+ihrem Platz: Ihre Namen tragen die Schriftversion, nginx liefert sie als
+unveränderlich aus, und der Service Worker behält sie über neue Builds hinweg. Eine offene App fragt das ETag von
 `flutter_bootstrap.js` beim Start, bei der Rückkehr in den Vordergrund und alle
 15 Minuten ab und bietet „Neu laden“ an, sobald es sich ändert. Ein Deployment
 braucht dafür keinen zusätzlichen Schritt.
