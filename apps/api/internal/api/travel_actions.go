@@ -64,10 +64,11 @@ func (e actionEnv) approveTravelStatement(id string) (TravelStatement, *actionEr
 	}
 	var employeeID, status, team string
 	var periodStart time.Time
+	var supplement bool
 	if err := e.Q.QueryRow(e.Ctx, `
-		SELECT ts.employee_id::text, ts.status, e.team, ts.period_start FROM travel_statements ts
+		SELECT ts.employee_id::text, ts.status, e.team, ts.period_start, ts.supplement FROM travel_statements ts
 		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team, &periodStart); err != nil {
+		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team, &periodStart, &supplement); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	if !canManageTeam(c, "fahrtkostenabrechnungen.freigeben", team, employeeID) {
@@ -82,7 +83,11 @@ func (e actionEnv) approveTravelStatement(id string) (TravelStatement, *actionEr
 		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not approve travel statement")
 	}
 	e.audit("approve", "travel_statement", id, map[string]any{"status": "submitted"}, map[string]any{"status": "approved"})
-	text := fmt.Sprintf("Deine Fahrtkostenabrechnung %s ist genehmigt und wartet auf deine Unterschrift.", germanMonth(periodStart))
+	month := germanMonth(periodStart)
+	if supplement {
+		month += " (Nachtrag)"
+	}
+	text := fmt.Sprintf("Deine Fahrtkostenabrechnung %s ist genehmigt und wartet auf deine Unterschrift.", month)
 	if err := e.notifyEmployee(employeeID, noticeTravelStatementApproved, text, ""); err != nil {
 		return TravelStatement{}, refuse(http.StatusInternalServerError, "could not notify the employee")
 	}

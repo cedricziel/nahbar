@@ -4,7 +4,7 @@
 
 - [x] 1.1 Fahrt vom Typ „Einkauf“ am Einsatz, die die automatische Fahrtenkette nicht ersetzt; Verifikation: Story-Tests der Capability `einkaufsfahrten`
 - [x] 1.2 Fahrt in Monatsabrechnung, PDF, CSV und Lohnexport; Verifikation: Story-Test zu „Erstattung an die Kraft“
-- [ ] 1.3 Nachtragsabrechnung für Fahrten, die nach dem Einreichen eintreffen; Verifikation: Story-Test „Fahrt nach der Unterschrift“
+- [x] 1.3 Nachtragsabrechnung für Fahrten, die nach dem Einreichen eintreffen; Verifikation: Story-Test „Fahrt nach der Unterschrift“
 - [x] 1.4 Keine Kilometer auf Leistungsnachweis und Rechnungen, kein Budgetverbrauch; Verifikation: Story-Test „Rechnung nach einer Einkaufsfahrt“
 
 ## 2. App
