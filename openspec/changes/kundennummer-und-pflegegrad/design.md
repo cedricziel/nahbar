@@ -1,0 +1,20 @@
+# Design
+
+## Kundennummer
+
+Je Mandant gibt es Vorsatz, Mindeststellen und die nächste Zahl. Die Vergabe geschieht in derselben Transaktion wie das Anlegen des Kunden, damit zwei gleichzeitige Anlagen nie dieselbe Nummer erhalten. Die nächste Zahl steigt nur; so bleibt eine gelöschte Nummer verbraucht.
+
+Bestehende Kunden bekommen ihre Nummer in der Migration, in der Reihenfolge ihrer Anlage. Wer die Nummern des Altsystems behalten will, importiert die Kunden mit dieser Spalte.
+
+## Pflegegradverlauf
+
+Ein Eintrag besteht aus Pflegegrad und erstem Tag. Er gilt bis zum Tag vor dem nächsten Eintrag. Der heutige Pflegegrad und „Pflegegrad seit“ ergeben sich aus dem Verlauf. Kunden ohne bekanntes Datum behalten einen Eintrag ohne Beginn.
+
+## Datenschutz
+
+- Die Kundennummer ist ein Pseudonym der Person. Bei der Anonymisierung bleibt sie nicht stehen.
+- Der Pflegegrad ist ein Gesundheitsdatum. Der Verlauf folgt den Fristen des Pflegegrads und wird mit ihm entfernt.
+
+## Deployment
+
+Kein neuer Dienst und keine neue Umgebungsvariable im Hive-Compose-Stack. Die Migration läuft wie bisher beim Start der neuen Version.
