@@ -93,6 +93,7 @@ Client clientFromJson(Json row) => Client(
   intake: ClientIntake.fromJson(row),
   hasPhoto: row['hasPhoto'] == true,
   photoVersion: row.text('photoVersion'),
+  positionStatus: PositionStatus.parse(row['positionStatus']),
 );
 
 ChoiceEntry choiceEntryFromJson(Json row) => ChoiceEntry(
@@ -352,6 +353,7 @@ Employee employeeFromJson(Json row) => Employee(
   documentReminders: [
     for (final r in row.rows('documentReminders')) documentReminderFromJson(r),
   ],
+  positionStatus: PositionStatus.parse(row['positionStatus']),
   missingProofs: [
     for (final p in row['missingProofs'] as List? ?? const []) '$p',
   ],
@@ -996,6 +998,7 @@ TenantProfile tenantProfileFromJson(Json row) => TenantProfile(
   vacationCarryoverCutoffMonth:
       row['vacationCarryoverCutoffMonth'] as int? ?? 3,
   vacationCarryoverCutoffDay: row['vacationCarryoverCutoffDay'] as int? ?? 31,
+  positionStatus: PositionStatus.parse(row['positionStatus']),
 );
 
 BillingDetails billingDetailsFromJson(Json row) => BillingDetails(

@@ -159,6 +159,72 @@ const reliefUseLabels = {
 /// in this area.
 const clientArea = 'Seniorenservice';
 
+/// Whether the position of an address is known and, if not, why.
+enum PositionStatus {
+  open(
+    'open',
+    'Position noch nicht ermittelt',
+    'Die Anschrift ist unvollständig oder wurde noch nicht gesucht.',
+  ),
+  found('found', 'Automatisch gefunden', ''),
+  manual('manual', 'Von Hand gesetzt', ''),
+  notFound(
+    'not_found',
+    'Position nicht gefunden',
+    'Die Anschrift steht nicht im Adressverzeichnis.',
+  ),
+  ambiguous(
+    'ambiguous',
+    'Position mehrdeutig',
+    'Die Anschrift kommt in der Gemeinde mehrfach vor.',
+  ),
+  outside(
+    'outside',
+    'Position außerhalb von NRW',
+    'Das Adressverzeichnis enthält nur Nordrhein-Westfalen.',
+  );
+
+  const PositionStatus(this.key, this.label, this.hint);
+
+  /// The value of the API.
+  final String key;
+  final String label;
+
+  /// Why the position is unknown; empty for a known one.
+  final String hint;
+
+  bool get known => this == found || this == manual;
+
+  /// Null for a missing or unknown value.
+  static PositionStatus? parse(Object? key) =>
+      values.where((status) => status.key == key).firstOrNull;
+}
+
+/// Whose address a position belongs to.
+enum PositionOwner {
+  client(
+    'klienten.bearbeiten',
+    'Fahrten zu dieser Adresse bleiben unvollständig.',
+  ),
+  employee(
+    'mitarbeitende.bearbeiten',
+    'Die erste und die letzte Fahrt des Tages bleiben unvollständig.',
+  ),
+  tenant(
+    'mandant.verwalten',
+    'Die erste und die letzte Fahrt des Tages bleiben bei allen '
+        'Mitarbeitenden unvollständig.',
+  );
+
+  const PositionOwner(this.permission, this.consequence);
+
+  /// The permission to set the position by hand.
+  final String permission;
+
+  /// What an unknown position does to the trips.
+  final String consequence;
+}
+
 class Client {
   Client({
     required this.id,
@@ -199,7 +265,11 @@ class Client {
     this.intake = const ClientIntake(),
     this.hasPhoto = false,
     this.photoVersion = '',
+    this.positionStatus,
   });
+
+  /// Null in the offline demo.
+  PositionStatus? positionStatus;
 
   final String id;
   final String firstName;
@@ -397,6 +467,7 @@ class Client {
     intake: intake,
     hasPhoto: hasPhoto,
     photoVersion: photoVersion,
+    positionStatus: positionStatus,
   );
 
   String get address => '$street, $zip $city';
@@ -530,9 +601,13 @@ class Employee {
     this.personnel,
     this.documentReminders = const [],
     this.missingProofs = const [],
+    this.positionStatus,
   }) : _vacationEntitlement = vacationEntitlement;
 
   final String email;
+
+  /// Null in the offline demo.
+  PositionStatus? positionStatus;
 
   /// The personnel record; null for callers without `personalakte.lesen`.
   Personnel? personnel;
@@ -1862,7 +1937,11 @@ class TenantProfile {
     this.fullTimeWeeklyHours = defaultFullTimeHours,
     this.vacationCarryoverCutoffMonth = 3,
     this.vacationCarryoverCutoffDay = 31,
+    this.positionStatus,
   });
+
+  /// Position of the office; null in the offline demo.
+  final PositionStatus? positionStatus;
 
   /// Weekly hours from which an employee without a flag counts as full time.
   final double fullTimeWeeklyHours;
@@ -1875,6 +1954,7 @@ class TenantProfile {
     double? fullTimeWeeklyHours,
     int? vacationCarryoverCutoffMonth,
     int? vacationCarryoverCutoffDay,
+    PositionStatus? positionStatus,
   }) => TenantProfile(
     name: name,
     slug: slug,
@@ -1888,6 +1968,7 @@ class TenantProfile {
         vacationCarryoverCutoffMonth ?? this.vacationCarryoverCutoffMonth,
     vacationCarryoverCutoffDay:
         vacationCarryoverCutoffDay ?? this.vacationCarryoverCutoffDay,
+    positionStatus: positionStatus ?? this.positionStatus,
   );
 
   final String name;

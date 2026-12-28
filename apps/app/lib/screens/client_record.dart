@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../access.dart';
+import '../address_position.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
 import '../budget_adjustments.dart';
@@ -127,6 +128,11 @@ class ClientRecord extends StatelessWidget {
           label: 'Anschrift',
           value: client.address,
           icon: Icons.location_on_outlined,
+        ),
+        AddressPosition(
+          owner: PositionOwner.client,
+          id: client.id,
+          status: client.positionStatus,
         ),
         InfoRow(
           label: 'Telefon',

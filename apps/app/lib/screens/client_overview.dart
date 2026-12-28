@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../access.dart';
+import '../address_position.dart';
 import '../app_state.dart';
 import '../budget_account_view.dart';
 import '../buttons.dart';
@@ -55,6 +56,12 @@ class ClientOverview extends StatelessWidget {
               client.careHints,
               title: 'Besonderheiten des Kunden',
               icon: Icons.priority_high_outlined,
+            ),
+          if (client.positionStatus?.known == false)
+            AddressPosition(
+              owner: PositionOwner.client,
+              id: client.id,
+              status: client.positionStatus,
             ),
           // The wide header shows these already.
           if (!PageHeader.recordIsWide(context, constraints.maxWidth))
