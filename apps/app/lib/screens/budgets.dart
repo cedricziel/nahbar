@@ -204,13 +204,15 @@ class _BudgetsPageState extends State<BudgetsPage> {
     final totalUsed = active.fold<int>(0, (s, c) => s + c.usedCents);
     final warnings = active.where((c) => c.budgetPercent >= 80).toList();
     final rates = _rates(active);
+    final quarter = active.map((c) => c.account.quarter).nonNulls.firstOrNull;
 
     return NahbarTable<Client>(
       columns: _columns,
       rows: active,
       title: 'Kundenbudgets',
-      subtitle:
-          'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres',
+      subtitle: quarter == null
+          ? 'Anspruch ab Leistungsbeginn · Übertrag bis 30.06. des Folgejahres'
+          : 'Anspruch je Quartal ab Leistungsbeginn · Rest ${quarter.lapseLabel}',
       minTableWidth: 1180,
       empty: EmptyState(
         icon: Icons.account_balance_wallet_outlined,
@@ -311,11 +313,15 @@ class _BudgetsPageState extends State<BudgetsPage> {
           const SizedBox(height: AppSpacing.lg),
         ],
       ),
-      footer: _footer(rates),
+      footer: _footer(rates, quarter, _respiteByLevel(active)),
     );
   }
 
-  Widget _footer(({int monthly, int respite}) rates) => LayoutBuilder(
+  Widget _footer(
+    ({int monthly, int respite}) rates,
+    BudgetQuarter? quarter,
+    String respiteByLevel,
+  ) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth > 1000;
       final rules = SectionCard(
@@ -326,17 +332,25 @@ class _BudgetsPageState extends State<BudgetsPage> {
             _RuleTile(
               icon: Icons.euro_outlined,
               title: 'Entlastungsbetrag',
-              value: '${euro(rates.monthly, precise: true)} / Monat',
-              detail: '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres',
+              value: quarter == null
+                  ? '${euro(rates.monthly, precise: true)} / Monat'
+                  : '${euro(rates.monthly * 3, precise: true)} / Quartal',
+              detail: quarter == null
+                  ? '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres'
+                  : '§ 45b SGB XI · Rest ${quarter.lapseLabel}, kein Übertrag',
               color: context.colors.teal,
             ),
             _RuleTile(
               icon: Icons.shield_outlined,
               title: 'Verhinderungspflege',
-              value: rates.respite > 0
+              value: quarter != null
+                  ? 'nach Pflegegrad'
+                  : rates.respite > 0
                   ? '${euro(rates.respite, precise: true)} / Jahr'
                   : 'ab Pflegegrad 2',
-              detail: '§ 42a SGB XI · Gemeinsamer Jahresbetrag',
+              detail: quarter == null
+                  ? '§ 42a SGB XI · Gemeinsamer Jahresbetrag'
+                  : 'Höchstbetrag je Kalenderjahr · $respiteByLevel',
               color: context.colors.violet,
             ),
             _RuleTile(
@@ -698,4 +712,18 @@ class _ReleaseButton extends StatelessWidget {
         : c.account.verhinderungYearlyCents;
   }
   return (monthly: monthly == 0 ? demoMonthlyCents : monthly, respite: respite);
+}
+
+/// The yearly Verhinderungspflege amounts of the clients' care levels, for
+/// years with a cap per care level: „PG 2: 1.100 € · PG 3: 1.650 €“.
+String _respiteByLevel(List<Client> clients) {
+  final cents = <int, int>{};
+  for (final c in clients) {
+    final yearly = c.account.verhinderungYearlyCents;
+    if (yearly > (cents[c.careLevel] ?? 0)) cents[c.careLevel] = yearly;
+  }
+  final levels = cents.keys.toList()..sort();
+  return levels.isEmpty
+      ? 'ab Pflegegrad 2'
+      : [for (final l in levels) 'PG $l: ${euro(cents[l]!)}'].join(' · ');
 }

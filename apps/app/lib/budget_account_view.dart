@@ -14,6 +14,7 @@ class BudgetAccountView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = client.account;
+    final quarter = account.quarter;
     final color = client.budgetPercent >= 80
         ? context.colors.amber
         : context.colors.teal;
@@ -43,12 +44,24 @@ class BudgetAccountView extends StatelessWidget {
         _Line(
           'Anspruch ${account.year}',
           '${euro(account.accruedCents, precise: true)} '
-              '(${euro(account.monthlyRateCents, precise: true)} je Monat)',
+              '${quarter == null ? '(${euro(account.monthlyRateCents, precise: true)} je Monat)' : 'bis Quartalsende'}',
         ),
-        _Line(
-          'Übertrag aus ${account.year - 1}',
-          euro(account.carryOverRemainingCents, precise: true),
-        ),
+        if (quarter != null)
+          _Line(
+            'Laufendes Quartal',
+            'noch ${euro(quarter.availableCents, precise: true)} '
+                'von ${euro(quarter.cents, precise: true)}, ${quarter.lapseLabel}',
+          ),
+        if (quarter != null && quarter.lapsedCents > 0)
+          _Line(
+            'Verfallen ${account.year}',
+            euro(quarter.lapsedCents, precise: true),
+          ),
+        if (quarter == null || account.carryOverRemainingCents > 0)
+          _Line(
+            'Übertrag aus ${account.year - 1}',
+            euro(account.carryOverRemainingCents, precise: true),
+          ),
         _Line(
           'Abgerechnet ${account.year}',
           euro(account.billedCents, precise: true),

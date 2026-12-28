@@ -228,6 +228,15 @@ BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
   carryOverExpiresOn: row.optionalDay('carryOverExpiresOn'),
   verhinderungYearlyCents: row.integer('verhinderungYearlyCents'),
   verhinderungAvailableCents: row.integer('verhinderungAvailableCents'),
+  quarter: switch (row['quarter']) {
+    final Json quarter => BudgetQuarter(
+      cents: quarter.integer('cents'),
+      availableCents: quarter.integer('availableCents'),
+      lapsedCents: quarter.integer('lapsedCents'),
+      expiresOn: quarter.day('expiresOn'),
+    ),
+    _ => null,
+  },
   forecast: row['forecast'] is Json
       ? _budgetForecastFromJson(row['forecast'] as Json)
       : null,

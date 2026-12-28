@@ -234,6 +234,8 @@ class Client {
   /// The client page line: "Anspruch 131,00 €/Monat, genutzt" or "kein Anspruch".
   String get reliefLabel => reliefEntitlement == 0
       ? 'kein Anspruch'
+      : account.quarter != null
+      ? 'Anspruch ${euro(reliefEntitlement * 3, precise: true)}/Quartal, $reliefUseLabel'
       : 'Anspruch ${euro(reliefEntitlement, precise: true)}/Monat, $reliefUseLabel';
 
   String get name => '$firstName $lastName';
@@ -1982,6 +1984,7 @@ class BudgetSummary {
     this.carryOverExpiresOn,
     this.verhinderungYearlyCents = 0,
     this.verhinderungAvailableCents = 0,
+    this.quarter,
     this.forecast,
   });
 
@@ -2008,6 +2011,10 @@ class BudgetSummary {
   final int verhinderungYearlyCents;
   final int verhinderungAvailableCents;
 
+  /// The current quarter in years that grant the Entlastungsbetrag per
+  /// quarter (from 2027); null in monthly years.
+  final BudgetQuarter? quarter;
+
   /// Outlook to 31 December; null for those who may not see it, for private
   /// clients and offline.
   final BudgetForecast? forecast;
@@ -2018,6 +2025,26 @@ class BudgetSummary {
       ? '${euro(carryOverRemainingCents, precise: true)} Übertrag aus ${year - 1} '
             'verfallen am ${dateDe(carryOverExpiresOn!)}'
       : null;
+}
+
+/// The Entlastungsbetrag of the current quarter; its rest lapses on
+/// [expiresOn].
+class BudgetQuarter {
+  const BudgetQuarter({
+    required this.cents,
+    required this.availableCents,
+    this.lapsedCents = 0,
+    required this.expiresOn,
+  });
+  final int cents;
+  final int availableCents;
+
+  /// What lapsed at the ends of the year's earlier quarters.
+  final int lapsedCents;
+  final DateTime expiresOn;
+
+  /// „verfällt am 31.03.2027“
+  String get lapseLabel => 'verfällt am ${dateDe(expiresOn)}';
 }
 
 /// The Entlastungsbetrag to the end of the year: what the planned visits use
