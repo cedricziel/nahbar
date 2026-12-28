@@ -117,6 +117,28 @@ func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	}
 }
 
+// The end of a frozen invoice's period is set when it is issued. A tenant that
+// shortens its period later must not leave the invoice behind without a client
+// the job would come back to.
+func TestEraseWaitsForFrozenInvoicesAfterThePeriodWasShortened(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	e.scalar(t, `UPDATE tenants SET billing_record_retention_years=10 WHERE id=$1 RETURNING id::text`, tn.id)
+	client, _, invoice := e.archivedClient(t, tn, 9)
+	e.scalar(t, `UPDATE tenants SET billing_record_retention_years=8 WHERE id=$1 RETURNING id::text`, tn.id)
+	name := func() string { return e.count(t, `SELECT first_name FROM clients WHERE id=$1`, client) }
+	documents := func() string {
+		return e.count(t, `SELECT count(*) FROM invoice_documents WHERE invoice_id=$1`, invoice)
+	}
+
+	if _, err := Erase(context.Background(), e.app, now); err != nil {
+		t.Fatal(err)
+	}
+	if name() != "Klara" || documents() != "1" {
+		t.Fatalf("client %q with %s frozen invoices, want both kept until the invoice's period ends", name(), documents())
+	}
+}
+
 func TestEraseAnonymisesArchivedEmployees(t *testing.T) {
 	e := newEnv(t)
 	tn := e.newTenant(t)

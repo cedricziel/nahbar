@@ -104,7 +104,11 @@ func retainedUntil(lastYear *int, years int, now time.Time) (*string, bool) {
 		return nil, true
 	}
 	until := fmt.Sprintf("%04d-12-31", *lastYear+years)
-	return &until, now.In(time.Local).Format(time.DateOnly) > until
+	return &until, dayPassed(until, now)
+}
+
+func dayPassed(day string, now time.Time) bool {
+	return now.In(time.Local).Format(time.DateOnly) > day
 }
 
 // Preview loads the record and works out the plan at now.
@@ -115,6 +119,7 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 		careYear, billingYear   *int
 		evidence                bool
 		planned, open           bool
+		frozenUntil             *string
 	)
 	var err error
 	zoneName := zone.Name()
@@ -128,6 +133,9 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 			          AND (v.actual_start IS NOT NULL OR v.status IN ('in_progress','completed'))),
 			       (SELECT extract(year FROM max(COALESCE(i.issued_at, i.created_at)) AT TIME ZONE '`+zoneName+`')::int
 			        FROM invoices i WHERE i.tenant_id=c.tenant_id AND i.client_id=c.id AND i.status <> 'draft'),
+			       (SELECT to_char(max(d.retain_until), 'YYYY-MM-DD') FROM invoice_documents d
+			        JOIN invoices i ON i.tenant_id=d.tenant_id AND i.id=d.invoice_id
+			        WHERE i.tenant_id=c.tenant_id AND i.client_id=c.id),
 			       EXISTS(SELECT 1 FROM visits v WHERE v.tenant_id=c.tenant_id AND v.client_id=c.id
 			                AND v.status='planned' AND v.planned_start >= $3),
 			       EXISTS(SELECT 1 FROM assignments a WHERE a.tenant_id=c.tenant_id AND a.client_id=c.id
@@ -135,7 +143,7 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 			FROM clients c JOIN tenants t ON t.id=c.tenant_id
 			WHERE c.tenant_id=$1 AND c.id::text=$2`, tenantID, id, now).
 			Scan(&p.Name, &p.ArchivedAt, &p.CareRecordsErasedAt, &p.AnonymizedAt, &careYears, &billingYears,
-				&careYear, &billingYear, &planned, &open)
+				&careYear, &billingYear, &frozenUntil, &planned, &open)
 		evidence = careYear != nil || billingYear != nil
 		p.CareRecordsUntil, p.careDue = retainedUntil(careYear, careYears, now)
 	case Employee:
@@ -171,6 +179,12 @@ func Preview(ctx context.Context, db DB, tenantID string, kind Kind, id string, 
 		return p, err
 	}
 	p.BillingRecordsUntil, p.billingDue = retainedUntil(billingYear, billingYears, now)
+	// A frozen invoice keeps the end set when it was issued. Anonymising the
+	// client before would leave it behind, since the job never comes back.
+	if frozenUntil != nil && (p.BillingRecordsUntil == nil || *frozenUntil > *p.BillingRecordsUntil) {
+		p.BillingRecordsUntil = frozenUntil
+		p.billingDue = dayPassed(*frozenUntil, now)
+	}
 	p.Mode = ModeDelete
 	if evidence {
 		p.Mode = ModeArchive
