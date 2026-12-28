@@ -42,6 +42,7 @@ var userMessages = map[string]userMessage{
 	"chat message not found":                                                {"", "Diese Nachricht gibt es nicht."},
 	"the chat message is deleted":                                           {"message_deleted", "Die Nachricht ist gelöscht."},
 	"could not save the chat reaction":                                      {"", "Die Reaktion konnte nicht gespeichert werden."},
+	"could not delete the chat message":                                     {"", "Die Nachricht konnte nicht gelöscht werden."},
 	"could not mute chat room":                                              {"", "Die Stummschaltung konnte nicht gespeichert werden."},
 	"role not found":                                                        {"", "Diese Rolle gibt es nicht."},
 	"system roles cannot be changed":                                        {"system_role", "Systemrollen lassen sich nicht ändern oder löschen."},
