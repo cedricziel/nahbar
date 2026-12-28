@@ -10,6 +10,7 @@ import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
+import '../text_match.dart';
 import 'client_dialog.dart';
 import 'client_photo_dialog.dart';
 import 'client_record.dart';
@@ -150,6 +151,7 @@ NahbarTableColumn<Client> _textColumn(
   String Function(Client) value, {
   int flex = 1,
   String? shortLabel,
+  bool Function(String value, String query) match = containsText,
 }) => NahbarTableColumn(
   id: id,
   label: label,
@@ -158,42 +160,49 @@ NahbarTableColumn<Client> _textColumn(
   cell: (context, client) =>
       EllipsisText(value(client).isEmpty ? '–' : value(client)),
   compare: (a, b) => value(a).toLowerCase().compareTo(value(b).toLowerCase()),
-  filterValue: value,
+  filterMatch: (client, query) => match(value(client), query),
 );
 
 final _clientColumns = [
   NahbarTableColumn<Client>(
     id: 'name',
     label: 'Kunde',
-    flex: 3,
+    flex: 6,
     emphasis: true,
     summary: (clients) => kunden(clients.length),
     cell: (context, client) => _clientName(context, client),
     compare: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     filterValue: (client) => client.name,
   ),
-  _textColumn('identifier', 'Kennung', (client) => client.identifier),
+  _textColumn('identifier', 'Kennung', (client) => client.identifier, flex: 3),
   NahbarTableColumn<Client>(
     id: 'care',
     label: 'Pflegegrad',
     shortLabel: 'PG',
+    flex: 2,
     cell: (context, client) => CareLevelChip(client.careLevel),
     compare: (a, b) => a.careLevel.compareTo(b.careLevel),
     filterValue: (client) => '${client.careLevel}',
     filterOptions: {for (var i = 0; i <= 5; i++) '$i': 'Pflegegrad $i'},
   ),
-  _textColumn('phone', 'Telefon', (client) => client.phone, flex: 2),
+  _textColumn(
+    'phone',
+    'Telefon',
+    (client) => client.phone,
+    flex: 4,
+    match: containsPhone,
+  ),
   _textColumn(
     'insuranceNumber',
     'Versichertennummer',
     (client) => client.insuranceNumber,
-    flex: 2,
+    flex: 4,
     shortLabel: 'Vers.-Nr.',
   ),
   NahbarTableColumn<Client>(
     id: 'payer',
     label: 'Kostenträger',
-    flex: 2,
+    flex: 4,
     cell: (context, client) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -207,6 +216,7 @@ final _clientColumns = [
   NahbarTableColumn<Client>(
     id: 'status',
     label: 'Status',
+    flex: 3,
     cell: (context, client) =>
         StatusChip(client.statusLabel, switch (client.status) {
           'active' => context.colors.green,
