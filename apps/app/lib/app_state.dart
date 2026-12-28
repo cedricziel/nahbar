@@ -3106,6 +3106,16 @@ class AppState extends ChangeNotifier implements ImportService {
     });
   }
 
+  /// The visits of [client] from [first] to [last]: asked from the server, or
+  /// those of the loaded ones offline.
+  Future<List<Visit>> visitsOfClient(
+    Client client,
+    DateTime first,
+    DateTime last,
+  ) async => connected
+      ? _api.visitsBetween(first, last, clientId: client.id)
+      : visits.where((visit) => visit.belongsTo(client)).toList();
+
   Future<void> loadNewVisits() async {
     if (!connected) return;
     await _save('visits', _api.visits, (items) {

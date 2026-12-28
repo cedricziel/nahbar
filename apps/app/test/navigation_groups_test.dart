@@ -491,7 +491,11 @@ void main() {
         'the client page links to the budget of that client at $w px',
         (tester) async {
           playRole('buero');
-          final router = await showRouter(tester, width, '/clients/c1');
+          final router = await showRouter(
+            tester,
+            width,
+            '/clients/c1?tab=budgets',
+          );
           final link = find.text('Budgetsteuerung öffnen');
           await tester.ensureVisible(link);
           await tester.tap(link);
@@ -517,7 +521,7 @@ void main() {
         (tester) async {
           play(officeWithout(module: 'abrechnung'));
           expect(mayOpen(appState.access, '/budgets'), isFalse);
-          await showRouter(tester, width, '/clients/c1');
+          await showRouter(tester, width, '/clients/c1?tab=budgets');
           expect(find.text('Budget & Leistungen'), findsOne);
           expect(find.text('Budgetsteuerung öffnen'), findsNothing);
         },

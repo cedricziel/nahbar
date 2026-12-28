@@ -257,7 +257,7 @@ const _rules = [
     'breakpoint literals',
     r'(maxWidth|\.width) *[<>]=? *\d{3,}',
     'one shared breakpoint per layout change',
-    20,
+    18,
     [],
   ),
   _Rule(
@@ -265,7 +265,7 @@ const _rules = [
     r'\bEdgeInsets\s*\.\s*all\s*\(\s*'
         '$_numericArgument',
     'an AppSpacing token from theme.dart',
-    63,
+    62,
     [],
   ),
   _Rule(

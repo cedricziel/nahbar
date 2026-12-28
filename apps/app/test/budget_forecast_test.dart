@@ -116,7 +116,11 @@ void main() {
       final original = appState;
       addTearDown(() => appState = original);
       appState = await _state(tester, 'office', _short);
-      await _pump(tester, width, const ClientDetailPage(clientId: 'c1'));
+      await _pump(
+        tester,
+        width,
+        const ClientDetailPage(clientId: 'c1', tab: 'budgets'),
+      );
 
       expect(
         find.text('Achtung: Budget voraussichtlich am 17.11.2026 ausgeschöpft'),
@@ -136,7 +140,11 @@ void main() {
       final original = appState;
       addTearDown(() => appState = original);
       appState = await _state(tester, 'office', _enough);
-      await _pump(tester, width, const ClientDetailPage(clientId: 'c1'));
+      await _pump(
+        tester,
+        width,
+        const ClientDetailPage(clientId: 'c1', tab: 'budgets'),
+      );
 
       expect(
         find.text('Prognose Jahresende: ${euro(6000, precise: true)} übrig'),

@@ -104,7 +104,11 @@ void main() {
       final original = appState;
       addTearDown(() => appState = original);
       appState = await _state(tester, 'office');
-      await _pump(tester, width, const ClientDetailPage(clientId: 'c1'));
+      await _pump(
+        tester,
+        width,
+        const ClientDetailPage(clientId: 'c1', tab: 'budgets'),
+      );
 
       expect(find.text('Jahreskonto 2026 · Entlastungsbetrag'), findsOne);
       expect(find.text('${_eur(21800)} verfügbar'), findsOne);

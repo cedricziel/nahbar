@@ -119,7 +119,7 @@ void main() {
             listenable: live.state,
             // Not const: an identical widget would not be rebuilt.
             // ignore: prefer_const_constructors
-            builder: (_, _) => ClientDetailPage(clientId: 'c1'),
+            builder: (_, _) => ClientDetailPage(clientId: 'c1', tab: 'budgets'),
           ),
         ),
       ),

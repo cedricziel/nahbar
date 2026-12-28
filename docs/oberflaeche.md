@@ -126,7 +126,7 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/betreuung` | Meine Betreuung | Kundenzugang |
 | `/dashboard` | Übersicht | `uebersicht.lesen:team` |
 | `/termine?client=` | Termine | `einsaetze.lesen:team` |
-| `/clients`, `/clients/:id` | Kundenliste, Kundendetails | `klienten.lesen:alle` |
+| `/clients`, `/clients/:id?tab=` | Kundenliste, Kundenakte. `tab` ist `uebersicht` (Vorgabe), `stammdaten`, `kontakte`, `budgets`, `dokumente` oder `verlauf`; ein unbekannter oder nicht erlaubter Reiter zeigt die Übersicht. | `klienten.lesen:alle` |
 | `/budgets?client=` | Budgetsteuerung. Mit `client` nur dieser Kunde, „Alle Kunden“ setzt zurück; eine unbekannte ID zeigt alle mit dem Hinweis „Kunde nicht gefunden“. | `klienten.lesen:alle` und Modul `abrechnung` |
 | `/employees`, `/employees/:id` | Mitarbeitendenliste und -details | `mitarbeitende.lesen:alle` |
 | `/schedule` | Dienstplan. Query `date`, `team`, `employee`, `client`, `service`, `status`. | `dienstplan.lesen` |

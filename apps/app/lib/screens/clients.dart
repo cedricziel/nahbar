@@ -1,29 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../access.dart';
 import '../api_mapping.dart';
 import '../app_state.dart';
-import '../care_slot_list.dart';
-import '../budget_account_view.dart';
-import '../budget_adjustments.dart';
 import '../buttons.dart';
 import '../csv_export.dart';
 import '../download.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
-import 'client_absences.dart';
-import 'client_addon_prices.dart';
 import 'client_dialog.dart';
-import 'client_intake_card.dart';
-import 'client_documents.dart';
 import 'client_photo_dialog.dart';
+import 'client_record.dart';
 import 'personal_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'history.dart';
 import 'import_wizard.dart';
+
+export 'client_record.dart' show PlanActualLine;
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -376,9 +370,13 @@ class ClientDetailPage extends StatelessWidget {
   const ClientDetailPage({
     super.key,
     required this.clientId,
+    this.tab,
     this.pickPhoto = pickPhotoFile,
   });
   final String clientId;
+
+  /// The open tab of the record, from the route's `tab` query.
+  final String? tab;
 
   /// How the photo dialog asks for a file; tests replace it.
   final PhotoPicker pickPhoto;
@@ -397,7 +395,6 @@ class ClientDetailPage extends StatelessWidget {
       id: client.id,
       backToList: () => context.go('/clients'),
     );
-    final clientVisits = appState.visits.where((v) => v.belongsTo(client));
     return Scaffold(
       backgroundColor: context.colors.sand,
       body: Column(
@@ -483,342 +480,14 @@ class ClientDetailPage extends StatelessWidget {
             ],
           ),
           Expanded(
-            child: HistoryTabs(
-              entity: 'client',
-              entityId: client.id,
-              overview: SingleChildScrollView(
-                padding: context.pagePadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final wide = constraints.maxWidth > 1000;
-                        final info = SectionCard(
-                          title: 'Stammdaten',
-                          child: Column(
-                            children: [
-                              CareSlotList(
-                                client: client,
-                                canEdit: _canEditCareDemand,
-                              ),
-                              InfoRow(
-                                label: 'Geburtsdatum',
-                                value: dateDe(client.birthDate),
-                                icon: Icons.cake_outlined,
-                              ),
-                              if (client.insuranceNumber.isNotEmpty)
-                                InfoRow(
-                                  label: 'Versichertennummer',
-                                  value: client.insuranceNumber,
-                                  icon: Icons.badge_outlined,
-                                ),
-                              InfoRow(
-                                label: 'Anschrift',
-                                value: client.address,
-                                icon: Icons.location_on_outlined,
-                              ),
-                              InfoRow(
-                                label: 'Telefon',
-                                value: client.phone,
-                                icon: Icons.phone_outlined,
-                              ),
-                              InfoRow(
-                                label: 'Kostenträger',
-                                value: client.payer,
-                                icon: Icons.account_balance_outlined,
-                              ),
-                              InfoRow(
-                                label: 'Abrechnung',
-                                value: client.billingMode,
-                                icon: Icons.receipt_outlined,
-                              ),
-                              if (!appState.connected)
-                                const InfoRow(
-                                  label: 'Vertragsbeginn',
-                                  value: '01.03.2025',
-                                  icon: Icons.event_outlined,
-                                ),
-                              for (final contact in client.contacts)
-                                InfoRow(
-                                  label:
-                                      '${contact.name} · ${contact.relation}',
-                                  value: [contact.phone, contact.email]
-                                      .where((text) => text.isNotEmpty)
-                                      .join(' · '),
-                                  icon: Icons.contact_phone_outlined,
-                                ),
-                              if (client.careHints.isNotEmpty)
-                                InfoRow(
-                                  label: 'Besonderheiten des Kunden',
-                                  value: client.careHints,
-                                  icon: Icons.priority_high_outlined,
-                                ),
-                              const Divider(height: 24),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  client.notes.isEmpty
-                                      ? 'Keine besonderen Hinweise hinterlegt.'
-                                      : client.notes,
-                                  style: AppText.body,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                        final budget = SectionCard(
-                          title: 'Budget & Leistungen',
-                          subtitle:
-                              'Jahreskonto ${client.account.year} · Entlastungsbetrag',
-                          action: StatusChip(
-                            '${client.budgetPercent.toStringAsFixed(0)} %',
-                            client.budgetPercent >= 80
-                                ? context.colors.amber
-                                : context.colors.teal,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              InfoRow(
-                                label: 'Entlastungsbetrag',
-                                value: client.reliefLabel,
-                                icon: Icons.volunteer_activism_outlined,
-                              ),
-                              BudgetAccountView(client),
-                              if (mayOpen(appState.access, '/budgets'))
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: AppButton.tertiary(
-                                    onPressed: () => context.go(
-                                      '/budgets?client=${client.id}',
-                                    ),
-                                    icon: Icons.account_balance_wallet_outlined,
-                                    label: 'Budgetsteuerung öffnen',
-                                  ),
-                                ),
-                              if (appState.connected)
-                                BudgetAdjustmentsSection(
-                                  state: appState,
-                                  clientId: client.id,
-                                  year: client.account.year,
-                                ),
-                              const SizedBox(height: 22),
-                              Text(
-                                'Geplante Leistungen',
-                                style: context.labelText,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              PlanActualLine(client),
-                              if (!appState.connected) ...[
-                                _ServiceLine(
-                                  name: 'Einzelbetreuung',
-                                  detail:
-                                      '${hours(client.plannedHours)} geplant · ${hours(client.actualHours)} erbracht',
-                                  amount: 7800,
-                                ),
-                                _ServiceLine(
-                                  name: 'Hauswirtschaft',
-                                  detail: '4,0 h geplant · 4,0 h erbracht',
-                                  amount: 2600,
-                                ),
-                              ],
-                            ],
-                          ),
-                        );
-                        if (!wide)
-                          return Column(
-                            children: [
-                              info,
-                              const SizedBox(height: AppSpacing.lg),
-                              budget,
-                            ],
-                          );
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: info),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: budget),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    ClientIntakeCard(client: client),
-                    const SizedBox(height: AppSpacing.lg),
-                    SectionCard(
-                      title: 'Letzte Einsätze',
-                      subtitle: 'Aus dem aktuellen Monat',
-                      action: AppButton.tertiary(
-                        onPressed: () => context.go(
-                          Uri(
-                            path: '/termine',
-                            queryParameters: {'client': client.id},
-                          ).toString(),
-                        ),
-                        label: 'Alle anzeigen',
-                      ),
-                      child: Column(
-                        children: [
-                          for (final v in clientVisits.take(4))
-                            _VisitHistory(v),
-                          if (clientVisits.isEmpty)
-                            Padding(
-                              padding: EdgeInsets.all(18),
-                              child: Text(
-                                'Noch keine Einsätze erfasst.',
-                                style: context.smallText,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (appState.connected &&
-                        appState.can('rechnungen.lesen')) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      ClientAddonPricesCard(client: client),
-                    ],
-                    if (appState.connected &&
-                        appState.can('dienstplan.bearbeiten')) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      ClientAbsencesCard(client: client),
-                    ],
-                    if (appState.can('kundendokumente.lesen')) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      ClientDocumentsCard(clientId: client.id, state: appState),
-                    ],
-                  ],
-                ),
-              ),
+            child: ClientRecord(
+              client: client,
+              tab: tab,
+              canEditCareDemand: _canEditCareDemand,
             ),
           ),
         ],
       ),
     );
   }
-}
-
-class _ServiceLine extends StatelessWidget {
-  const _ServiceLine({
-    required this.name,
-    required this.detail,
-    required this.amount,
-  });
-  final String name;
-  final String detail;
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: context.colors.tealSoft,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(
-              Icons.volunteer_activism_outlined,
-              size: 17,
-              color: context.colors.teal,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(detail, style: context.smallText),
-              ],
-            ),
-          ),
-          Text(
-            euro(amount),
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VisitHistory extends StatelessWidget {
-  const _VisitHistory(this.visit);
-  final Visit visit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              dateDe(visit.start),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              '${visit.serviceName} · ${visit.employeeName}',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ),
-          Flexible(
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 14,
-              runSpacing: AppSpacing.xs,
-              children: [
-                Text(
-                  '${timeDe(visit.start)}–${timeDe(visit.end)}',
-                  style: context.smallText,
-                ),
-                StatusChip(
-                  visit.status == 'completed'
-                      ? 'Abgeschlossen'
-                      : visit.status == 'in_progress'
-                      ? 'Läuft'
-                      : 'Geplant',
-                  visit.status == 'completed'
-                      ? context.colors.green
-                      : visit.status == 'in_progress'
-                      ? context.colors.amber
-                      : context.colors.blue,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The month's planned (Soll) and completed (Ist) hours of a client with the
-/// difference between them.
-class PlanActualLine extends StatelessWidget {
-  const PlanActualLine(this.client, {super.key});
-  final Client client;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    '${hours(client.plannedHours)} Soll · ${hours(client.actualHours)} Ist · '
-    'Abweichung ${signedHours(client.actualHours - client.plannedHours)}',
-    key: const Key('plan-actual'),
-  );
 }
