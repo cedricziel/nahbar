@@ -147,3 +147,12 @@ Webhooks, Assistent und MCP-Werkzeuge MUST Personalangaben für keine Rolle ausg
 
 - **WHEN** Matthias als Büro mit `personalakte.lesen` über einen MCP-Client Petras Mitarbeiterdaten, ihre Änderungen und einen früheren Stand abruft
 - **THEN** enthalten die Antworten keine Personalangaben, und die Änderung der IBAN erscheint nur als „IBAN geändert“
+
+### Requirement: Warnung vor der Minijob-Grenze
+
+Nahbar SHALL bei einer Kraft im Minijob den voraussichtlichen Monatsverdienst aus geplanten und geleisteten Stunden, Stundenlohn und Zulage mit der Minijob-Grenze vergleichen. Die Grenze MUST ein Betrag mit Gültigkeitsdatum sein. Überschreitet ein Einsatz oder eine Serie sie, MUST Nahbar beim Planen warnen; das Speichern MUST möglich bleiben. Wer Löhne nicht sehen darf, MUST nur die Warnung ohne Betrag sehen.
+
+#### Scenario: Warnung beim Planen
+
+- **WHEN** Nicole einer Kraft im Minijob einen Einsatz zuteilt, mit dem ihr Monatsverdienst über der Grenze läge
+- **THEN** warnt Nahbar „Minijob-Grenze überschritten“, und Nicole kann den Einsatz trotzdem speichern

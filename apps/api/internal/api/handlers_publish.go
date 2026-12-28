@@ -185,7 +185,7 @@ func (e actionEnv) substituteVisit(id string, req substituteRequest) (visitMoveR
 	}
 	e.audit("substitute", "visit", id,
 		map[string]any{"employeeId": currentID},
-		withLockNote(map[string]any{"employeeId": employeeID, "warnings": warnings}, lockNote))
+		withLockNote(map[string]any{"employeeId": employeeID, "warnings": withoutWageAmounts(warnings)}, lockNote))
 	item, refusal := e.loadVisit(id)
 	if refusal != nil {
 		return visitMoveResult{}, refusal
@@ -264,6 +264,12 @@ func (e actionEnv) visitMoveConflicts(m mover, employeeID, visitID string, start
 	week := mondayOf(day)
 	w, err := e.weekHoursWarning(employeeID, week, end.Sub(start).Hours(), visitWeekHoursSQL, visitID)
 	if err != nil {
+		return nil, nil, err
+	}
+	if w != "" {
+		warnings = append(warnings, w)
+	}
+	if w, err = e.minijobVisitWarning(employeeID, visitID, start, end); err != nil {
 		return nil, nil, err
 	}
 	if w != "" {

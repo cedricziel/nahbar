@@ -156,7 +156,7 @@ func (e actionEnv) rescheduleVisit(id string, req rescheduleRequest) (visitMoveR
 		}
 	}
 	e.audit("reschedule", "visit", id, nil, withLockNote(map[string]any{
-		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": warnings,
+		"date": req.Date, "startTime": req.StartTime, "endTime": req.EndTime, "employeeId": target, "warnings": withoutWageAmounts(warnings),
 		"resolvedUnplanned": wasUnplanned}, lockNote))
 	item, refusal := e.loadVisit(id)
 	if refusal != nil {
