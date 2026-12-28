@@ -14,15 +14,22 @@ Bisher standen Abtretung und Gültigkeit am Kunden (`clients.assignment_signed`,
 - **Dokument.** Die hochgeladene Papiererklärung bleibt ein Kundendokument der Art „Abtretung“. `POST /clients/{id}/documents?kind=abtretung&declarationId=…` ordnet sie der Erklärung zu.
 - **API.** `GET /clients/{id}/assignment-declarations` (Recht `klienten.lesen`; ein Kunde sieht nur die eigenen), `POST` auf denselben Pfad und `POST …/{declarationId}/withdrawal` mit `validUntil` (Recht `klienten.bearbeiten`).
 
+- **Genutzte Budgets** kommen aus der Kundenakte (Änderung `budgetkaskade`).
+- **Festgeschriebener Text.** `care_proofs.assignment_lines` hält die fertigen Zeilen. Der Nachweis eines Monats wird bei jedem Abruf neu erzeugt; ohne festgeschriebene Zeilen würde ein Widerruf unterschriebene Nachweise ändern. Leer heißt: Der Nachweis folgt den Stammdaten.
+- **Privatrechnung.** Der Text fehlt, weil der Kunde selbst zahlt und `leistungsnachweis-vordruck` für diese Monate keinen Bezug auf § 45b erlaubt.
+- **Ältere Apps** dürfen das Feld `assignments` bei der Monatsunterschrift weiter schicken; es wird nicht ausgewertet. Ohne `assignmentDefaults` in der Antwort fragen sie nicht mehr.
+
 ## Übernahme bestehender Daten
 
 - Jeder an die Pflegekasse abgerechnete Kunde mit „unterschrieben“ bekommt eine Papiererklärung für den Entlastungsbetrag mit denselben Daten und dem neuesten Dokument der Art „Abtretung“. Ein fehlender Beginn bleibt leer und wird nicht erfunden.
 - Privat abgerechnete Kunden bekommen keine Erklärung, weil das vorbelegte „ja“ nichts belegt.
 - Die alten Spalten bleiben mit ihrem letzten Stand stehen und werden nicht mehr geschrieben.
 
+- Unterschriebene und freigegebene Monate bekommen genau die Zeile, die bisher auf ihrem Nachweis stand, oder keine. Offene Monate folgen den Stammdaten.
+
 ## Deployment
 
-Migration 094 legt eine Tabelle und eine Funktion an und schreibt keine bestehende Tabelle um. Keine neue Umgebungsvariable; der Hive-Compose-Stack bleibt unverändert. Ein Rückbau auf das vorige Image liest wieder die alten Spalten; seither erfasste Änderungen fehlen dort.
+Migration 094 legt eine Tabelle und eine Funktion an, Migration 095 ergänzt Spalten. Keine neue Umgebungsvariable; der Hive-Compose-Stack bleibt unverändert. Ein Rückbau auf das vorige Image liest wieder die alten Spalten; seither erfasste Änderungen fehlen dort.
 
 ## Datenschutz und Aufbewahrung
 

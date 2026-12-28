@@ -197,15 +197,18 @@ type Client struct {
 	// ReliefInUse says whether the client uses the Entlastungsbetrag for this
 	// service; null while not recorded. ReliefEntitlementCents is the monthly
 	// entitlement today, 0 without a care level.
-	ReliefInUse            *bool      `json:"reliefInUse"`
-	ReliefEntitlementCents int        `json:"reliefEntitlementCents"`
-	Status                 string     `json:"status"`
-	StartDate              time.Time  `json:"startDate"`
-	EndDate                *time.Time `json:"endDate,omitempty"`
-	Notes                  string     `json:"notes"`
-	CareHints              string     `json:"careHints,omitempty"`
-	Contacts               []Contact  `json:"contacts"`
-	InsuranceNumber        string     `json:"insuranceNumber"`
+	ReliefInUse            *bool `json:"reliefInUse"`
+	ReliefEntitlementCents int   `json:"reliefEntitlementCents"`
+	// VerhinderungInUse and UmwandlungInUse say whether the client uses those budgets.
+	VerhinderungInUse bool       `json:"verhinderungInUse"`
+	UmwandlungInUse   bool       `json:"umwandlungInUse"`
+	Status            string     `json:"status"`
+	StartDate         time.Time  `json:"startDate"`
+	EndDate           *time.Time `json:"endDate,omitempty"`
+	Notes             string     `json:"notes"`
+	CareHints         string     `json:"careHints,omitempty"`
+	Contacts          []Contact  `json:"contacts"`
+	InsuranceNumber   string     `json:"insuranceNumber"`
 	// Identifier is the office's own free text ("Kennung"); empty for the
 	// client's own login.
 	Identifier string `json:"identifier"`

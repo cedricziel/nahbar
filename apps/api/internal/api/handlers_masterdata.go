@@ -18,7 +18,7 @@ var clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, ad.id IS NOT NULL,
-	       ad.valid_from, ad.valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
+	       ad.valid_from, ad.valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.verhinderung_in_use, c.umwandlung_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
@@ -56,6 +56,8 @@ type clientRequest struct {
 	BudgetCents             *int      `json:"budgetCents"`
 	VerhinderungBudgetCents *int      `json:"verhinderungBudgetCents"`
 	ReliefInUse             *bool     `json:"reliefInUse"`
+	VerhinderungInUse       bool      `json:"verhinderungInUse"`
+	UmwandlungInUse         bool      `json:"umwandlungInUse"`
 	Status                  string    `json:"status"`
 	StartDate               string    `json:"startDate"`
 	EndDate                 *string   `json:"endDate"`
@@ -204,16 +206,16 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse, req.Identifier,
+		req.ReliefInUse, req.VerhinderungInUse, req.UmwandlungInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, identifier, `+intakeInsertColumns+`)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, verhinderung_in_use, umwandlung_in_use, identifier, `+intakeInsertColumns+`)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,
-			$23,$24::text[]::uuid[],$25::text[]::uuid[],$26,$27,$28,
-			`+placeholders(29, 14)+`)
+			$23,$24::text[]::uuid[],$25::text[]::uuid[],$26,$27,$28,$29,$30,
+			`+placeholders(31, 14)+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
@@ -293,7 +295,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id,
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse, req.Identifier,
+		req.ReliefInUse, req.VerhinderungInUse, req.UmwandlungInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
@@ -301,8 +303,8 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			budget_cents=$14, verhinderung_budget_cents=$15, status=$16, start_date=$17, end_date=$18,
 			notes=$19, contacts=$20, insurance_number=$21,
 			substitute_wanted=$24, preferred_employee_ids=$25::text[]::uuid[], excluded_employee_ids=$26::text[]::uuid[], care_hints=$27,
-			relief_in_use=$28, identifier=$29,
-			`+intakeAssignments(30)+`
+			relief_in_use=$28, verhinderung_in_use=$29, umwandlung_in_use=$30, identifier=$31,
+			`+intakeAssignments(32)+`
 		WHERE tenant_id=$22 AND id=$23`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
@@ -344,7 +346,8 @@ func (c Client) request() clientRequest {
 		CareLevel: c.CareLevel, Street: c.Street, Zip: c.Zip, City: c.City, Lat: c.Lat, Lng: c.Lng,
 		Phone: c.Phone, Email: c.Email, BillingMode: c.BillingMode,
 		AssignmentSigned: c.AssignmentSigned, BudgetCents: c.BudgetCents,
-		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, Status: c.Status,
+		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, VerhinderungInUse: c.VerhinderungInUse,
+		UmwandlungInUse: c.UmwandlungInUse, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, CareHints: c.CareHints, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
 		Identifier:          c.Identifier,
@@ -507,7 +510,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel,
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
-		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
+		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.VerhinderungInUse, &item.UmwandlungInUse, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.Identifier, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 	}, append([]any{&item.HasPhoto, &item.PhotoVersion}, intake.scanTargets(&tasks, &healthNotes)...)...)...)

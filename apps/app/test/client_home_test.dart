@@ -3,27 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
-import 'package:nahbar/care_proof_model.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/client_home.dart';
+import 'package:nahbar/signature_dialog.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signature/signature.dart';
-
-/// Keeps the assignments the client signed with.
-class _SigningState extends AppState {
-  Assignments? signedWith;
-
-  @override
-  Future<CareProof> signOwnMonth(
-    DateTime month,
-    String signatureData, {
-    Assignments? assignments,
-  }) {
-    signedWith = assignments;
-    return super.signOwnMonth(month, signatureData, assignments: assignments);
-  }
-}
 
 void playClient() => appState.openDemo(
   name: 'Anna Berger',
@@ -175,6 +160,7 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        // Story: abtretung-bei-unterschrift: Keine Auswahl beim Unterschreiben
         testWidgets('the month is signed as a whole', (tester) async {
           await open(tester, [false, false]);
           final month = monthDe(DateTime.now());
@@ -184,51 +170,13 @@ void main() {
           expect(find.text('0 von 2 Einsätzen unterschrieben'), findsOne);
           await tester.tap(find.text('Monat unterschreiben'));
           await tester.pumpAndSettle();
+          expect(find.byType(SignatureDialog), findsOne);
+          expect(find.byType(Checkbox), findsNothing);
+          expect(find.textContaining('Abtretung'), findsNothing);
           await signOnThePad(tester);
 
           expect(find.text('Unterschrieben'), findsOne);
           expect(find.text('Monat unterschreiben'), findsNothing);
-          expect(tester.takeException(), isNull);
-        });
-
-        // Story: abtretung-bei-unterschrift: Auswahl im Unterschriftsdialog
-        testWidgets('the client changes the preselected assignments', (
-          tester,
-        ) async {
-          final state = _SigningState();
-          appState = state;
-          await open(tester, [false]);
-          final anna = state.clients.firstWhere((c) => c.name == 'Anna Berger');
-          await state.setAssignmentDefaults(
-            anna,
-            entlastung: true,
-            verhinderung: false,
-          );
-          await tester.pumpWidget(const SizedBox());
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: buildNahbarTheme(),
-              home: const ClientHomePage(),
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          await tester.tap(find.text('Monat unterschreiben'));
-          await tester.pumpAndSettle();
-          bool? checked(String label) => tester
-              .widget<CheckboxListTile>(
-                find.widgetWithText(CheckboxListTile, label),
-              )
-              .value;
-          expect(checked('Abtretung Entlastungsleistung (§ 45b)'), isTrue);
-          expect(checked('Abtretung Verhinderungspflege'), isFalse);
-
-          await tester.tap(find.text('Abtretung Entlastungsleistung (§ 45b)'));
-          await tester.tap(find.text('Abtretung Verhinderungspflege'));
-          await tester.pump();
-          await signOnThePad(tester);
-
-          expect(state.signedWith, (entlastung: false, verhinderung: true));
           expect(tester.takeException(), isNull);
         });
 

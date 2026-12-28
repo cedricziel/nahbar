@@ -425,30 +425,26 @@ func TestMonatsblattNotesTheMonthSignature(t *testing.T) {
 	}
 }
 
-// Story: abtretung-bei-unterschrift: Nur Gewähltes wird gedruckt
-func TestMonatsblattNamesOnlyTheChosenAssignments(t *testing.T) {
-	for _, c := range []struct {
-		assigned []string
-		want     string
-	}{
-		{nil, ""},
-		{[]string{AssignmentEntlastung}, "Abtretung: Entlastungsbetrag (§ 45b SGB XI)"},
-		{[]string{AssignmentVerhinderung}, "Abtretung: Verhinderungspflege (§ 39 SGB XI)"},
-		{[]string{AssignmentEntlastung, AssignmentVerhinderung},
-			"Abtretung: Entlastungsbetrag (§ 45b SGB XI), Verhinderungspflege (§ 39 SGB XI)"},
-	} {
-		proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
-		proof.MonthSignedOn = time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
-		proof.Assignments = c.assigned
-		out, _ := render(t, proof, p)
+// The longest texts, one per budget, wrap within the sheet and stay on it.
+func TestMonatsblattPrintsTheAssignmentsInFull(t *testing.T) {
+	proof, p := march(t, marchVisit(3, "09:00", "10:30", 90, "Petra Sommer"))
+	proof.MonthSignedOn = time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	firm := strings.Repeat("Tag in Gemeinschaft ", 6) + "GmbH"
+	for _, paragraph := range []string{"§ 45b", "§ 39", "§ 45a"} {
+		proof.Assignments = append(proof.Assignments, "Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach "+
+			paragraph+" SGB XI für den o. g. Zeitraum an die "+firm+" zu zahlen.")
+	}
+	out, sh := render(t, proof, p)
 
-		text, got := pdftest.Text(out), ""
-		if i := strings.Index(text, "Abtretung"); i >= 0 {
-			got, _, _ = strings.Cut(text[i:], "\n")
+	text := strings.Join(strings.Fields(pdftest.Text(out)), " ")
+	for _, line := range proof.Assignments {
+		if !strings.Contains(text, strings.Join(strings.Fields(line), " ")) {
+			t.Errorf("no %q\n%s", line, text)
 		}
-		if got != c.want {
-			t.Errorf("assignments %v print %q, want %q", c.assigned, got, c.want)
-		}
+	}
+	// 4 mm to the totals, 6 mm to the first note, then the signature and two lines each.
+	if end := sh.bottom() + 4 + 6 + 7*4.2; end > 210-5 {
+		t.Errorf("the notes end at %.1f mm of 210", end)
 	}
 }
 

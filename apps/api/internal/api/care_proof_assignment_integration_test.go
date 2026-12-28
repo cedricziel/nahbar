@@ -6,206 +6,154 @@ import (
 	"time"
 )
 
-// openspec change "abtretung-bei-unterschrift": the assignments a client
-// chooses with the signature under the month, and their preselection.
+// openspec change "abtretung-bei-unterschrift": the assignments a service
+// proof carries, taken from the client's declarations.
 
-func assignments(entlastung, verhinderung bool) map[string]any {
-	return map[string]any{"entlastung": entlastung, "verhinderung": verhinderung}
+func signMonthBody(month time.Time) map[string]any {
+	return map[string]any{"month": monthKey(month), "signatureData": testSignature}
 }
 
-func signMonthBody(month time.Time, choice any) map[string]any {
-	body := map[string]any{"month": monthKey(month), "signatureData": testSignature}
-	if choice != nil {
-		body["assignments"] = choice
-	}
-	return body
+type proofTextFx struct {
+	tenantFx
+	month time.Time
+	path  string // of the client
 }
 
-func wantAssignments(t *testing.T, what string, got any, entlastung, verhinderung bool) {
+// proofText is a tenant called "T.i.G. Tag in Gemeinschaft GmbH" whose client
+// has an unsigned visit in the month.
+func (e *itEnv) proofText(t *testing.T) proofTextFx {
 	t.Helper()
-	m, ok := got.(map[string]any)
-	if !ok || m["entlastung"] != entlastung || m["verhinderung"] != verhinderung {
-		t.Fatalf("%s = %v, want entlastung %v, verhinderung %v", what, got, entlastung, verhinderung)
-	}
+	fx := proofTextFx{tenantFx: e.newTenant(t), month: careMonth()}
+	fx.path = "/api/v1/clients/" + fx.ClientID
+	e.exec(t, `UPDATE tenants SET name='T.i.G. Tag in Gemeinschaft GmbH' WHERE id=$1`, fx.ID)
+	e.addUnsignedVisit(t, fx.tenantFx, fx.ClientID, fx.month, 3)
+	return fx
 }
 
-// Story: abtretung-bei-unterschrift: Vorauswahl aus der Abtretungserklärung
-func TestAssignmentPreselectionFollowsTheDeclaration(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
-	day := func(offset int) string { return month.AddDate(0, 0, offset).Format(dayLayout) }
-	nextMonth := month.AddDate(0, 1, 0).Format(dayLayout)
-
-	for name, c := range map[string]struct {
-		signed      bool
-		from, until any
-		want        bool
-	}{
-		"no declaration":                      {false, nil, nil, false},
-		"signed without dates":                {true, nil, nil, true},
-		"ended the day before the month":      {true, nil, day(-1), false},
-		"ends on the first day of the month":  {true, nil, day(0), true},
-		"starts within the month":             {true, day(9), nil, true},
-		"starts on the first of the next one": {true, nextMonth, nil, false},
-	} {
-		e.declareAssignment(t, fx.ClientID, budgetEntlastung, c.from, c.until)
-		if !c.signed {
-			e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1`, fx.ClientID)
+// assigned names the paragraphs whose assignment the proof of the month prints.
+func (e *itEnv) assigned(t *testing.T, fx proofTextFx) string {
+	t.Helper()
+	text := strings.Join(strings.Fields(e.pdfText(t, fx.path+"/proof.pdf?month="+monthKey(fx.month), fx.Tokens["office"])), " ")
+	var found []string
+	for _, paragraph := range []string{"§ 45b", "§ 39", "§ 45a"} {
+		want := "Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach " + paragraph +
+			" SGB XI für den o. g. Zeitraum an die T.i.G. Tag in Gemeinschaft GmbH zu zahlen."
+		if n := strings.Count(text, want); n > 0 {
+			found = append(found, strings.Repeat("!", n-1)+paragraph)
 		}
-		wantAssignments(t, name, e.careProof(t, fx.Tokens["client"], fx.ClientID, month)["assignmentDefaults"], c.want, false)
+	}
+	if n := strings.Count(text, "Ich beauftrage"); n != len(found) {
+		t.Fatalf("%d assignments, %d as worded\n%s", n, len(found), text)
+	}
+	return strings.Join(found, ", ")
+}
+
+func (e *itEnv) wantAssigned(t *testing.T, fx proofTextFx, what, want string) {
+	t.Helper()
+	if got := e.assigned(t, fx); got != want {
+		t.Errorf("%s: proof assigns %q, want %q", what, got, want)
 	}
 }
 
-// Story: abtretung-bei-unterschrift: Verwaltung setzt die Voreinstellung
-func TestOfficeSetsTheAssignmentPreselection(t *testing.T) {
+// Story: abtretung-bei-unterschrift: Text aus den Stammdaten
+// Story: abtretung-bei-unterschrift: Keine Erklärung hinterlegt
+// Story: abtretung-bei-unterschrift: Kein Text bei Privatrechnung
+// Story: budgetkaskade: Genutzte Budgets festhalten
+func TestProofCarriesTheAssignmentOfEachUsedBudget(t *testing.T) {
 	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
+	fx := e.proofText(t)
 	office := fx.Tokens["office"]
-	path := "/api/v1/clients/" + fx.ClientID + "/assignment-defaults"
+	e.wantAssigned(t, fx, "only § 45b declared", "§ 45b")
 
-	for _, role := range []string{"client", "field", "teamlead"} {
-		e.expect(t, 403, "PUT", path, fx.Tokens[role], assignments(false, true))
-	}
-	e.expect(t, 400, "PUT", path, office, map[string]any{})
+	e.declareAssignment(t, fx.ClientID, budgetVerhinderung, "2020-01-01", nil)
+	e.declareAssignment(t, fx.ClientID, budgetUmwandlung, "2020-01-01", nil)
+	e.wantAssigned(t, fx, "declared but not used", "§ 45b")
 
-	// Setting one leaves the other on what it follows.
-	e.expect(t, 200, "PUT", path, office, map[string]any{"verhinderung": true})
-	wantAssignments(t, "after setting Verhinderungspflege", e.careProof(t, office, fx.ClientID, month)["assignmentDefaults"], true, true)
-	if got := e.scalar(t, `SELECT (assignment_default_entlastung IS NULL)::text FROM clients WHERE id=$1`, fx.ClientID); got != "true" {
-		t.Fatal("setting Verhinderungspflege fixed the preselection for § 45b")
+	out := e.expect(t, 200, "PUT", fx.path, office, map[string]any{"verhinderungInUse": true})
+	if out["verhinderungInUse"] != true || out["umwandlungInUse"] != false {
+		t.Fatalf("budgets in use: %v, %v", out["verhinderungInUse"], out["umwandlungInUse"])
 	}
+	e.wantAssigned(t, fx, "§ 39 in use", "§ 45b, § 39")
 
-	saved := e.expect(t, 200, "PUT", path, office, assignments(false, true))
-	wantAssignments(t, "answer", saved, false, true)
-	wantAssignments(t, "the client's preselection", e.careProof(t, fx.Tokens["client"], fx.ClientID, month)["assignmentDefaults"], false, true)
-	if got := e.scalar(t, `SELECT count(*)::text FROM assignment_declarations WHERE client_id=$1`, fx.ClientID); got != "1" {
-		t.Fatal("the preselection changed the declaration billing relies on")
-	}
-	if got := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND entity='client' AND entity_id=$2
-		AND action='assignment_defaults'`, fx.ID, fx.ClientID); got != "2" {
-		t.Fatalf("%s audit entries, want 2", got)
-	}
-
-	foreign := e.newTenant(t)
-	e.expect(t, 404, "PUT", "/api/v1/clients/"+foreign.ClientID+"/assignment-defaults", office, assignments(true, true))
-	e.exec(t, `UPDATE clients SET archived_at=now() WHERE id=$1`, fx.ClientID)
-	e.expect(t, 409, "PUT", path, office, assignments(true, true))
-}
-
-// Story: abtretung-bei-unterschrift: Kundin ändert die Auswahl beim Unterschreiben
-func TestTheChoiceIsStoredWithTheMonthSignature(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
-	client, office := fx.Tokens["client"], fx.Tokens["office"]
-	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
-	path := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
-
-	e.expect(t, 400, "POST", path, client, signMonthBody(month, map[string]any{"entlastung": true}))
-	if got := e.careProof(t, client, fx.ClientID, month); got["signedAt"] != nil || got["assignments"] != nil {
-		t.Fatalf("half a choice was signed: %v", got)
-	}
-
-	signed := e.expect(t, 200, "POST", path, client, signMonthBody(month, assignments(false, true)))
-	wantAssignments(t, "signed choice", signed["assignments"], false, true)
-
-	// A later change of the preselection leaves the signed choice alone.
-	e.expect(t, 200, "PUT", "/api/v1/clients/"+fx.ClientID+"/assignment-defaults", office, assignments(true, false))
-	wantAssignments(t, "choice after a new preselection", e.careProof(t, office, fx.ClientID, month)["assignments"], false, true)
-
-	id := e.scalar(t, `SELECT id::text FROM care_proofs WHERE tenant_id=$1`, fx.ID)
-	changes := e.changes(t, fx.ID, "care_proof", id)
-	if len(changes) == 0 || changes[0].After["assignment_entlastung"] != false || changes[0].After["assignment_verhinderung"] != true {
-		t.Fatalf("change history lacks the choice: %v", changes)
-	}
-	if got := e.scalar(t, `SELECT (after->'assignments')::text FROM audit_log WHERE tenant_id=$1 AND action='sign_month'`, fx.ID); got != `{"entlastung": false, "verhinderung": true}` {
-		t.Fatalf("audit entry of the signature holds %s", got)
-	}
-
-	e.exec(t, `UPDATE care_proofs SET locked_at=now() WHERE id=$1`, id)
-	e.expect(t, 409, "POST", path, client, signMonthBody(month, assignments(true, true)))
-	wantAssignments(t, "choice in a locked month", e.careProof(t, office, fx.ClientID, month)["assignments"], false, true)
-}
-
-// Story: abtretung-bei-unterschrift: Ältere App fragt nicht
-func TestASignatureWithoutAChoiceMeansNotAsked(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
-	client := fx.Tokens["client"]
-	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
-	path := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
-
-	signed := e.expect(t, 200, "POST", path, client, signMonthBody(month, nil))
-	if signed["status"] != "freigegeben" || signed["assignments"] != nil {
-		t.Fatalf("signature without a choice: %v", signed)
-	}
-	if got := e.scalar(t, `SELECT num_nulls(assignment_entlastung, assignment_verhinderung)::text FROM care_proofs WHERE tenant_id=$1`, fx.ID); got != "2" {
-		t.Fatalf("%s of 2 columns are empty: not asked must differ from no", got)
-	}
-
-	// The choice belongs to its signature: a new one without a choice drops it.
-	e.expect(t, 200, "POST", path, client, signMonthBody(month, assignments(true, true)))
-	again := e.expect(t, 200, "POST", path, client, signMonthBody(month, nil))
-	if again["assignments"] != nil {
-		t.Fatalf("a new signature kept the choice of the old one: %v", again)
-	}
-}
-
-// Story: abtretung-bei-unterschrift: Gewählte Abtretung auf dem Nachweis
-func TestProofPrintsTheAssignmentsChosenWithTheSignature(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
-	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
-	pdfPath := "/api/v1/clients/" + fx.ClientID + "/proof.pdf?month=" + monthKey(month)
-	sign := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
-	e.exec(t, `UPDATE clients SET assignment_default_verhinderung=true WHERE id=$1`, fx.ClientID)
-
-	if text := e.pdfText(t, pdfPath, fx.Tokens["office"]); strings.Contains(text, "Abtretung") {
-		t.Fatalf("an unsigned proof names an assignment\n%s", text)
-	}
-	e.expect(t, 200, "POST", sign, fx.Tokens["client"], signMonthBody(month, nil))
-	if text := e.pdfText(t, pdfPath, fx.Tokens["office"]); strings.Contains(text, "Abtretung") {
-		t.Fatalf("a proof signed without the question names an assignment\n%s", text)
-	}
-	e.expect(t, 200, "POST", sign, fx.Tokens["client"], signMonthBody(month, assignments(true, false)))
-	text := e.pdfText(t, pdfPath, fx.Tokens["office"])
-	if !strings.Contains(text, "Abtretung: Entlastungsbetrag (§ 45b SGB XI)") || strings.Contains(text, "(§ 39 SGB XI)") {
-		t.Fatalf("the proof does not name exactly the chosen assignment\n%s", text)
-	}
-}
-
-// Story: abtretung-bei-unterschrift: Hinweis bei herausgenommener Abtretung
-func TestOfficeSeesAWithdrawnAssignmentThatIsStillBilledToThePayer(t *testing.T) {
-	e := newEnv(t)
-	fx := e.newTenant(t)
-	month := careMonth()
-	client, office := fx.Tokens["client"], fx.Tokens["office"]
-	e.exec(t, `UPDATE clients SET billing_mode='assignment' WHERE id=$1`, fx.ClientID)
-	e.addUnsignedVisit(t, fx, fx.ClientID, month, 3)
-	sign := "/api/v1/clients/" + fx.ClientID + "/care-proof/signature"
-	withdrawn := func() []any {
-		return e.expect(t, 200, "GET", "/api/v1/care-proofs?month="+monthKey(month), office, nil)["assignmentWithdrawn"].([]any)
-	}
-
-	e.expect(t, 200, "POST", sign, client, signMonthBody(month, nil))
-	if got := withdrawn(); len(got) != 0 {
-		t.Fatalf("a client who was not asked shows as withdrawn: %v", got)
-	}
-	e.expect(t, 200, "POST", sign, client, signMonthBody(month, assignments(false, false)))
-	got := withdrawn()
-	if len(got) != 1 || got[0].(map[string]any)["clientId"] != fx.ClientID {
-		t.Fatalf("withdrawn assignments = %v, want the client", got)
-	}
-	if got := e.scalar(t, `SELECT billing_mode FROM clients WHERE id=$1`, fx.ClientID); got != "assignment" {
-		t.Fatalf("the choice changed the billing: %s", got)
-	}
+	// A save from an app that does not know the fields keeps them.
+	e.expect(t, 200, "PUT", fx.path, office, map[string]any{"reliefInUse": false, "umwandlungInUse": true})
+	e.wantAssigned(t, fx, "§ 45b not in use", "§ 39, § 45a")
 
 	e.exec(t, `UPDATE clients SET billing_mode='private' WHERE id=$1`, fx.ClientID)
-	if got := withdrawn(); len(got) != 0 {
-		t.Fatalf("a privately billed client shows as withdrawn: %v", got)
+	e.wantAssigned(t, fx, "billed privately", "")
+	e.exec(t, `UPDATE clients SET billing_mode='assignment' WHERE id=$1`, fx.ClientID)
+	e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1`, fx.ClientID)
+	e.wantAssigned(t, fx, "no declaration", "")
+}
+
+// Story: abtretung-bei-unterschrift: Erklärung gilt nur einen Teil des Monats
+func TestADeclarationCountsWhenValidOnOneDayOfTheMonth(t *testing.T) {
+	e := newEnv(t)
+	fx := e.proofText(t)
+	day := func(offset int) string { return fx.month.AddDate(0, 0, offset).Format(dayLayout) }
+
+	for name, c := range map[string]struct {
+		from, until any
+		want        string
+	}{
+		"ended the day before the month":      {"2020-01-01", day(-1), ""},
+		"ends on the first day of the month":  {nil, day(0), "§ 45b"},
+		"starts within the month":             {day(9), nil, "§ 45b"},
+		"starts on the first of the next one": {fx.month.AddDate(0, 1, 0).Format(dayLayout), nil, ""},
+	} {
+		e.declareAssignment(t, fx.ClientID, budgetEntlastung, c.from, c.until)
+		e.wantAssigned(t, fx, name, c.want)
 	}
+}
+
+// Story: abtretung-bei-unterschrift: Unterschriebener Monat behält seinen Text
+func TestTheMonthSignatureFixesTheAssignments(t *testing.T) {
+	e := newEnv(t)
+	fx := e.proofText(t)
+	sign := fx.path + "/care-proof/signature"
+
+	e.expect(t, 200, "POST", sign, fx.Tokens["client"], signMonthBody(fx.month))
+	e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1`, fx.ClientID)
+	e.wantAssigned(t, fx, "declaration gone after the signature", "§ 45b")
+
+	e.expect(t, 200, "POST", sign, fx.Tokens["client"], signMonthBody(fx.month))
+	e.wantAssigned(t, fx, "signed again", "")
+	e.declareAssignment(t, fx.ClientID, budgetEntlastung, nil, nil)
+	e.wantAssigned(t, fx, "declared after the signature", "")
+}
+
+// Story: abtretung-bei-unterschrift: Freigabe hält den Text fest
+func TestTheReleaseFixesTheAssignmentsOfAMonthSignedOtherwise(t *testing.T) {
+	e := newEnv(t)
+	fx := e.proofText(t)
+	signed := e.addClient(t, fx.tenantFx)
+	e.addUnsignedVisit(t, fx.tenantFx, signed, fx.month, 4)
+	e.exec(t, `INSERT INTO care_proofs (tenant_id, client_id, month, signed_at, assignment_lines) VALUES ($1,$2,$3::date,now(),'{Alt}')`,
+		fx.ID, signed, fx.month.Format(dayLayout))
+	e.exec(t, `UPDATE visits SET reviewed_at=now() WHERE tenant_id=$1`, fx.ID)
+	e.expect(t, 200, "PUT", fx.path+"/care-proof/paper?month="+monthKey(fx.month), fx.Tokens["office"], nil)
+
+	out := e.expect(t, 200, "POST", "/api/v1/care-proofs/release", fx.Tokens["office"], map[string]any{"month": monthKey(fx.month)})
+	if out["lockedCount"] != 2.0 {
+		t.Fatalf("release: %v", out)
+	}
+	e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1`, fx.ClientID)
+	e.wantAssigned(t, fx, "declaration gone after the release", "§ 45b")
+	if got := e.scalar(t, `SELECT assignment_lines::text FROM care_proofs WHERE client_id=$1`, signed); got != "{Alt}" {
+		t.Errorf("the release changed the lines fixed with the signature: %s", got)
+	}
+}
+
+// Story: abtretung-bei-unterschrift: Ältere App schickt noch eine Auswahl
+func TestAChoiceFromAnOlderAppIsIgnored(t *testing.T) {
+	e := newEnv(t)
+	fx := e.proofText(t)
+	body := signMonthBody(fx.month)
+	body["assignments"] = map[string]any{"entlastung": false, "verhinderung": true}
+
+	signed := e.expect(t, 200, "POST", fx.path+"/care-proof/signature", fx.Tokens["client"], body)
+	if _, asks := signed["assignmentDefaults"]; asks || signed["status"] != "freigegeben" {
+		t.Fatalf("signed proof: %v", signed)
+	}
+	e.wantAssigned(t, fx, "choice against the declaration", "§ 45b")
 }

@@ -76,8 +76,8 @@ type ServiceProof struct {
 	// month or the office noted the signature on paper; zero when neither.
 	MonthSignedOn, PaperNoteOn time.Time
 
-	// Assignments are the names of the assignments the client chose with the
-	// month's signature; empty when she chose none or was not asked.
+	// Assignments are the lines about the client's assignments to the
+	// Pflegekasse, as they print.
 	Assignments []string
 }
 

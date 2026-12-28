@@ -1,109 +1,78 @@
 package api
 
 import (
-	"errors"
-	"net/http"
+	"encoding/json"
 	"time"
-
-	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
-
-	"matthias/api/internal/pdf"
 )
 
-// Assignments are the two assignments (Abtretungen) a client can give with the
-// signature under a month, openspec change "abtretung-bei-unterschrift". They
-// document her choice and do not decide who is billed: that stays with
-// clients.billing_mode and the declarations in assignment_declarations.
-type Assignments struct {
-	Entlastung   bool `json:"entlastung"`
-	Verhinderung bool `json:"verhinderung"`
+// assignmentParagraphs is the law each budget of a declaration rests on.
+var assignmentParagraphs = map[string]string{
+	budgetEntlastung:   "§ 45b SGB XI",
+	budgetVerhinderung: "§ 39 SGB XI",
+	budgetUmwandlung:   "§ 45a SGB XI",
 }
 
-// assignmentsRequest tells a missing answer from a "no".
-type assignmentsRequest struct {
-	Entlastung   *bool `json:"entlastung"`
-	Verhinderung *bool `json:"verhinderung"`
+// assignmentText is the assignment as a service proof words it for its month.
+func assignmentText(budget, provider string) string {
+	return "Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach " + assignmentParagraphs[budget] +
+		" für den o. g. Zeitraum an die " + provider + " zu zahlen."
 }
 
-// assignmentDefaults is the preselection of client c for the month from $2 up
-// to $3: what the office set; without that, § 45b follows the signed
-// declaration when it is valid on at least one day of the month.
-const assignmentDefaults = `
-	COALESCE(c.assignment_default_entlastung,
-	         EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.client_id=c.id AND d.budget='entlastung'
-	                 AND daterange(d.valid_from, d.valid_until, '[]') && daterange($2::date, $3::date))),
-	c.assignment_default_verhinderung`
-
-// chosenAssignments is the choice stored with a signature, nil when the client
-// was not asked.
-func chosenAssignments(entlastung, verhinderung *bool) *Assignments {
-	if entlastung == nil || verhinderung == nil {
-		return nil
+// assignmentLines words, per client, the assignments her proof of the month
+// carries: one for each budget she uses whose declaration is valid on at least
+// one day of the month, and none for a client billed privately. Every client
+// has an entry, empty without any.
+func (e actionEnv) assignmentLines(clientIDs []string, month time.Time) (map[string][]string, error) {
+	lines := map[string][]string{}
+	for _, id := range clientIDs {
+		lines[id] = []string{}
 	}
-	return &Assignments{Entlastung: *entlastung, Verhinderung: *verhinderung}
-}
-
-// printed names the chosen assignments the way the service proof lists them.
-func (a *Assignments) printed() []string {
-	var names []string
-	if a != nil && a.Entlastung {
-		names = append(names, pdf.AssignmentEntlastung)
-	}
-	if a != nil && a.Verhinderung {
-		names = append(names, pdf.AssignmentVerhinderung)
-	}
-	return names
-}
-
-func (s *Server) setAssignmentDefaults(w http.ResponseWriter, r *http.Request) {
-	var req assignmentsRequest
-	if decode(r, &req) != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
-		return
-	}
-	saved, refusal := s.env(r).setAssignmentDefaults(chi.URLParam(r, "id"), req)
-	if refusal != nil {
-		refusal.write(w)
-		return
-	}
-	writeJSON(w, http.StatusOK, saved)
-}
-
-// setAssignmentDefaults fixes the preselection for the client's coming
-// signatures and answers it for the current month. An assignment the request
-// leaves out keeps what it follows now.
-func (e actionEnv) setAssignmentDefaults(clientID string, req assignmentsRequest) (Assignments, *actionError) {
-	if req.Entlastung == nil && req.Verhinderung == nil {
-		return Assignments{}, refuse(http.StatusBadRequest, "invalid payload")
-	}
-	if !mustUUID(clientID) {
-		return Assignments{}, refuse(http.StatusNotFound, "client not found")
-	}
-	var archived bool
-	err := e.Q.QueryRow(e.Ctx, `SELECT archived_at IS NOT NULL FROM clients WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE`,
-		e.Claims.TenantID, clientID).Scan(&archived)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Assignments{}, refuse(http.StatusNotFound, "client not found")
-	}
+	provider, err := e.letterhead()
 	if err != nil {
-		return Assignments{}, refuse(http.StatusInternalServerError, "could not load client")
+		return nil, err
 	}
-	if archived {
-		return Assignments{}, refuse(http.StatusConflict, "an archived client is read-only")
+	rows, err := e.Q.Query(e.Ctx, `
+		SELECT c.id::text, b.budget
+		FROM clients c CROSS JOIN LATERAL (VALUES
+			(1, 'entlastung', c.relief_in_use IS DISTINCT FROM false),
+			(2, 'verhinderung', c.verhinderung_in_use),
+			(3, 'umwandlung', c.umwandlung_in_use)) b(position, budget, used)
+		WHERE c.tenant_id=$1 AND c.id = ANY($2::text[]::uuid[]) AND c.billing_mode='assignment' AND b.used
+		  AND EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.tenant_id=$1 AND d.client_id=c.id AND d.budget=b.budget
+		              AND daterange(d.valid_from, d.valid_until, '[]') && daterange($3::date, $4::date))
+		ORDER BY c.id, b.position`,
+		e.Claims.TenantID, clientIDs, month.Format(dayLayout), month.AddDate(0, 1, 0).Format(dayLayout))
+	if err != nil {
+		return nil, err
 	}
-	var saved Assignments
-	month := monthStart(time.Now())
-	if err := e.Q.QueryRow(e.Ctx, `
-		UPDATE clients c SET
-			assignment_default_entlastung=COALESCE($5, c.assignment_default_entlastung),
-			assignment_default_verhinderung=COALESCE($6, c.assignment_default_verhinderung)
-		WHERE c.tenant_id=$1 AND c.id=$4
-		RETURNING `+assignmentDefaults,
-		e.Claims.TenantID, month.Format(dayLayout), month.AddDate(0, 1, 0).Format(dayLayout), clientID,
-		req.Entlastung, req.Verhinderung).Scan(&saved.Entlastung, &saved.Verhinderung); err != nil {
-		return Assignments{}, refuse(http.StatusInternalServerError, "could not update client")
+	defer rows.Close()
+	for rows.Next() {
+		var id, budget string
+		if err := rows.Scan(&id, &budget); err != nil {
+			return nil, err
+		}
+		lines[id] = append(lines[id], assignmentText(budget, provider.Name))
 	}
-	e.audit("assignment_defaults", "client", clientID, nil, req)
-	return saved, nil
+	return lines, rows.Err()
+}
+
+// lockMonth releases the proofs of the clients and fixes their assignment
+// lines, unless the month's signature fixed them before.
+func (e actionEnv) lockMonth(clientIDs []string, month time.Time) error {
+	lines, err := e.assignmentLines(clientIDs, month)
+	if err != nil {
+		return err
+	}
+	byClient, err := json.Marshal(lines)
+	if err != nil {
+		return err
+	}
+	_, err = e.Q.Exec(e.Ctx, `
+		INSERT INTO care_proofs (tenant_id, client_id, month, locked_at, locked_by, assignment_lines)
+		SELECT $1, key::uuid, $3::date, now(), $4, ARRAY(SELECT jsonb_array_elements_text(value)) FROM jsonb_each($2::jsonb)
+		ON CONFLICT (tenant_id, client_id, month) DO UPDATE SET locked_at=now(), locked_by=$4,
+			assignment_lines=COALESCE(care_proofs.assignment_lines, EXCLUDED.assignment_lines)
+		WHERE care_proofs.locked_at IS NULL`,
+		e.Claims.TenantID, string(byClient), month.Format(dayLayout), e.Claims.UserID)
+	return err
 }

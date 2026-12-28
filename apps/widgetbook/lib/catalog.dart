@@ -1,7 +1,6 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
-import 'use_cases/assignment_choice/assignment_choice.dart';
 import 'use_cases/buttons/app_button.dart';
 import 'use_cases/care_slot_list/care_slot_list.dart';
 import 'use_cases/date_time_fields/date_field.dart';
@@ -106,7 +105,6 @@ final List<WidgetbookNode> catalog = [
     filterSearchSelect(),
   ]),
   home('form_dialog.dart', [formDialog()]),
-  home('assignment_choice.dart', [assignmentChoice()]),
   home('signature_dialog.dart', [showSignatureDialogComponent()]),
   home('care_slot_list.dart', [careSlotList()]),
   home('editable_list.dart', [editableList()]),

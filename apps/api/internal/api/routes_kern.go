@@ -54,7 +54,6 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/postcodes/lookup", "klienten.bearbeiten", s.lookupPostcode)
 	m.get("/clients/{id}", "", s.getClient)
 	m.put("/clients/{id}", "klienten.bearbeiten", s.updateClient)
-	m.put("/clients/{id}/assignment-defaults", "klienten.bearbeiten", s.setAssignmentDefaults)
 	m.get("/clients/{id}/assignment-declarations", "klienten.lesen", s.listAssignmentDeclarations)
 	m.post("/clients/{id}/assignment-declarations", "klienten.bearbeiten", s.createAssignmentDeclaration)
 	m.post("/clients/{id}/assignment-declarations/{declarationId}/withdrawal", "klienten.bearbeiten", s.withdrawAssignmentDeclaration)
