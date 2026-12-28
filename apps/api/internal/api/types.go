@@ -42,11 +42,14 @@ type Tenant struct {
 	OfficeAddress  string  `json:"officeAddress"`
 	OfficeLat      float64 `json:"officeLat"`
 	OfficeLng      float64 `json:"officeLng"`
-	AccountHolder  string  `json:"accountHolder"`
-	IBAN           string  `json:"iban"`
-	BIC            string  `json:"bic"`
-	BankName       string  `json:"bankName"`
-	InvoiceFooter  string  `json:"invoiceFooter"`
+	// PositionStatus says whether the position of the address is known and, if
+	// not, why; see addressbook.Status.
+	PositionStatus string `json:"positionStatus"`
+	AccountHolder  string `json:"accountHolder"`
+	IBAN           string `json:"iban"`
+	BIC            string `json:"bic"`
+	BankName       string `json:"bankName"`
+	InvoiceFooter  string `json:"invoiceFooter"`
 	// PaymentTermDays is the days from issuing to the due date of a private
 	// invoice, PayerPaymentTermDays the same for an invoice to a payer.
 	PaymentTermDays      int `json:"paymentTermDays"`
@@ -142,11 +145,14 @@ type Employee struct {
 	Team                     string          `json:"team"`
 	Location                 string          `json:"location"`
 	HomeAddress              string          `json:"homeAddress"`
-	HomeLat                  float64         `json:"homeLat"`
-	HomeLng                  float64         `json:"homeLng"`
-	StartDate                time.Time       `json:"startDate"`
-	ExitDate                 *time.Time      `json:"exitDate"`
-	ContractEnd              *time.Time      `json:"contractEnd"`
+	// The coordinates give away the private address, which needs
+	// personalakte.lesen; the API tells only whether they are known.
+	HomeLat        float64    `json:"-"`
+	HomeLng        float64    `json:"-"`
+	PositionStatus string     `json:"positionStatus"`
+	StartDate      time.Time  `json:"startDate"`
+	ExitDate       *time.Time `json:"exitDate"`
+	ContractEnd    *time.Time `json:"contractEnd"`
 	// UnavailableWeekdays (1 = Monday to 7 = Sunday), PlanningNote and MaxWeeklyHours
 	// tell the planning board when the carer cannot be planned and how much she may work.
 	UnavailableWeekdays []int    `json:"unavailableWeekdays"`
@@ -185,6 +191,7 @@ type Client struct {
 	City                 string     `json:"city"`
 	Lat                  float64    `json:"lat"`
 	Lng                  float64    `json:"lng"`
+	PositionStatus       string     `json:"positionStatus"`
 	Phone                string     `json:"phone"`
 	Email                string     `json:"email"`
 	PayerID              *string    `json:"payerId,omitempty"`

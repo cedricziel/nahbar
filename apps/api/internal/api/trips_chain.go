@@ -174,11 +174,12 @@ func dayStops(ctx context.Context, q Querier, tenantID, employeeID string, day t
 }
 
 // geotagOr prefers the check-in/out geotag while it is plausible, i.e. within
-// maxGeotagDeviationKm of the client's address.
+// maxGeotagDeviationKm of the client's address. Without the position of the
+// address a geotag cannot be judged, so the stop has no position.
 func geotagOr(lat, lng *float64, address travel.Point) travel.Point {
 	if lat != nil && lng != nil {
 		p := travel.Point{Lat: *lat, Lng: *lng}
-		if p.Valid() && (!address.Valid() || p.DistanceKm(address) <= maxGeotagDeviationKm) {
+		if p.Valid() && address.Valid() && p.DistanceKm(address) <= maxGeotagDeviationKm {
 			return p
 		}
 	}

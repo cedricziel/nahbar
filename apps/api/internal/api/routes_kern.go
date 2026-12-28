@@ -1,6 +1,9 @@
 package api
 
-import "matthias/api/internal/erasure"
+import (
+	"matthias/api/internal/addressbook"
+	"matthias/api/internal/erasure"
+)
 
 func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/me", "", s.me)
@@ -56,6 +59,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/postcodes/lookup", "klienten.bearbeiten", s.lookupPostcode)
 	m.get("/clients/{id}", "", s.getClient)
 	m.put("/clients/{id}", "klienten.bearbeiten", s.updateClient)
+	m.put("/clients/{id}/position", "klienten.bearbeiten", s.setPosition(addressbook.Client, "clients", "client"))
 	m.put("/clients/{id}/assignment-defaults", "klienten.bearbeiten", s.setAssignmentDefaults)
 	m.get("/clients/{id}/photo", "", s.getClientPhoto)
 	m.get("/clients/{id}/budget-account", "klienten.lesen", s.getBudgetAccount)
@@ -72,6 +76,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/import/employees", "mitarbeitende.bearbeiten", s.importRunHandler("employees"))
 	m.get("/employees/{id}", "", s.getEmployee)
 	m.put("/employees/{id}", "mitarbeitende.bearbeiten", s.updateEmployee)
+	m.put("/employees/{id}/position", "mitarbeitende.bearbeiten", s.setPosition(addressbook.Employee, "employees", "employee"))
 	m.post("/employees/{id}/contract-decision", "mitarbeitende.bearbeiten", s.decideContract)
 	m.get("/contract-decisions/open", "mitarbeitende.bearbeiten", s.listOpenContractDecisions)
 	m.get("/employees/{id}/documents", "personalakte.lesen", s.listEmployeeDocuments)
@@ -106,6 +111,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/tenant", "mandant.verwalten", s.updateTenant)
 	m.put("/tenant/retention", "mandant.verwalten", s.updateRetention)
 	m.put("/tenant/profile", "mandant.verwalten", s.updateTenantProfile)
+	m.put("/tenant/position", "mandant.verwalten", s.setPosition(addressbook.Office, "tenants", "tenant"))
 	m.put("/tenant/full-time-hours", "mandant.verwalten", s.setFullTimeHours)
 	m.put("/tenant/vacation-carryover-cutoff", "mandant.verwalten", s.setVacationCarryoverCutoff)
 	m.get("/tenant/document-intervals", "mandant.verwalten", s.listDocumentIntervals)

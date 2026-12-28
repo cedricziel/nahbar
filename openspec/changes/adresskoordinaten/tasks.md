@@ -2,9 +2,9 @@
 
 ## 1. Adressverzeichnis
 
-- [ ] 1.1 Suche mit angeglichenen Schreibweisen und Umrechnung nach WGS84; Verifikation: Go-Tests gegen Referenzpunkte, Abweichung unter 1 m
-- [ ] 1.2 Befehl `addresses` lädt das Verzeichnis in einer Transaktion und überspringt einen frischen Bestand; Verifikation: Go-Test mit erfundener Datei, einmaliger Lauf mit den echten Daten
-- [ ] 1.3 Dienst `addresses` im Hive-Stack, Sicherung ohne Verzeichnis; Verifikation: `docker compose config`, Sicherungstest
+- [x] 1.1 Suche mit angeglichenen Schreibweisen und Umrechnung nach WGS84; Verifikation: Go-Tests gegen Referenzpunkte, Abweichung unter 1 m
+- [x] 1.2 Befehl `addresses` lädt das Verzeichnis in einer Transaktion und überspringt einen frischen Bestand; Verifikation: Go-Test mit erfundener Datei, einmaliger Lauf mit den echten Daten
+- [x] 1.3 Dienst `addresses` im Hive-Stack, Sicherung ohne Verzeichnis; Verifikation: `docker compose config`, Sicherungstest
 
 ## 2. Positionen
 

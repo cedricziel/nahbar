@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -95,10 +96,12 @@ func finish(d Delivery, data eventData, before, after []byte, at time.Time) (Pay
 	return NewPayload(d.ID, d.EventType, at, data)
 }
 
-// locationWords name a location in a column, as a whole word between
-// underscores: lat, start_lng, end_accuracy. The change log leaves these
+// locationWords name a location in a column or a JSON field, as a whole word:
+// lat, start_lng, homeLat, geo_status. The change log leaves these
 // columns out already; this list keeps a column added later from leaking.
-var locationWords = map[string]bool{"lat": true, "latitude": true, "lng": true, "lon": true, "longitude": true, "accuracy": true}
+var locationWords = map[string]bool{"lat": true, "latitude": true, "lng": true, "lon": true, "longitude": true, "accuracy": true, "geo": true}
+
+var wordStart = regexp.MustCompile(`[A-Z]`)
 
 // withoutLocation drops the location keys of a JSON object. null and absent
 // states stay null.
@@ -111,7 +114,7 @@ func withoutLocation(state []byte) (json.RawMessage, error) {
 		return json.RawMessage("null"), err
 	}
 	for key := range fields {
-		for _, word := range strings.FieldsFunc(strings.ToLower(key), func(r rune) bool { return r == '_' }) {
+		for _, word := range strings.Split(strings.ToLower(wordStart.ReplaceAllString(key, "_$0")), "_") {
 			if locationWords[word] {
 				delete(fields, key)
 				break

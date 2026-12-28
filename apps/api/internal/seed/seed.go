@@ -315,8 +315,8 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 	var tenantID string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO tenants (name, slug, street, zip, city, phone, email, tax_id, ik_number,
-			office_address, office_lat, office_lng, account_holder, iban, bic, bank_name)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id::text`,
+			office_address, office_lat, office_lng, geo_status, account_holder, iban, bic, bank_name)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'manual',$13,$14,$15,$16) RETURNING id::text`,
 		spec.Name, spec.Slug, spec.Street, spec.Zip, spec.City,
 		"0211 "+fmt.Sprintf("%08d", 20000000+index*1111), "kontakt@"+spec.Slug+".de",
 		spec.TaxID, spec.IK, spec.OfficeAddress, spec.Lat, spec.Lng,
@@ -389,8 +389,8 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO employees (tenant_id, first_name, last_name, email, phone, employment_type,
 				weekly_hours, vacation_days, vacation_carryover, qualifications, team, location,
-				home_address, home_lat, home_lng, start_date, active)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,true) RETURNING id::text`,
+				home_address, home_lat, home_lng, geo_status, start_date, active)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'manual',$16,true) RETURNING id::text`,
 			tenantID, first, last, fmt.Sprintf("%s.%s%d@example.de", strings.ToLower(ascii(first)), strings.ToLower(ascii(last)), i),
 			"0170 "+fmt.Sprintf("%08d", 1234000+i), employment, weekly, vacation, 2.0, quals, team, spec.City,
 			home, lat, lng, time.Now().AddDate(-1, 0, 0)).Scan(&id); err != nil {
@@ -473,9 +473,9 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		var id string
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city,
-				lat, lng, phone, email, payer_id, billing_mode, assignment_signed, budget_cents,
+				lat, lng, geo_status, phone, email, payer_id, billing_mode, assignment_signed, budget_cents,
 				verhinderung_budget_cents, status, start_date, notes, contacts, insurance_number)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20,$21)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'manual',$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20,$21)
 			RETURNING id::text`,
 			tenantID, first, last, birth, 1+i%4, street, spec.Zip, spec.City, lat, lng,
 			"0211 "+fmt.Sprintf("%08d", 3000000+i), fmt.Sprintf("kunde%d@example.de", i),

@@ -133,6 +133,7 @@ func Load(ctx context.Context, pool *pgxpool.Pool, source io.Reader, minAddresse
 
 func read(source io.Reader) (map[streetID][]byte, Summary, error) {
 	streets := map[streetID][]byte{}
+	places := map[string]string{}
 	var sum Summary
 	lines := bufio.NewScanner(source)
 	for n := 1; lines.Scan(); n++ {
@@ -149,7 +150,12 @@ func read(source io.Reader) (map[streetID][]byte, Summary, error) {
 		if eastErr != nil || northErr != nil {
 			return nil, sum, fmt.Errorf("line %d has no coordinates", n)
 		}
-		id := streetID{placeKey(f[fieldPlace]), streetKey(f[fieldRoad])}
+		place, ok := places[f[fieldPlace]]
+		if !ok {
+			place = placeKey(f[fieldPlace])
+			places[f[fieldPlace]] = place
+		}
+		id := streetID{place, streetKey(f[fieldRoad])}
 		house := houseKey(f[fieldHouse], f[fieldExtra])
 		if id.place == "" || id.street == "" || strings.ContainsAny(house, ":;") {
 			continue

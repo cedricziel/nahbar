@@ -50,9 +50,13 @@ func (f fieldErrors) optionalDate(field, value string) {
 	}
 }
 
+// coordinates checks the position of an address; 0,0 means none was sent.
 func (f fieldErrors) coordinates(latField string, lat float64, lngField string, lng float64) {
-	f.ensure(lat >= -90 && lat <= 90, latField, "out_of_range")
-	f.ensure(lng >= -180 && lng <= 180, lngField, "out_of_range")
+	if lat == 0 && lng == 0 {
+		return
+	}
+	f.ensure(plausibleLat(lat), latField, "out_of_range")
+	f.ensure(plausibleLng(lng), lngField, "out_of_range")
 }
 
 var (

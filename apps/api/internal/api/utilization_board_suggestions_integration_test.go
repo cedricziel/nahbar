@@ -327,6 +327,7 @@ func TestBoardSuggestionsRouteOnlyTheBestTenCells(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.petraTuesday(t, fx)
+	e.exec(t, `UPDATE employees SET home_lat=$2, home_lng=$3 WHERE tenant_id=$1 AND home_lat=0`, fx.ID, originLat, originLng)
 	url, _ := slowRoutes(t, 0)
 	e.withRouting(url, 0)
 

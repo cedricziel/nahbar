@@ -436,12 +436,12 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, care_level_since=NULL, street='', zip='', city='',
-			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
+			        lat=0, lng=0, geo_status='open', phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
 			        insurance_number='', relief_in_use=NULL, anonymized_at=$3,
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
 			        advance_directive='unknown', advance_directive_place=''
-			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
+			 WHERE c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client_addon_price", "note"),
 			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level", "care_level_since",
@@ -463,8 +463,8 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		q(`UPDATE travel_statements SET signature_data='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
 		q(`UPDATE employees e SET first_name='`+anonymousFirstName+`', last_name='M-' || left(e.id::text, 8),
 		        email='', phone='', qualifications='[]', location='', home_address='',
-		        home_lat=t.office_lat, home_lng=t.office_lng, anonymized_at=$3
-		 FROM tenants t WHERE t.id=e.tenant_id AND e.tenant_id=$1 AND e.id=$2`, tenantID, p.ID, now),
+		        home_lat=0, home_lng=0, geo_status='open', anonymized_at=$3
+		 WHERE e.tenant_id=$1 AND e.id=$2`, tenantID, p.ID, now),
 		rows.scrub(tenantID, "absence", "note"),
 		rows.scrub(tenantID, "employee", "first_name", "last_name", "email", "phone",
 			"qualifications", "location", "home_address", "home_lat", "home_lng"),

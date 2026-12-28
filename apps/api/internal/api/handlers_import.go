@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"matthias/api/internal/addressbook"
 	"matthias/api/internal/csvimport"
 )
 
@@ -230,6 +231,9 @@ func (s *Server) insertImportedClient(r *http.Request, planned plannedClient) er
 	if err != nil {
 		return err
 	}
+	if err := addressbook.Client.Refresh(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, id, addressbook.Place{}, req.point()); err != nil {
+		return err
+	}
 	if planned.rest2026 != nil {
 		if _, err := s.storeBudgetAdjustment(r, id, budgetAdjustmentRequest{Kind: "carry_over", Fund: "entlastung",
 			Year: 2027, AmountCents: *planned.rest2026, Note: "Aus dem Kundenimport"}, nil); err != nil {
@@ -257,6 +261,9 @@ func (s *Server) insertImportedEmployee(r *http.Request, planned plannedEmployee
 		req.VacationDays, req.VacationCarryover, string(quals), req.Team, req.Location, req.HomeAddress,
 		req.HomeLat, req.HomeLng, start, exit, contractEnd, req.Active).Scan(&employeeID)
 	if err != nil {
+		return pendingLinkDelivery{}, err
+	}
+	if err := addressbook.Employee.Refresh(r.Context(), s.q(r), c.TenantID, employeeID, addressbook.Place{}, req.point()); err != nil {
 		return pendingLinkDelivery{}, err
 	}
 	if w := planned.wage; w != nil {
