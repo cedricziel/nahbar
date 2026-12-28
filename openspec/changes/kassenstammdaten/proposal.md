@@ -8,7 +8,7 @@ Matthias braucht eine Maske für die Stammdaten der Pflegekassen (28. Dezember 2
 
 - Eigene Seite „Kassen & Kostenträger“ mit Liste und Detailseite.
 - Oben die Kasse mit Kontaktdaten und Hauptansprechpartner.
-- Darunter je Budget die Auswahl „Kasse zahlt selbst“, „Geht an andere Stelle“ oder „Wird nicht gezahlt“, mit Empfänger, Versandweg und Rechnungskennzeichen.
+- Darunter je Budget die Auswahl „Kasse zahlt selbst“, „Geht an andere Stelle“ oder „Wird nicht gezahlt“, mit Empfänger und Versandweg.
 - Ansprechpartner mit Telefon, E-Mail und Zuständigkeit.
 - Die Abrechnung adressiert und versendet jede Rechnung nach diesen Angaben.
 
@@ -18,9 +18,9 @@ Nicht-Ziele:
 - Automatischer Postversand über einen Dienstleister.
 - Mehrere Kostenträger je Kunde, etwa Beihilfe neben der Kasse.
 
-## Offene Fragen
+## Entschieden
 
-1. Haben Kassen je Budget eigene Rechnungskennzeichen, die auf der Rechnung stehen müssen? Das Feld ist vorgesehen.
+Das Rechnungskennzeichen der Kassen ist der Paragraf des Budgets. Er steht als Vertragsgrundlage auf der Rechnung; ein eigenes Feld je Kasse entfällt.
 
 ## Capabilities
 

@@ -54,7 +54,7 @@ Das System SHALL gewählte Budgets in dieser Reihenfolge verbrauchen: Entlastung
 
 ### Requirement: Verteilung in der Abrechnung
 
-Beim Abrechnen eines Monats SHALL das System den Betrag nach der Reihenfolge auf die gewählten Budgets verteilen, je Budget höchstens den verfügbaren Betrag. Für jedes belastete Budget MUST eine eigene Rechnung mit eigener Nummer entstehen, weil die Pflegekassen je Kunde und Budget eine Rechnung verlangen. Die Einsätze MUST in zeitlicher Reihenfolge verteilt werden; ein Einsatz, der auf zwei Budgets fällt, MUST mit seinem Teilbetrag auf beiden Rechnungen stehen. Die Vorschau MUST den Betrag je Budget nennen. Reichen alle gewählten Budgets nicht, MUST für den Rest die Aufteilung nach `budgetueberschreitung` gelten. Nicht gewählte Budgets MUST NOT belastet werden.
+Beim Abrechnen eines Monats SHALL das System den Betrag nach der Reihenfolge auf die gewählten Budgets verteilen, je Budget höchstens den verfügbaren Betrag. Für jedes belastete Budget MUST eine eigene Rechnung mit eigener Nummer entstehen, weil die Pflegekassen je Kunde und Budget eine Rechnung verlangen. Die Einsätze MUST in zeitlicher Reihenfolge verteilt werden; ein Einsatz, der auf zwei Budgets fällt, MUST mit seinem Teilbetrag auf beiden Rechnungen stehen. Die Vorschau MUST den Betrag je Budget nennen. Reichen alle gewählten Budgets nicht, MUST für den Rest die Aufteilung nach `budgetueberschreitung` gelten. Nicht gewählte Budgets MUST NOT belastet werden. Ein gewähltes Budget, das der Kostenträger laut `kassenstammdaten` nicht zahlt, MUST wie ein aufgebrauchtes Budget behandelt werden: Die Verteilung MUST mit dem nächsten gewählten Budget weitergehen.
 
 #### Scenario: Monat über zwei Budgets
 
@@ -67,10 +67,29 @@ Beim Abrechnen eines Monats SHALL das System den Betrag nach der Reihenfolge auf
 - **WHEN** ein Einsatz zu 72,00 € beginnt, als vom Entlastungsbetrag noch 30,00 € frei sind, und Verhinderungspflege folgt
 - **THEN** steht er mit 30,00 € auf der Rechnung zum Entlastungsbetrag und mit 42,00 € auf der zur Verhinderungspflege, je mit dem Zusatz „Teilbetrag“
 
+#### Scenario: Kasse zahlt ein Budget nicht
+
+- **WHEN** Frau Meier alle drei Budgets nutzt, ihre Kasse Verhinderungspflege nicht zahlt, im März 162,00 € Entlastungsbetrag frei sind und der März 300,00 € kostet
+- **THEN** entfallen 162,00 € auf den Entlastungsbetrag und 138,00 € auf den Umwandlungsanspruch, und die Verhinderungspflege bleibt unverändert
+
 #### Scenario: Alle Budgets ausgeschöpft
 
 - **WHEN** der Monat 40,00 € mehr kostet, als die gewählten Budgets hergeben
 - **THEN** bietet das System an, 40,00 € privat zu berechnen
+
+### Requirement: Budget ohne gültige Abtretung
+
+Liegt für ein belastetes Budget keine Abtretungserklärung vor, die den Rechnungszeitraum abdeckt, MUST das System vor dem Ausstellen nachfragen und das Büro je Budget wählen lassen: über das Budget an den Kostenträger oder privat an den Kunden. Ohne diese Wahl MUST NOT eine Rechnung über diesen Betrag ausgestellt werden. Bei „über das Budget“ MUST die Rechnung ohne den Satz zur Abtretungserklärung an den Kostenträger gehen. Bei „privat“ MUST der Betrag als Privatrechnung an den Kunden gehen und MUST NOT das Budget belasten. Die Wahl MUST protokolliert werden.
+
+#### Scenario: Ohne Abtretung über das Budget
+
+- **WHEN** Frau Meier nur für den Entlastungsbetrag eine gültige Abtretung hat, 138,00 € auf die Verhinderungspflege fallen und Matthias auf die Nachfrage „über das Budget“ wählt
+- **THEN** geht die Rechnung über 138,00 € ohne „Abrechnung aufgrund Abtretungserklärung“ an ihre Pflegekasse
+
+#### Scenario: Ohne Abtretung privat
+
+- **WHEN** Matthias im selben Fall „privat“ wählt
+- **THEN** erhält Frau Meier eine Privatrechnung über 138,00 €, und ihre Verhinderungspflege bleibt unverändert
 
 ### Requirement: Ein Leistungsnachweis je Monat
 

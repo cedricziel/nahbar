@@ -2,7 +2,7 @@
 
 ### Requirement: Vertragsgrundlage auf der Rechnung
 
-Jede Rechnung MUST ihre Vertragsgrundlage im PDF und im Rechnungsdetail der App zeigen, als „Vertragsgrundlage: …“ nach der Verteilung in der Abrechnung (siehe `budgetkaskade`): genau eines von „§ 45b SGB XI“, „Verhinderungspflege § 39 SGB XI“ und „Umwandlungsanspruch § 45a SGB XI“ bei Rechnungen an einen Kostenträger, weil jede Rechnung nur ein Budget belastet, „Privat“ bei Rechnungen an die Kundin selbst. Rechnungen an einen Kostenträger MUST zusätzlich „Abrechnung aufgrund Abtretungserklärung“ tragen. Ausgestellte Rechnungen mit gespeichertem PDF MUST unverändert bleiben.
+Jede Rechnung MUST ihre Vertragsgrundlage im PDF und im Rechnungsdetail der App zeigen, als „Vertragsgrundlage: …“ nach der Verteilung in der Abrechnung (siehe `budgetkaskade`): genau eines von „§ 45b SGB XI“, „Verhinderungspflege § 39 SGB XI“ und „Umwandlungsanspruch § 45a SGB XI“ bei Rechnungen an einen Kostenträger, weil jede Rechnung nur ein Budget belastet, „Privat“ bei Rechnungen an die Kundin selbst. Rechnungen an einen Kostenträger MUST zusätzlich „Abrechnung aufgrund Abtretungserklärung“ tragen, wenn für ihr Budget eine gültige Abtretungserklärung vorliegt, und MUST NOT den Satz ohne eine solche tragen. Ausgestellte Rechnungen mit gespeichertem PDF MUST unverändert bleiben.
 
 #### Scenario: Kassenrechnung nach § 45b
 

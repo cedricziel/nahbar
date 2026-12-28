@@ -22,7 +22,7 @@ Die App SHALL eine Seite „Kassen & Kostenträger“ mit durchsuchbarer Liste (
 
 ### Requirement: Budgets je Kostenträger
 
-Je Kostenträger und Budget (Entlastungsbetrag, Verhinderungspflege, Umwandlungsanspruch) MUST genau eine Auswahl gelten: „Kasse zahlt selbst“, „Geht an andere Stelle“ oder „Wird nicht gezahlt“. Bei der Art „Pflegekasse“ MUST „Kasse zahlt selbst“ vorausgewählt sein. Bei „Geht an andere Stelle“ MUST das Büro einen vorhandenen Kostenträger wählen oder eine neue Stelle erfassen können. Wählt das Büro beim Kunden ein Budget mit „Wird nicht gezahlt“, MUST das System warnen und die Rechnung über dieses Budget nicht an ihn ausstellen.
+Je Kostenträger und Budget (Entlastungsbetrag, Verhinderungspflege, Umwandlungsanspruch) MUST genau eine Auswahl gelten: „Kasse zahlt selbst“, „Geht an andere Stelle“ oder „Wird nicht gezahlt“. Bei der Art „Pflegekasse“ MUST „Kasse zahlt selbst“ vorausgewählt sein. Bei „Geht an andere Stelle“ MUST das Büro einen vorhandenen Kostenträger wählen oder eine neue Stelle erfassen können. Wählt das Büro beim Kunden ein Budget mit „Wird nicht gezahlt“, MUST das System warnen und die Rechnung über dieses Budget nicht an ihn ausstellen; die Abrechnung MUST das Budget wie ein aufgebrauchtes überspringen (siehe `budgetkaskade`).
 
 #### Scenario: Budget nicht gezahlt
 
@@ -31,7 +31,7 @@ Je Kostenträger und Budget (Entlastungsbetrag, Verhinderungspflege, Umwandlungs
 
 ### Requirement: Rechnungsweg je Budget
 
-Bei „Kasse zahlt selbst“ MUST die Rechnung an die Kasse gehen, bei „Geht an andere Stelle“ an diese Stelle mit Name, Ansprechpartner, Anschrift, Telefon und E-Mail. Versandweg (E-Mail oder Post) und optionales Rechnungskennzeichen MUST je Budget einstellbar sein. Beim Ausstellen MUST die Rechnung an den Empfänger ihres Budgets gehen, und Anschrift, Versandweg und Kennzeichen MUST festgeschrieben werden. Bei Versandweg E-Mail MUST eine gültige Adresse hinterlegt sein.
+Bei „Kasse zahlt selbst“ MUST die Rechnung an die Kasse gehen, bei „Geht an andere Stelle“ an diese Stelle mit Name, Ansprechpartner, Anschrift, Telefon und E-Mail. Der Versandweg (E-Mail oder Post) MUST je Budget einstellbar sein. Das Rechnungskennzeichen der Kassen ist der Paragraf des Budgets; es MUST als Vertragsgrundlage auf der Rechnung stehen (siehe `vertragsgrundlage-rechnung`) und MUST NOT je Kasse eingegeben werden. Beim Ausstellen MUST die Rechnung an den Empfänger ihres Budgets gehen, und Anschrift, Versandweg und Paragraf MUST festgeschrieben werden. Bei Versandweg E-Mail MUST eine gültige Adresse hinterlegt sein.
 
 #### Scenario: Rechnung an die Stelle des Budgets
 

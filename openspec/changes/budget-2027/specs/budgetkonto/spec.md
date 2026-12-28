@@ -91,7 +91,7 @@ Die App SHALL in Budgetsteuerung, Kundenseite und „Meine Betreuung“ die Rege
 
 ### Requirement: Entlastungsbetrag bei Pflegegrad 1 ab 2027
 
-Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen und beim CSV-Import übernehmen. Ein Kunde, der Pflegegrad 1 seit einem Tag vor dem 01.01.2027 hat, MUST den Entlastungsbetrag bis zum 30.06.2028 wie alle anderen erhalten; danach MUST er 0 sein. Beginnt sein Pflegegrad 1 am 01.01.2027 oder später, MUST der Entlastungsbetrag 0 sein. Fehlt das Datum bei Pflegegrad 1, MUST das System den Betrag gewähren und auf der Kundenseite „Pflegegrad seit fehlt“ anzeigen.
+Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen und beim CSV-Import übernehmen. Ein Kunde, der Pflegegrad 1 seit einem Tag vor dem 01.01.2027 hat, MUST den Entlastungsbetrag bis zum 30.06.2028 wie alle anderen erhalten; danach MUST er 0 sein. Beginnt sein Pflegegrad 1 am 01.01.2027 oder später, MUST der Entlastungsbetrag 0 sein. Fehlt das Datum bei Pflegegrad 1, MUST das System den Betrag ebenfalls nur bis zum 30.06.2028 gewähren und auf der Kundenseite „Pflegegrad seit fehlt“ anzeigen.
 
 #### Scenario: Pflegegrad 1 schon vor 2027
 
@@ -122,3 +122,8 @@ Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen und beim CSV-I
 
 - **WHEN** bei Herrn Schulz mit Pflegegrad 1 kein Datum eingetragen ist
 - **THEN** erhält er den Betrag, und die Kundenseite zeigt „Pflegegrad seit fehlt“
+
+#### Scenario: Ende ohne Datum
+
+- **WHEN** bei Herrn Schulz mit Pflegegrad 1 am 01.07.2028 immer noch kein Datum eingetragen ist
+- **THEN** zeigt sein Konto ab diesem Tag 0,00 € Entlastungsbetrag
