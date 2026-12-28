@@ -11,6 +11,7 @@ import '../models.dart';
 import '../record_tabs.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'assignment_declarations.dart';
 import 'client_addon_prices.dart';
 import 'client_documents.dart';
 import 'client_intake_card.dart';
@@ -85,7 +86,10 @@ class ClientRecord extends StatelessWidget {
         RecordTab(
           id: 'budgets',
           label: 'Budgets',
-          child: page([_budget(context)]),
+          child: page([
+            _budget(context),
+            if (appState.connected) AssignmentDeclarationsCard(client: client),
+          ]),
         ),
         if (appState.can('kundendokumente.lesen'))
           RecordTab(

@@ -68,6 +68,25 @@ In „Meine Betreuung“ MUST der Kunde eine vorbereitete Erklärung mit ihrem v
 - **WHEN** Nicole eine Erklärung für Frau Meier vorbereitet hat und Frau Meier „Meine Betreuung“ öffnet
 - **THEN** liest Frau Meier den vollen Text, unterschreibt und kann das PDF herunterladen
 
+### Requirement: Abtretungserklärungen in der Kundenakte
+
+Die Kundenseite MUST je Budget Art, Gültigkeit und fehlendes Dokument jeder Abtretungserklärung zeigen. Wer Kunden bearbeiten darf, MUST dort Erklärungen anlegen, unterschreiben lassen, hochladen und widerrufen können; allen anderen MUST NOT diese Aktionen angeboten werden.
+
+#### Scenario: Übersicht je Budget
+
+- **WHEN** Frau Meier eine Papiererklärung für den Entlastungsbetrag ohne Dokument und eine digital unterschriebene für die Verhinderungspflege hat
+- **THEN** zeigt die Kundenseite beide mit Gültigkeit, bei der ersten „Dokument fehlt“ und beim Umwandlungsanspruch „Keine Erklärung hinterlegt.“
+
+#### Scenario: Teamleitung sieht die Erklärungen nur
+
+- **WHEN** die Teamleitung die Kundenseite von Frau Meier öffnet
+- **THEN** sieht sie die Gültigkeit der Erklärungen, aber keine Aktionen
+
+#### Scenario: Widerruf auf der Kundenseite
+
+- **WHEN** Nicole „Widerrufen“ wählt und den letzten gültigen Tag speichert
+- **THEN** zeigt die Kundenseite den Zeitraum mit diesem Ende
+
 ### Requirement: Abtretung auf dem Leistungsnachweis
 
 Der Leistungsnachweis MUST für jedes vom Kunden genutzte Budget, dessen Abtretungserklärung an mindestens einem Tag des Monats gültig ist, diesen Text tragen: „Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach § 45b SGB XI für den o. g. Zeitraum an die <Firma> zu zahlen.“ Bei Verhinderungspflege MUST „§ 39 SGB XI“, beim Umwandlungsanspruch „§ 45a SGB XI“ stehen. <Firma> MUST der Name aus den Betriebsdaten sein. Ohne gültige Erklärung und bei Abrechnungsart „Privatrechnung“ MUST der Text fehlen. Bei der Monatsunterschrift MUST NOT eine Auswahl der Abtretung erscheinen.

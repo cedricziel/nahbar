@@ -933,7 +933,25 @@ class AppState extends ChangeNotifier implements ImportService {
     String clientId,
   ) async => connected ? _api.assignmentDeclarations(clientId) : const [];
 
-  /// The client record repeats the § 45b declaration, so it is reloaded.
+  /// The client record repeats the § 45b declaration, so every change reloads
+  /// it.
+  Future<void> addAssignmentDeclaration(
+    String clientId, {
+    required String budget,
+    required bool digital,
+    required DateTime validFrom,
+    DateTime? validUntil,
+  }) async {
+    await _api.createAssignmentDeclaration(
+      clientId,
+      budget: budget,
+      digital: digital,
+      validFrom: validFrom,
+      validUntil: validUntil,
+    );
+    await refresh();
+  }
+
   Future<void> signAssignmentDeclaration(
     String clientId,
     String id,
@@ -942,6 +960,18 @@ class AppState extends ChangeNotifier implements ImportService {
     await _api.signAssignmentDeclaration(clientId, id, signatureData);
     await refresh();
   }
+
+  Future<void> withdrawAssignmentDeclaration(
+    String clientId,
+    String id,
+    DateTime validUntil,
+  ) async {
+    await _api.withdrawAssignmentDeclaration(clientId, id, validUntil);
+    await refresh();
+  }
+
+  Future<void> deleteAssignmentDeclaration(String clientId, String id) =>
+      _api.deleteAssignmentDeclaration(clientId, id);
 
   Future<void> downloadAssignmentDeclaration(String clientId, String id) =>
       download('/clients/$clientId/assignment-declarations/$id/document');
@@ -3760,14 +3790,21 @@ class AppState extends ChangeNotifier implements ImportService {
     String clientId,
     String kind,
     String filename,
-    Uint8List bytes,
-  ) async {
+    Uint8List bytes, {
+    String? declarationId,
+  }) async {
     if (!connected) {
       throw const ApiError(
         'Dokumente lassen sich nur mit verbundener API hochladen.',
       );
     }
-    await _api.uploadClientDocument(clientId, kind, filename, bytes);
+    await _api.uploadClientDocument(
+      clientId,
+      kind,
+      filename,
+      bytes,
+      declarationId: declarationId,
+    );
   }
 
   Future<void> downloadClientDocument(String clientId, String documentId) =>
