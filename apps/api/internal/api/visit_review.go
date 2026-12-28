@@ -48,8 +48,10 @@ type ReviewItem struct {
 	Highlights     []string   `json:"highlights"`
 	ReviewedAt     *time.Time `json:"reviewedAt"`
 	ReviewedByName string     `json:"reviewedByName"`
-	// Km sums the trips recorded to this visit; null when there are none.
+	// Km sums the trips to and from this visit; null when there are none.
 	Km *float64 `json:"km"`
+	// ShoppingTrips are the trips the carer drove with the client.
+	ShoppingTrips []ReviewShoppingTrip `json:"shoppingTrips"`
 	// StaffingPairKey is shared by the two rows of a double-staffed visit.
 	StaffingPairKey string `json:"staffingPairKey"`
 	// The Besonderheit of the carer (Notes) and of the office (TeamHint) with
@@ -60,6 +62,12 @@ type ReviewItem struct {
 	TeamHint   string     `json:"teamHint"`
 	TeamHintBy string     `json:"teamHintBy"`
 	TeamHintAt *time.Time `json:"teamHintAt"`
+}
+
+// ReviewShoppingTrip is a trip the carer drove with the client on the visit.
+type ReviewShoppingTrip struct {
+	DistanceKm float64 `json:"distanceKm"`
+	CompanyCar bool    `json:"companyCar"`
 }
 
 // ReviewWorkDay is a carer's work day that started on the reviewed date.
@@ -93,7 +101,10 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		       st.name, v.status, v.planned_start, v.planned_end, v.actual_start, v.actual_end,
 		       v.status_reason, v.deviation_comment, v.correction_reason, v.signature_data <> '',
 		       v.reviewed_at, COALESCE(u.name, ''),
-		       (SELECT SUM(t.distance_km)::float8 FROM trips t WHERE t.tenant_id=v.tenant_id AND t.visit_id=v.id),
+		       (SELECT SUM(t.distance_km)::float8 FROM trips t WHERE t.tenant_id=v.tenant_id AND t.visit_id=v.id AND t.kind='travel'),
+		       (SELECT COALESCE(jsonb_agg(jsonb_build_object('distanceKm', t.distance_km, 'companyCar', t.company_car)
+		                                  ORDER BY t.created_at, t.id), '[]')
+		        FROM trips t WHERE t.tenant_id=v.tenant_id AND t.visit_id=v.id AND t.kind='shopping' AND t.status='complete'),
 		       COALESCE(v.staffing_pair_key::text, ''),
 		       v.notes, COALESCE(nu.name, ''), v.notes_at, v.team_hint, COALESCE(hu.name, ''), v.team_hint_at
 		FROM visits v
@@ -115,7 +126,7 @@ func (e actionEnv) reviewItems(where string, extra ...any) ([]ReviewItem, error)
 		if err := rows.Scan(&i.ID, &i.ClientID, &i.ClientName, &i.EmployeeID, &i.EmployeeName,
 			&i.ServiceName, &i.Status, &i.PlannedStart, &i.PlannedEnd, &i.ActualStart, &i.ActualEnd,
 			&i.StatusReason, &i.DeviationComment, &i.CorrectionReason, &i.Signed,
-			&i.ReviewedAt, &i.ReviewedByName, &i.Km, &i.StaffingPairKey,
+			&i.ReviewedAt, &i.ReviewedByName, &i.Km, &i.ShoppingTrips, &i.StaffingPairKey,
 			&i.Notes, &i.NotesBy, &i.NotesAt, &i.TeamHint, &i.TeamHintBy, &i.TeamHintAt); err != nil {
 			return nil, err
 		}

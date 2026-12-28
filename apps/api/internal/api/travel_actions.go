@@ -30,7 +30,7 @@ func (e actionEnv) submitTravelStatement(id string) (TravelStatement, *actionErr
 	if err := e.Q.QueryRow(e.Ctx, `
 		SELECT ts.employee_id::text, ts.status, e.team FROM travel_statements ts
 		JOIN employees e ON e.id=ts.employee_id
-		WHERE ts.tenant_id=$1 AND ts.id=$2`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
+		WHERE ts.tenant_id=$1 AND ts.id=$2 FOR UPDATE OF ts`, c.TenantID, id).Scan(&employeeID, &status, &team); err != nil {
 		return TravelStatement{}, refuse(http.StatusNotFound, "travel statement not found")
 	}
 	if ownOnly(c, "fahrtkostenabrechnungen.einreichen") && c.EmployeeID != employeeID {

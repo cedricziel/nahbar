@@ -5,6 +5,7 @@ func (s *Server) fahrtkostenRoutes(m moduleRouter) {
 	m.post("/mileage-rates", "kilometersaetze.festlegen", s.setMileageRate)
 
 	m.get("/trips", "", s.listTrips)
+	m.post("/visits/{id}/shopping-trips", "", s.idempotent(s.addShoppingTrip))
 	m.post("/trips/{id}/correct", "fahrten.korrigieren", s.correctTrip)
 	m.post("/trips/{id}/discard", "fahrten.korrigieren", s.discardTrip)
 	m.get("/trips/{id}/corrections", "", s.tripCorrections)
