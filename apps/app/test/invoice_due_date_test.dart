@@ -213,6 +213,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect((saved as Map)['paymentTermDays'], 45);
+      expect((saved as Map)['payerPaymentTermDays'], 28);
     });
   }
 }

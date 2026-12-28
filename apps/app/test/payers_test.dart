@@ -228,6 +228,26 @@ void main() {
     expect(appState.payers.where((p) => p.id == 'free'), isEmpty);
   });
 
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('a payer has its own payment term at ${width.toInt()} px', (
+      tester,
+    ) async {
+      await open(tester, '/payers/p1', width: width);
+      expect(find.textContaining('28 Tage'), findsOneWidget);
+      final term = field('Eigenes Zahlungsziel (Tage)');
+      await tester.enterText(term, '120');
+      await save(tester);
+      expect(find.text('Zahl zwischen 0 und 90 eingeben'), findsOneWidget);
+      await tester.enterText(term, '45');
+      await save(tester);
+      expect((await appState.getPayer('p1')).paymentTermDays, 45);
+      await tester.enterText(term, '');
+      await save(tester);
+      expect((await appState.getPayer('p1')).paymentTermDays, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('further contacts are kept and removed', (tester) async {
     await open(tester, '/payers/p1');
     await press(tester, find.text('Ansprechpartner hinzufügen'));

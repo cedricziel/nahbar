@@ -34,9 +34,9 @@ func TestPaymentTermSetsTheDueDateOfNewInvoices(t *testing.T) {
 	first := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
 
 	body := billingBody()
-	body["paymentTermDays"] = 30
-	if got := e.expect(t, 200, "PUT", "/api/v1/tenant", office, body); got["paymentTermDays"] != 30.0 {
-		t.Fatalf("payment term after saving: %v", got["paymentTermDays"])
+	body["payerPaymentTermDays"] = 30
+	if got := e.expect(t, 200, "PUT", "/api/v1/tenant", office, body); got["payerPaymentTermDays"] != 30.0 {
+		t.Fatalf("payment term after saving: %v", got["payerPaymentTermDays"])
 	}
 	issued := e.expect(t, 200, "POST", "/api/v1/invoices/"+first+"/issue", office, nil)
 
@@ -58,16 +58,16 @@ func TestPaymentTermChangeLeavesIssuedInvoicesAlone(t *testing.T) {
 	issued := e.issueMarch(t, fx)
 
 	body := billingBody()
-	body["paymentTermDays"] = 60
+	body["payerPaymentTermDays"] = 60
 	e.expect(t, 200, "PUT", "/api/v1/tenant", office, body)
 
-	iso, _ := e.dayText(t, 14)
+	iso, _ := e.dayText(t, 28)
 	got := e.expect(t, 200, "GET", "/api/v1/invoices/"+issued["id"].(string), office, nil)
 	if due, _ := got["dueDate"].(string); !strings.HasPrefix(due, iso) {
 		t.Errorf("due date moved to %q after a new payment term, want %s", due, iso)
 	}
-	if kept := e.expect(t, 200, "PUT", "/api/v1/tenant", office, billingBody()); kept["paymentTermDays"] != 60.0 {
-		t.Errorf("saving the bank details without a term reset it to %v", kept["paymentTermDays"])
+	if kept := e.expect(t, 200, "PUT", "/api/v1/tenant", office, billingBody()); kept["payerPaymentTermDays"] != 60.0 {
+		t.Errorf("saving the bank details without a term reset it to %v", kept["payerPaymentTermDays"])
 	}
 }
 
@@ -84,8 +84,8 @@ func TestPaymentTermOutOfRangeIsRefused(t *testing.T) {
 			t.Errorf("%d days: fields %v", days, out["fields"])
 		}
 	}
-	if got := e.expect(t, 200, "GET", "/api/v1/tenant", office, nil)["paymentTermDays"]; got != 14.0 {
-		t.Errorf("payment term %v after a refused change, want 14", got)
+	if got := e.expect(t, 200, "GET", "/api/v1/tenant", office, nil)["paymentTermDays"]; got != 10.0 {
+		t.Errorf("payment term %v after a refused change, want 10", got)
 	}
 }
 

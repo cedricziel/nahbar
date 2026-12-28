@@ -238,8 +238,13 @@ const _fieldLabels = {
 /// clients and series are plain notes, on a visit they are the Besonderheit of
 /// the carer.
 const _entityFieldLabels = {
+  'tenant': {
+    'payment_term_days': 'Zahlungsziel Privat (Tage)',
+    'payment_term_payer_days': 'Zahlungsziel Kostenträger (Tage)',
+  },
   'payer': {
     'contacts': 'Ansprechpartner',
+    'payment_term_days': 'Zahlungsziel (Tage)',
     'entlastung_payment': 'Entlastungsbetrag, Zahlung',
     'entlastung_recipient_id': 'Entlastungsbetrag, Stelle',
     'entlastung_dispatch': 'Entlastungsbetrag, Versandweg',

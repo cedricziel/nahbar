@@ -92,9 +92,10 @@ type payerRequest struct {
 	City     string `json:"city"`
 	Active   *bool  `json:"active"`
 	// Left out, the following stay as they are.
-	Notes    *string                `json:"notes"`
-	Contacts *[]PayerContact        `json:"contacts"`
-	Budgets  map[string]PayerBudget `json:"budgets"`
+	Notes           *string                `json:"notes"`
+	Contacts        *[]PayerContact        `json:"contacts"`
+	PaymentTermDays optionalDays           `json:"paymentTermDays"`
+	Budgets         map[string]PayerBudget `json:"budgets"`
 }
 
 func scanServiceType(row interface{ Scan(...any) error }) (ServiceType, error) {

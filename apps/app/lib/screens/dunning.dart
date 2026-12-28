@@ -42,7 +42,10 @@ class _DunningPageState extends State<DunningPage> {
   @override
   Widget build(BuildContext context) {
     final overdue = appState.dunningItems;
-    final term = appState.billing.paymentTermDays;
+    final billing = appState.billing;
+    final term =
+        'Privat ${billing.paymentTermDays} Tage, '
+        'Kostenträger ${billing.payerPaymentTermDays} Tage';
     final total = _totalCents(overdue);
     final fees = _feesCents(overdue);
     final level1 = overdue.where((i) => i.level == 1).length;
@@ -126,7 +129,7 @@ class _DunningPageState extends State<DunningPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Zahlungsziel $term Tage. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
+                    'Zahlungsziel: $term. Überfällige Rechnungen lassen sich in drei Stufen mahnen (Erinnerung, 1. und 2. Mahnung), Gebühren: $feeText. Öffentliche Kostenträger wie Pflegekasse und Sozialamt erhalten Zahlungserinnerungen ohne Gebühren. Mahnungen werden im Audit-Trail protokolliert.',
                     style: TextStyle(
                       fontSize: 12,
                       color: context.colors.roseInk,
@@ -216,7 +219,7 @@ class _DunningPageState extends State<DunningPage> {
                   children: [
                     InfoRow(
                       label: 'Zahlungsziel',
-                      value: '$term Tage nach Rechnungsdatum',
+                      value: '$term nach Rechnungsdatum',
                       icon: Icons.schedule_outlined,
                     ),
                     InfoRow(

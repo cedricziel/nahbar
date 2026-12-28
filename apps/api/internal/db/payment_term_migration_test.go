@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestPaymentTermMigrationKeepsBookingsAndDefaultsToFourteenDays(t *testing.T) {
+func TestPaymentTermMigrationKeepsBookingsAndTurnsTheOldDefaultIntoTenDays(t *testing.T) {
 	pool := freshDatabase(t)
 	ctx := context.Background()
 	if err := migrateBefore(ctx, pool, "074"); err != nil {
@@ -26,8 +26,8 @@ func TestPaymentTermMigrationKeepsBookingsAndDefaultsToFourteenDays(t *testing.T
 	if got := p.scalar(`SELECT kind || '/' || amount_cents FROM invoice_payments WHERE id=$1`, payment); got != "payment/20000" {
 		t.Errorf("booking after the migration: %s, want payment/20000", got)
 	}
-	if got := p.scalar(`SELECT payment_term_days::text FROM tenants WHERE id=$1`, tenant); got != "14" {
-		t.Errorf("payment term of an existing tenant: %s, want 14", got)
+	if got := p.scalar(`SELECT payment_term_days::text FROM tenants WHERE id=$1`, tenant); got != "10" {
+		t.Errorf("payment term of an existing tenant: %s, want 10", got)
 	}
 	if got := p.scalar(`SELECT dunning_block_reason || '|' || COALESCE(dunning_block_until::text, '-') FROM invoices WHERE id=$1`, invoice); got != "|-" {
 		t.Errorf("dunning block of an existing invoice: %q, want none", got)

@@ -1005,7 +1005,10 @@ BillingDetails billingDetailsFromJson(Json row) => BillingDetails(
   invoiceFooter: row.text('invoiceFooter'),
   paymentTermDays: row.containsKey('paymentTermDays')
       ? row.integer('paymentTermDays')
-      : 14,
+      : 10,
+  payerPaymentTermDays: row.containsKey('payerPaymentTermDays')
+      ? row.integer('payerPaymentTermDays')
+      : 28,
 );
 
 TripCorrection tripCorrectionFromJson(Json row) => TripCorrection(

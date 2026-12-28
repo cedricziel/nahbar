@@ -33,6 +33,18 @@ type PayerBudget struct {
 	Dispatch    string  `json:"dispatch"`
 }
 
+// optionalDays tells a payment term that was left out (keep it) from null
+// (take the tenant's).
+type optionalDays struct {
+	sent bool
+	days *int
+}
+
+func (o *optionalDays) UnmarshalJSON(data []byte) error {
+	o.sent = true
+	return json.Unmarshal(data, &o.days)
+}
+
 // PayerContact is a person at the payer. At most one is the main contact.
 type PayerContact struct {
 	Name           string `json:"name"`
@@ -46,9 +58,11 @@ type PayerContact struct {
 // PayerDetail is a payer with what only the office sees.
 type PayerDetail struct {
 	Payer
-	Notes    string                 `json:"notes"`
-	Contacts []PayerContact         `json:"contacts"`
-	Budgets  map[string]PayerBudget `json:"budgets"`
+	Notes string `json:"notes"`
+	// PaymentTermDays is the payer's own payment term; nil means the tenant's.
+	PaymentTermDays *int                   `json:"paymentTermDays"`
+	Contacts        []PayerContact         `json:"contacts"`
+	Budgets         map[string]PayerBudget `json:"budgets"`
 }
 
 func newPayerDetail() PayerDetail {
@@ -65,7 +79,7 @@ var payerDetailSelect = func() string {
 		columns += fmt.Sprintf(", %[1]s_payment, %[1]s_recipient_id::text, %[1]s_dispatch", b)
 	}
 	return `SELECT id::text, name, type, ik_number, email, phone, street, zip, city, active,
-		notes, contacts::text` + columns + ` FROM payers`
+		notes, payment_term_days, contacts::text` + columns + ` FROM payers`
 }()
 
 func scanPayerDetail(row pgx.Row) (PayerDetail, error) {
@@ -73,7 +87,7 @@ func scanPayerDetail(row pgx.Row) (PayerDetail, error) {
 	var contacts string
 	budgets := make([]PayerBudget, len(payerBudgets))
 	dest := []any{&p.ID, &p.Name, &p.Type, &p.IKNumber, &p.Email, &p.Phone, &p.Street, &p.Zip, &p.City, &p.Active,
-		&p.Notes, &contacts}
+		&p.Notes, &p.PaymentTermDays, &contacts}
 	for i := range budgets {
 		dest = append(dest, &budgets[i].Payment, &budgets[i].RecipientID, &budgets[i].Dispatch)
 	}
@@ -106,6 +120,9 @@ func (p *PayerDetail) apply(req payerRequest) {
 	}
 	if req.Notes != nil {
 		p.Notes = strings.TrimSpace(*req.Notes)
+	}
+	if req.PaymentTermDays.sent {
+		p.PaymentTermDays = req.PaymentTermDays.days
 	}
 	if req.Contacts != nil {
 		p.Contacts = make([]PayerContact, 0, len(*req.Contacts))
@@ -147,6 +164,7 @@ func (p *PayerDetail) presetBudgets() {
 // whoever sends a budget has to decide it.
 func (s *Server) payerErrors(r *http.Request, p, before PayerDetail, chosen map[string]PayerBudget) (fieldErrors, error) {
 	errs := validatePayer(p.Payer, before.IKNumber)
+	errs.ensure(validPaymentTerm(p.PaymentTermDays), "paymentTermDays", "out_of_range")
 	mains := 0
 	errs.ensure(len(p.Contacts) <= maxPayerContacts, "contacts", "out_of_range")
 	for i, contact := range p.Contacts {
@@ -242,9 +260,9 @@ func (s *Server) storePayer(r *http.Request, p PayerDetail) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	columns := []string{"name", "type", "ik_number", "email", "phone", "street", "zip", "city", "active", "notes", "contacts"}
+	columns := []string{"name", "type", "ik_number", "email", "phone", "street", "zip", "city", "active", "notes", "payment_term_days", "contacts"}
 	args := []any{claimsFrom(r.Context()).TenantID, p.Name, p.Type, p.IKNumber, p.Email, p.Phone, p.Street, p.Zip, p.City,
-		p.Active, p.Notes, string(contacts)}
+		p.Active, p.Notes, p.PaymentTermDays, string(contacts)}
 	for _, budget := range payerBudgets {
 		choice := p.Budgets[budget]
 		columns = append(columns, budget+"_payment", budget+"_recipient_id", budget+"_dispatch")

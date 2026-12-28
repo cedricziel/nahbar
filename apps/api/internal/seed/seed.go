@@ -627,9 +627,9 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 			status = "paid"
 			paidAt = issueDate.AddDate(0, 0, 7)
 		}
-		payerID := any(nil)
+		payerID, term := any(nil), 10
 		if cl.Billing == "assignment" {
-			payerID = cl.PayerID
+			payerID, term = cl.PayerID, 28
 		}
 		number := fmt.Sprintf("RE-%d-%04d", issueDate.Year(), seq)
 		var invoiceID string
@@ -638,7 +638,7 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 				subtotal_cents, total_cents, issued_at, due_date, paid_at, notes)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,$10,$11,$12) RETURNING id::text`,
 			tenantID, number, cl.ID, payerID, prevStart, prevEnd.AddDate(0, 0, -1), status,
-			total, issueDate, issueDate.AddDate(0, 0, 14), paidAt,
+			total, issueDate, issueDate.AddDate(0, 0, term), paidAt,
 			"Sammelrechnung "+prevStart.Format("01/2006")).Scan(&invoiceID); err != nil {
 			return err
 		}
