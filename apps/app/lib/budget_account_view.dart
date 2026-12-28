@@ -146,7 +146,7 @@ class ClientBudgetHint extends StatelessWidget {
     final text =
         'Budget ${client.account.year}: '
         '${euro(available < 0 ? 0 : available, precise: true)} verfügbar, '
-        '${client.budgetPercent.toStringAsFixed(0)} % verbraucht';
+        '${client.usedPercent.toStringAsFixed(0)} % verbraucht';
     return client.budgetPercent >= 80
         ? WarningNotice(text, icon: Icons.account_balance_wallet_outlined)
         : Text(text, style: context.smallText);

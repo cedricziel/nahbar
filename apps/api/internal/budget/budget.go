@@ -242,10 +242,10 @@ func (in Input) runYear(year, carry int, pooled bool) ([]MonthRow, int, int) {
 		paid += min(use-paid-row.FromCarryOverCents, current-paid)
 		current -= paid
 		row.UncoveredCents = use - row.FromCarryOverCents - paid
+		row.AvailableCents = carry + current
 		if i == 5 {
 			lapsed, carry = carry, 0
 		}
-		row.AvailableCents = carry + current
 		rows[i] = row
 	}
 	if quarterly {

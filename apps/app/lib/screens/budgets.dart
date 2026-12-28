@@ -124,7 +124,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: EllipsisText(
-              '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
+              '${euro(c.usedCents)} · ${c.usedPercent.toStringAsFixed(0)} %',
               style: TextStyle(color: _budgetColor(context, c)),
             ),
           ),
@@ -653,7 +653,7 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
           CsvNumber.cents(c.account.availableCents),
           CsvNumber.cents(c.usedCents),
           CsvNumber.cents(c.remainingCents),
-          CsvNumber(c.budgetPercent, 0),
+          CsvNumber(c.usedPercent, 0),
           if (c.account.forecast case final f?)
             CsvNumber.cents(f.restCents)
           else

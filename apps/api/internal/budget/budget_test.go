@@ -85,6 +85,30 @@ func TestOldestMoneyIsUsedFirst(t *testing.T) {
 	}
 }
 
+func TestCarryOverIsAvailableThroughJune(t *testing.T) {
+	quarterly := []Accrual{{ValidFrom: day("2027-01-01"), Period: Quarterly}}
+	for _, tc := range []struct {
+		name       string
+		year       int
+		accruals   []Accrual
+		june, july int
+	}{
+		{"monthly year", 2026, nil, 20000 + 6*13100, 7 * 13100},
+		{"quarterly year", 2027, quarterly, 20000 + 3*13100, 13100},
+	} {
+		in := input("2025-01-01")
+		in.Accruals = tc.accruals
+		in.SetCarryOver(tc.year, 20000)
+		first := YM(tc.year * 12)
+		if a := Compute(in, tc.year, (first + 5).first()); a.AvailableCents != tc.june || a.CarryOverRemainingCents != 20000 {
+			t.Errorf("%s: June available = %d, want %d", tc.name, a.AvailableCents, tc.june)
+		}
+		if a := Compute(in, tc.year, (first + 6).first()); a.AvailableCents != tc.july || a.CarryOverLapsedCents != 20000 {
+			t.Errorf("%s: July available = %d, want %d", tc.name, a.AvailableCents, tc.july)
+		}
+	}
+}
+
 func TestCarryOverLapsesAfterTheThirtiethOfJune(t *testing.T) {
 	in := input("2025-01-01")
 	in.EntlastungUsed[Of(day("2025-11-01"))] = 127200

@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/budget_account_view.dart';
 import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/budgets.dart';
 import 'package:nahbar/screens/client_home.dart';
 import 'package:nahbar/screens/clients.dart';
 import 'package:nahbar/theme.dart';
+import 'package:nahbar/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'schedule_publish_test.dart' show makeState;
@@ -215,5 +217,12 @@ void main() {
     );
     expect(state.clients.single.budgetPercent, 100);
     expect(state.clients.single.budgetLabel, 'Überschritten');
+
+    // The printed share stays what is really used: 40,00 € of 212,00 €.
+    await _pump(tester, 1280, ClientBudgetHint(state.clients.single));
+    expect(find.textContaining('19 % verbraucht'), findsOne);
+    expect(find.byType(WarningNotice), findsOne);
+    await _pump(tester, 1280, BudgetsPage(state: state));
+    expect(find.textContaining('· 19 %'), findsOne);
   });
 }

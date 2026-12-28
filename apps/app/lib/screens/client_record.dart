@@ -221,7 +221,7 @@ class ClientRecord extends StatelessWidget {
       title: 'Budget & Leistungen',
       subtitle: 'Jahreskonto ${client.account.year} · Entlastungsbetrag',
       action: StatusChip(
-        '${client.budgetPercent.toStringAsFixed(0)} %',
+        '${client.usedPercent.toStringAsFixed(0)} %',
         client.budgetPercent >= 80 ? context.colors.amber : context.colors.teal,
       ),
       child: Column(

@@ -262,12 +262,13 @@ class Client {
       budget ??
       BudgetSummary.estimate(budgetCents ?? demoMonthlyCents, DateTime.now());
 
-  /// Share of the available Entlastungsbetrag that unbilled visits take; at
-  /// least 100 when some exceed what was released in their service month.
-  double get budgetPercent {
-    final percent = usagePercent(usedCents, account.availableCents);
-    return account.overdrawnCents > 0 && percent < 100 ? 100 : percent;
-  }
+  /// Share of the available Entlastungsbetrag that unbilled visits take.
+  double get usedPercent => usagePercent(usedCents, account.availableCents);
+
+  /// [usedPercent] for warnings, colours and the status; at least 100 when
+  /// some visits exceed what was released in their service month.
+  double get budgetPercent =>
+      account.overdrawnCents > 0 && usedPercent < 100 ? 100 : usedPercent;
 
   int get remainingCents => account.availableCents - usedCents;
 
