@@ -12,6 +12,7 @@ import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/reveal.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -98,6 +99,7 @@ void main() {
         String label,
         String option,
       ) async {
+        await openTableFilters(tester, table: table);
         final filter = inTable(
           find.byWidgetPredicate(
             (w) => w is FilterDropdown && w.label == label,
@@ -185,6 +187,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(inTable(find.byKey(const ValueKey('sort-trip-km'))));
         await tester.pumpAndSettle();
+        await reveal(tester, inTable(find.text('Fahrten exportieren')));
         await tester.tap(inTable(find.text('Fahrten exportieren')));
         await tester.pumpAndSettle();
 

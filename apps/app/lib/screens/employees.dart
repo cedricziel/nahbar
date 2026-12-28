@@ -7,6 +7,7 @@ import '../buttons.dart';
 import '../csv_export.dart';
 import '../employee_wages.dart';
 import '../download.dart';
+import '../filter_bar.dart';
 import '../import_model.dart';
 import '../models.dart';
 import '../nahbar_table.dart';
@@ -31,7 +32,7 @@ class EmployeesPage extends StatefulWidget {
 }
 
 class _EmployeesPageState extends State<EmployeesPage> {
-  String? _team;
+  var _team = '';
   bool _reminderDue = false;
 
   @override
@@ -61,15 +62,12 @@ class _EmployeesPageState extends State<EmployeesPage> {
         message: 'Ändere das Team oder setze einen Filter zurück.',
       ),
       pageFilters: [
-        SizedBox(
-          width: 210,
-          child: SearchSelect<String>(
-            label: 'Team',
-            value: _team,
-            options: {for (final team in teams) team: 'Team $team'},
-            clearLabel: 'Alle Teams',
-            onChanged: (team) => setState(() => _team = team),
-          ),
+        FilterSearchSelect(
+          label: 'Team',
+          value: _team,
+          options: {for (final team in teams) team: 'Team $team'},
+          clearLabel: 'Alle Teams',
+          onChanged: (team) => setState(() => _team = team),
         ),
         StatusChip.filter(
           'Wiedervorlage fällig',
@@ -79,7 +77,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         ),
       ],
       pageFilter: (employee) =>
-          (_team == null || employee.team == _team) &&
+          (_team.isEmpty || employee.team == _team) &&
           (!_reminderDue || employee.documentReminders.isNotEmpty),
       export: _employeesCsv,
       summary: (rows) => ['Gesamt: ${rows.length} Personen'],

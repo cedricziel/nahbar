@@ -14,6 +14,7 @@ import 'support/csv_capture.dart';
 import 'support/fake_api.dart';
 import 'support/me.dart';
 import 'support/search_select.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -116,6 +117,7 @@ void main() {
         );
 
         await _pump(tester, width, InvoicesPage(state: state));
+        await openTableFilters(tester);
         await _reveal(tester, _field('Team'), step: 210);
         await searchAndSelect(tester, _field('Team'), 'Nord');
         await _reveal(tester, _field('Kostenträger'), step: 210);

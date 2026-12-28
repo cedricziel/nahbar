@@ -207,6 +207,17 @@ WidgetbookComponent nahbarTable() => component('NahbarTable', [
     (context) => _table(context, initialFilters: const {'level': '3'}),
     scroll: false,
   ),
+  useCase(
+    'eingeklappte Filter',
+    (context) => Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: 420,
+        child: _table(context, initialFilters: const {'level': '3'}),
+      ),
+    ),
+    scroll: false,
+  ),
   useCase('leer', (context) => _table(context, rows: const []), scroll: false),
   useCase(
     'Fehler',

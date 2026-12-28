@@ -204,6 +204,11 @@ A table is done when it has the following features.
   from the rows. Set `filterOptions` for fixed values. Up to five fixed values
   use `FilterDropdown`. Active filters are visible as chips and can be reset.
   The page-level filter widgets and the column filters must compose.
+- **Filters on small screens.** `NahbarTable` does this, never the screen:
+  `pageFilters` (search, period, team) always show; in the card layout, when
+  the controls need more than one row, the column filters fold behind a „Filter“
+  button with the number of active ones, and active filters stay as chips. Put
+  a filter in `pageFilters` only when people need it at all times.
 - **Export.** `ExportButton` in the `PageHeader`, exporting the current
   filtered and sorted rows — not the raw unfiltered list.
 - **All four states.** Loading (`LoadingState`), empty (`EmptyState`),
