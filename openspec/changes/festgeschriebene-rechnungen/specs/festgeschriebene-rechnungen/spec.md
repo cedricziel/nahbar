@@ -38,7 +38,7 @@ Für Rechnungen im Status `issued`, `paid` oder `cancelled` MUST `GET /api/v1/in
 
 ### Requirement: Festschreibungen sind unveränderlich
 
-Die Anwendungsrolle MUST Festschreibungen nur anlegen und lesen können. Die Datenbank MUST jede Änderung abweisen und eine Löschung vor Ablauf der Aufbewahrungsfrist abweisen, auch für den Eigentümer der Tabelle. Die Frist endet am Ende des Ausstellungsjahres plus der Aufbewahrungsfrist für Abrechnungsunterlagen des Mandanten (mindestens zehn Jahre). Danach MUST die Anonymisierung einer Kundin deren Festschreibungen löschen. Das Löschen eines Mandanten löscht seine Festschreibungen mit.
+Die Anwendungsrolle MUST Festschreibungen nur anlegen und lesen können. Die Datenbank MUST jede Änderung abweisen und eine Löschung vor Ablauf der Aufbewahrungsfrist abweisen, auch für den Eigentümer der Tabelle. Die Frist endet am Ende des Ausstellungsjahres plus der Aufbewahrungsfrist für Abrechnungsunterlagen des Mandanten (mindestens acht Jahre). Danach MUST die Anonymisierung einer Kundin deren Festschreibungen löschen. Das Löschen eines Mandanten löscht seine Festschreibungen mit.
 
 #### Scenario: Ändern wird abgewiesen
 

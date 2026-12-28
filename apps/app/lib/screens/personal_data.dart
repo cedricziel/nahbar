@@ -288,7 +288,7 @@ class ArchiveDialog extends StatelessWidget {
 }
 
 /// The tenant's retention periods. Office staff edit them; billing records
-/// are kept at least ten years (§ 147 AO, § 257 HGB).
+/// are kept at least eight years (§ 147 AO, § 257 HGB).
 class RetentionCard extends StatefulWidget {
   const RetentionCard({super.key, this.state});
 
