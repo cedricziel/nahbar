@@ -124,7 +124,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: EllipsisText(
-              '${euro(c.usedCents)} · ${c.budgetPercent.toStringAsFixed(0)} %',
+              '${euro(c.usedCents)} · ${c.usedPercent.toStringAsFixed(0)} %',
               style: TextStyle(color: _budgetColor(context, c)),
             ),
           ),
@@ -201,6 +201,11 @@ class _BudgetsPageState extends State<BudgetsPage> {
       0,
       (s, c) => s + c.account.carryOverRemainingCents,
     );
+    final carryOverLabel = active
+        .where((c) => c.account.carryOverRemainingCents > 0)
+        .firstOrNull
+        ?.account
+        .carryOverLabel;
     final totalUsed = active.fold<int>(0, (s, c) => s + c.usedCents);
     final warnings = active.where((c) => c.budgetPercent >= 80).toList();
     final rates = _rates(active);
@@ -284,7 +289,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 icon: Icons.account_balance_wallet_outlined,
                 color: context.colors.teal,
                 footnote: totalCarryOver > 0
-                    ? 'davon ${euro(totalCarryOver)} Übertrag bis 30.06.'
+                    ? 'davon ${euro(totalCarryOver)} $carryOverLabel bis 30.06.'
                     : '${active.length} aktive Kunden',
               ),
               KpiCard(
@@ -332,10 +337,15 @@ class _BudgetsPageState extends State<BudgetsPage> {
             _RuleTile(
               icon: Icons.euro_outlined,
               title: 'Entlastungsbetrag',
-              value: '${euro(rates.monthly, precise: true)} / Monat',
+              value: quarter == null
+                  ? '${euro(rates.monthly, precise: true)} / Monat'
+                  : BudgetQuarter.releaseLabel(
+                      rates.monthly,
+                      rates.monthly * 3,
+                    ),
               detail: quarter == null
                   ? '§ 45b SGB XI · Übertrag bis 30.06. des Folgejahres'
-                  : '§ 45b SGB XI · im Quartal ansparbar, Rest ${quarter.lapseLabel}',
+                  : '§ 45b SGB XI · Rest des Quartals ${quarter.lapseLabel}',
               color: context.colors.teal,
             ),
             _RuleTile(
@@ -643,7 +653,7 @@ Download _budgetsCsv(List<Client> clients) => csvDownload('budgets', [
           CsvNumber.cents(c.account.availableCents),
           CsvNumber.cents(c.usedCents),
           CsvNumber.cents(c.remainingCents),
-          CsvNumber(c.budgetPercent, 0),
+          CsvNumber(c.usedPercent, 0),
           if (c.account.forecast case final f?)
             CsvNumber.cents(f.restCents)
           else

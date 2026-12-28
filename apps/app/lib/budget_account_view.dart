@@ -41,16 +41,21 @@ class BudgetAccountView extends StatelessWidget {
           WarningNotice(notice, icon: Icons.hourglass_bottom),
         ],
         const SizedBox(height: 12),
+        if (quarter != null)
+          _Line(
+            'Entlastungsbetrag',
+            BudgetQuarter.releaseLabel(account.monthlyRateCents, quarter.cents),
+          ),
         _Line(
           'Anspruch ${account.year}',
           '${euro(account.accruedCents, precise: true)} '
-              '(${euro(account.monthlyRateCents, precise: true)} je Monat)',
+              '${quarter == null ? '(${euro(account.monthlyRateCents, precise: true)} je Monat)' : 'bis heute freigegeben'}',
         ),
         if (quarter != null)
           _Line(
             'Laufendes Quartal',
-            'noch ${euro(quarter.availableCents, precise: true)} '
-                'von ${euro(quarter.cents, precise: true)}, ${quarter.lapseLabel}',
+            '${euro(quarter.availableCents, precise: true)} verfügbar, '
+                '${quarter.lapseLabel}',
           ),
         if (quarter != null && quarter.lapsedCents > 0)
           _Line(
@@ -59,7 +64,7 @@ class BudgetAccountView extends StatelessWidget {
           ),
         if (quarter == null || account.carryOverRemainingCents > 0)
           _Line(
-            'Übertrag aus ${account.year - 1}',
+            account.carryOverLabel,
             euro(account.carryOverRemainingCents, precise: true),
           ),
         _Line(
@@ -141,7 +146,7 @@ class ClientBudgetHint extends StatelessWidget {
     final text =
         'Budget ${client.account.year}: '
         '${euro(available < 0 ? 0 : available, precise: true)} verfügbar, '
-        '${client.budgetPercent.toStringAsFixed(0)} % verbraucht';
+        '${client.usedPercent.toStringAsFixed(0)} % verbraucht';
     return client.budgetPercent >= 80
         ? WarningNotice(text, icon: Icons.account_balance_wallet_outlined)
         : Text(text, style: context.smallText);

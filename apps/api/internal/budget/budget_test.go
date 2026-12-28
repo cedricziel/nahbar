@@ -85,6 +85,30 @@ func TestOldestMoneyIsUsedFirst(t *testing.T) {
 	}
 }
 
+func TestCarryOverIsAvailableThroughJune(t *testing.T) {
+	quarterly := []Accrual{{ValidFrom: day("2027-01-01"), Period: Quarterly}}
+	for _, tc := range []struct {
+		name       string
+		year       int
+		accruals   []Accrual
+		june, july int
+	}{
+		{"monthly year", 2026, nil, 20000 + 6*13100, 7 * 13100},
+		{"quarterly year", 2027, quarterly, 20000 + 3*13100, 13100},
+	} {
+		in := input("2025-01-01")
+		in.Accruals = tc.accruals
+		in.SetCarryOver(tc.year, 20000)
+		first := YM(tc.year * 12)
+		if a := Compute(in, tc.year, (first + 5).first()); a.AvailableCents != tc.june || a.CarryOverRemainingCents != 20000 {
+			t.Errorf("%s: June available = %d, want %d", tc.name, a.AvailableCents, tc.june)
+		}
+		if a := Compute(in, tc.year, (first + 6).first()); a.AvailableCents != tc.july || a.CarryOverLapsedCents != 20000 {
+			t.Errorf("%s: July available = %d, want %d", tc.name, a.AvailableCents, tc.july)
+		}
+	}
+}
+
 func TestCarryOverLapsesAfterTheThirtiethOfJune(t *testing.T) {
 	in := input("2025-01-01")
 	in.EntlastungUsed[Of(day("2025-11-01"))] = 127200
@@ -213,7 +237,7 @@ func TestTheMonthlyAmountsAddUpWithinTheQuarter(t *testing.T) {
 		"2027-01-20": 13100, "2027-02-20": 26200, "2027-03-31": 39300, "2027-04-01": 13100, "2027-05-01": 26200,
 	} {
 		a := Compute(in, 2027, day(asOf))
-		if a.AvailableCents != want || a.Quarter.Cents != want || a.Quarter.AvailableCents != want {
+		if a.AvailableCents != want || a.Quarter.Cents != 39300 || a.Quarter.AvailableCents != want {
 			t.Errorf("%s: available = %d, quarter = %+v, want %d", asOf, a.AvailableCents, *a.Quarter, want)
 		}
 	}
@@ -239,22 +263,34 @@ func TestTheQuarterRestLapsesAtItsEnd(t *testing.T) {
 	}
 }
 
-func TestTheRestOf2026PaysFirstUntilJune2027(t *testing.T) {
+func TestWhatLapsesFirstIsSpentFirst(t *testing.T) {
 	in := reformed("2026-11-01")
-	if a := Compute(in, 2027, day("2027-01-10")); a.AvailableCents != 26200+13100 {
-		t.Fatalf("january = %+v", a)
+	in.spend("2027-02", 30000)
+	// February draws on the 262,00 € released since January, then on the rest of 2026.
+	a := Compute(in, 2027, day("2027-02-20"))
+	if a.CarryOverCents != 26200 || a.CarryOverUsedCents != 3800 || a.CarryOverRemainingCents != 22400 || a.Quarter.AvailableCents != 0 {
+		t.Fatalf("february = %+v, quarter %+v", a, a.Quarter)
 	}
-	// The remainder of 2026 outlives the quarter's end, the rest of the quarter does not.
-	if a := Compute(in, 2027, day("2027-04-10")); a.AvailableCents != 26200+13100 {
-		t.Fatalf("april = %+v", a)
+	// From April on both lapse on 30 June, so the rest of 2026 goes first.
+	in.spend("2027-04", 10000)
+	a = Compute(in, 2027, day("2027-04-20"))
+	if a.CarryOverRemainingCents != 12400 || a.Quarter.AvailableCents != 13100 || a.Quarter.LapsedCents != 13100 {
+		t.Fatalf("april = %+v, quarter %+v", a, a.Quarter)
 	}
-	if a := Compute(in, 2027, day("2027-07-01")); a.AvailableCents != 13100 || a.CarryOverLapsedCents != 26200 {
+	if a := Compute(in, 2027, day("2027-07-01")); a.AvailableCents != 13100 || a.CarryOverLapsedCents != 12400 {
 		t.Fatalf("july = %+v", a)
 	}
-	in.spend("2027-02", 30000)
-	a := Compute(in, 2027, day("2027-03-01"))
-	if a.CarryOverCents != 26200 || a.CarryOverUsedCents != 26200 || a.Quarter.AvailableCents != 35500 {
-		t.Fatalf("march = %+v, quarter %+v", a, a.Quarter)
+}
+
+func TestTheRestOf2026NeedsNoMonthlyRelease(t *testing.T) {
+	in := reformed("2026-11-01")
+	in.spend("2027-01", 13100+26200)
+	if got := Uncovered(in); got != 0 {
+		t.Fatalf("uncovered = %d, want January and the whole rest of 2026 to cover it", got)
+	}
+	in.spend("2027-01", 100)
+	if got := Uncovered(in); got != 100 {
+		t.Fatalf("uncovered = %d", got)
 	}
 }
 
@@ -275,7 +311,7 @@ func TestOnlyContractMonthsCountTowardsTheQuarter(t *testing.T) {
 	end := day("2027-04-10")
 	in.End = &end
 	a := Compute(in, 2027, day("2027-02-20"))
-	if a.Months[0].AvailableCents != 0 || a.Months[1].AvailableCents != 13100 || a.Months[2].AvailableCents != 26200 || a.Quarter.Cents != 13100 {
+	if a.Months[0].AvailableCents != 0 || a.Months[1].AvailableCents != 13100 || a.Months[2].AvailableCents != 26200 || a.Quarter.Cents != 26200 {
 		t.Fatalf("first quarter = %+v, %+v", a.Months[:3], a.Quarter)
 	}
 	if a.Months[3].AvailableCents != 13100 || a.Months[6].AvailableCents != 0 {
@@ -310,13 +346,39 @@ func TestOpenUseCountsOnlyWhatBurdensTheCurrentQuarter(t *testing.T) {
 	if got := OpenUse(in, open, day("2027-04-15")); got != 10000 {
 		t.Fatalf("open use = %d, want only April's visits", got)
 	}
-	// 262,00 € are left from 2026, so March's visits take that before the quarter.
+	// The first quarter pays for March before the 262,00 € left from 2026 do.
 	in = reformed("2026-11-01")
-	if got := OpenUse(in, open, day("2027-04-15")); got != 36200 {
+	if got := OpenUse(in, open, day("2027-04-15")); got != 10000 {
+		t.Fatalf("open use = %d, want only April's visits", got)
+	}
+	open[Of(day("2027-03-01"))] = 45000
+	if got := OpenUse(in, open, day("2027-04-15")); got != 15700 {
 		t.Fatalf("open use = %d, want April's visits and the carry-over March takes", got)
 	}
-	if got := OpenUse(in, open, day("2026-12-15")); got != 49300 {
+	if got := OpenUse(in, open, day("2026-12-15")); got != 55000 {
 		t.Fatalf("open use in a monthly year = %d, want all", got)
+	}
+}
+
+func TestOverdrawnMeasuresOpenVisitsAgainstTheirServiceMonth(t *testing.T) {
+	jan, mar, apr := Of(day("2027-01-01")), Of(day("2027-03-01")), Of(day("2027-04-01"))
+	for name, tc := range map[string]struct {
+		start string
+		open  map[YM]int
+		asOf  string
+		want  int
+	}{
+		"January beyond its release":   {"2027-01-01", map[YM]int{jan: 20000}, "2027-03-15", 6900},
+		"the rest of 2026 pays":        {"2026-11-01", map[YM]int{jan: 20000}, "2027-03-15", 0},
+		"March may use the quarter":    {"2027-01-01", map[YM]int{mar: 39300}, "2027-03-15", 0},
+		"an earlier quarter is closed": {"2027-01-01", map[YM]int{jan: 20000, apr: 13100}, "2027-04-15", 0},
+		"years to 2026 are unchanged":  {"2026-01-01", map[YM]int{Of(day("2026-01-01")): 20000}, "2026-03-15", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := Overdrawn(reformed(tc.start), tc.open, day(tc.asOf)); got != tc.want {
+				t.Fatalf("overdrawn = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

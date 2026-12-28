@@ -5,25 +5,25 @@ import (
 	"time"
 )
 
-// Story: budgetkonto: Monatsbeträge sammeln sich im Quartal
-func TestTheAmountGrowsMonthByMonthAndRestartsWithTheQuarter(t *testing.T) {
-	e := newEnv(t)
+// quarterClient2027 is a client since January 2027 with the legal amounts and nothing left from 2026.
+func (e *itEnv) quarterClient2027(t *testing.T) tenantFx {
 	fx := e.newTenant(t)
+	e.setBankDetails(t, fx.ID)
 	e.exec(t, `UPDATE clients SET start_date='2027-01-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	return fx
+}
 
-	for _, tc := range []struct {
-		day, expires string
-		want         float64
-	}{
-		{"2027-01-20", "2027-03-31", 13100},
-		{"2027-03-20", "2027-03-31", 39300},
-		{"2027-04-20", "2027-06-30", 13100},
-	} {
-		e.at(tc.day + "T10:00:00Z")
+// Story: budgetkonto: Monatliche Freigabe im Quartal
+func TestEachMonthReleasesItsAmountOfTheQuarter(t *testing.T) {
+	e := newEnv(t)
+	fx := e.quarterClient2027(t)
+	e.issueMonth(t, fx, time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC), 10000, nil)
+	for day, want := range map[string]float64{"2027-01-20": 3100, "2027-02-20": 16200, "2027-03-20": 29300} {
+		e.at(day + "T10:00:00+01:00")
 		account := e.budgetAccount(t, fx, fx.ClientID, 2027)
 		quarter := account["quarter"].(map[string]any)
-		if account["availableCents"] != tc.want || quarter["availableCents"] != tc.want || quarter["expiresOn"] != tc.expires {
-			t.Fatalf("%s: account = %v, want %v", tc.day, account, tc.want)
+		if account["availableCents"] != want || quarter["availableCents"] != want || quarter["cents"] != 39300.0 || quarter["expiresOn"] != "2027-03-31" {
+			t.Errorf("%s: account = %v, want %v available", day, account, want)
 		}
 	}
 	if old := e.budgetAccount(t, fx, fx.ClientID, 2026); old["quarter"] != nil {
@@ -31,14 +31,29 @@ func TestTheAmountGrowsMonthByMonthAndRestartsWithTheQuarter(t *testing.T) {
 	}
 }
 
-// Story: budgetkonto: Mehr als bis dahin angespart
+// Story: budgetkonto: Volles Quartal im letzten Monat
+func TestTheWholeQuarterIsAvailableInItsLastMonth(t *testing.T) {
+	e := newEnv(t)
+	fx := e.quarterClient2027(t)
+	e.at("2027-03-20T10:00:00+01:00")
+	if account := e.budgetAccount(t, fx, fx.ClientID, 2027); account["availableCents"] != 39300.0 {
+		t.Fatalf("march = %v, want 393,00 €", account)
+	}
+	e.issueMonth(t, fx, time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC), 39300, nil)
+}
+
+// Story: budgetkonto: Januar über dem Monatsbetrag
 func TestAJanuaryInvoiceBeyondItsMonthNeedsAReason(t *testing.T) {
 	e := newEnv(t)
-	fx := e.newTenant(t)
-	e.setBankDetails(t, fx.ID)
-	e.exec(t, `UPDATE clients SET start_date='2027-01-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	fx := e.quarterClient2027(t)
 	v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2027, 1, 5, 9, 0, 0, 0, time.UTC), 60)
-	e.exec(t, `UPDATE visits SET price_cents=20000 WHERE id=$1`, v)
+	e.exec(t, `UPDATE visits SET price_cents=39300 WHERE id=$1`, v)
+	// Asked in March, January's own release still decides, for the warning too.
+	e.at("2027-03-10T10:00:00+01:00")
+	warnings := e.expect(t, 200, "GET", "/api/v1/dashboard", fx.Tokens["office"], nil)["budgetWarnings"].([]any)
+	if len(warnings) != 1 || warnings[0].(map[string]any)["percent"].(float64) < 100 {
+		t.Fatalf("warnings = %v", warnings)
+	}
 	id := e.generate(t, fx, fx.ClientID, "2027-01-01", "2027-01-31")
 	refused := e.expect(t, 409, "POST", "/api/v1/invoices/"+id+"/issue", fx.Tokens["office"], nil)
 	if refused["reason"] != "budget_exceeded" || refused["budgetCents"] != 13100.0 {
@@ -52,9 +67,9 @@ func TestAQuarterlyInvoiceOf2027NeedsNoConfirmation(t *testing.T) {
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
 	e.exec(t, `UPDATE clients SET start_date='2027-01-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
-	for m, cents := range map[time.Month]int{1: 5000, 2: 4300, 3: 30000} {
+	for m := time.January; m <= time.March; m++ {
 		v := e.addVisit(t, fx, fx.ClientID, "completed", time.Date(2027, m, 5, 9, 0, 0, 0, time.UTC), 60)
-		e.exec(t, `UPDATE visits SET price_cents=$1 WHERE id=$2`, cents, v)
+		e.exec(t, `UPDATE visits SET price_cents=13100 WHERE id=$1`, v)
 	}
 	// In April the visits still wait for their invoice but burden the first quarter only.
 	e.at("2027-04-05T10:00:00+02:00")
@@ -101,7 +116,7 @@ func TestOnlyContractMonthsMakeUpTheQuarter(t *testing.T) {
 }
 
 // Story: budgetkonto: Rest aus 2026 im ersten Halbjahr 2027
-func TestTheRestOf2026IsSpentFirstIn2027(t *testing.T) {
+func TestTheQuarterIsSpentBeforeTheRestOf2026(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
@@ -110,8 +125,12 @@ func TestTheRestOf2026IsSpentFirstIn2027(t *testing.T) {
 
 	e.at("2027-02-20T10:00:00+01:00")
 	account := e.budgetAccount(t, fx, fx.ClientID, 2027)
-	if account["carryOverRemainingCents"] != 6200.0 || account["carryOverExpiresOn"] != "2027-06-30" || account["availableCents"] != 32400.0 {
-		t.Fatalf("account = %v, want 62,00 € of 2026 and the untouched quarter", account)
+	quarter := account["quarter"].(map[string]any)
+	if quarter["availableCents"] != 6200.0 || quarter["expiresOn"] != "2027-03-31" {
+		t.Fatalf("quarter = %v, want 62,00 € until 31 March", quarter)
+	}
+	if account["carryOverRemainingCents"] != 26200.0 || account["carryOverExpiresOn"] != "2027-06-30" || account["availableCents"] != 32400.0 {
+		t.Fatalf("account = %v, want the rest of 2026 untouched", account)
 	}
 }
 
