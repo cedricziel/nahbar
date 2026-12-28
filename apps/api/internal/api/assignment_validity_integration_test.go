@@ -40,21 +40,21 @@ func TestPayerInvoiceOutsideTheAssignmentNeedsConfirmation(t *testing.T) {
 	}
 
 	id := draft(fx.ClientID)
-	e.exec(t, `UPDATE clients SET assignment_valid_from='2026-03-10' WHERE id=$1`, fx.ClientID)
+	e.declareAssignment(t, fx.ClientID, budgetEntlastung, "2026-03-10", nil)
 	out := issue(id, 409, nil)
 	if out["reason"] != "assignment_not_covered" || out["validFrom"] != "2026-03-10" ||
 		!strings.Contains(out["error"].(string), "Abtretungserklärung gilt nur ab 10.03.2026") {
 		t.Fatalf("assignment starting late: %v", out)
 	}
-	e.exec(t, `UPDATE clients SET assignment_valid_from='2026-01-01', assignment_valid_until='2026-03-15' WHERE id=$1`, fx.ClientID)
+	e.declareAssignment(t, fx.ClientID, budgetEntlastung, "2026-01-01", "2026-03-15")
 	if out := issue(id, 409, nil); out["validUntil"] != "2026-03-15" {
 		t.Errorf("expired assignment: %v", out)
 	}
-	e.exec(t, `UPDATE clients SET assignment_valid_until='2026-12-31' WHERE id=$1`, fx.ClientID)
+	e.declareAssignment(t, fx.ClientID, budgetEntlastung, "2026-01-01", "2026-12-31")
 	issue(id, 200, nil)
 
 	other := e.addClient(t, fx)
-	e.exec(t, `UPDATE clients SET assignment_valid_from='2026-03-10' WHERE id=$1`, other)
+	e.declareAssignment(t, other, budgetEntlastung, "2026-03-10", nil)
 	if out := issue(draft(other), 200, map[string]any{"confirmAssignment": true}); out["status"] != "issued" {
 		t.Fatalf("confirmed issue: %v", out)
 	}

@@ -14,7 +14,7 @@ import (
 // Assignments are the two assignments (Abtretungen) a client can give with the
 // signature under a month, openspec change "abtretung-bei-unterschrift". They
 // document her choice and do not decide who is billed: that stays with
-// clients.billing_mode and clients.assignment_signed.
+// clients.billing_mode and the declarations in assignment_declarations.
 type Assignments struct {
 	Entlastung   bool `json:"entlastung"`
 	Verhinderung bool `json:"verhinderung"`
@@ -31,8 +31,8 @@ type assignmentsRequest struct {
 // declaration when it is valid on at least one day of the month.
 const assignmentDefaults = `
 	COALESCE(c.assignment_default_entlastung,
-	         c.assignment_signed AND COALESCE(c.assignment_valid_from < $3::date, true)
-	                             AND COALESCE(c.assignment_valid_until >= $2::date, true)),
+	         EXISTS (SELECT 1 FROM assignment_declarations d WHERE d.client_id=c.id AND d.budget='entlastung'
+	                 AND daterange(d.valid_from, d.valid_until, '[]') && daterange($2::date, $3::date))),
 	c.assignment_default_verhinderung`
 
 // chosenAssignments is the choice stored with a signature, nil when the client

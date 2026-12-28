@@ -27,7 +27,8 @@ func TestBillingRunPreviewNamesBudgetAndAssignmentTogether(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
-	e.exec(t, `UPDATE clients SET start_date='2026-11-01', budget_cents=NULL, assignment_valid_until='2026-10-31' WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET start_date='2026-11-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	e.declareAssignment(t, fx.ClientID, budgetEntlastung, nil, "2026-10-31")
 	for day := range 6 {
 		e.addVisit(t, fx, fx.ClientID, "completed", november.AddDate(0, 0, day), 60)
 	}

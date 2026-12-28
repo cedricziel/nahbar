@@ -31,7 +31,7 @@ func foreignBody(r route, b *tenantFx) any {
 	switch r.Method + " " + r.Pattern {
 	case "PUT /api/v1/clients/{id}":
 		body := pick("firstName", "lastName", "birthDate", "careLevel", "street", "zip", "city", "lat", "lng",
-			"phone", "email", "payerId", "billingMode", "assignmentSigned", "budgetCents",
+			"phone", "email", "payerId", "billingMode", "assignmentSigned", "assignmentValidFrom", "budgetCents",
 			"verhinderungBudgetCents", "status", "startDate", "endDate", "notes", "contacts")
 		body["notes"] = "overwritten by another tenant"
 		return body

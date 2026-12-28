@@ -165,9 +165,23 @@ func (e *itEnv) addEmployee(t *testing.T, tenantID, team string) string {
 		VALUES ($1,'Erika','Muster','part_time',20,$2) RETURNING id::text`, tenantID, team)
 }
 
+// addClient inserts a client billed to the payer, with a § 45b declaration
+// that has no dates and so covers every month.
 func (e *itEnv) addClient(t *testing.T, fx tenantFx) string {
-	return e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, payer_id, budget_cents, insurance_number, start_date)
+	t.Helper()
+	id := e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, payer_id, budget_cents, insurance_number, start_date)
 		VALUES ($1,'Karl','Kunde','1940-01-01',$2,100000,'A123456780','2024-01-01') RETURNING id::text`, fx.ID, fx.PayerID)
+	e.declareAssignment(t, id, budgetEntlastung, nil, nil)
+	return id
+}
+
+// declareAssignment replaces the client's declarations for the budget by one
+// signed on paper for the period.
+func (e *itEnv) declareAssignment(t *testing.T, clientID, budget string, from, until any) {
+	t.Helper()
+	e.exec(t, `DELETE FROM assignment_declarations WHERE client_id=$1 AND budget=$2`, clientID, budget)
+	e.exec(t, `INSERT INTO assignment_declarations (tenant_id, client_id, budget, valid_from, valid_until)
+		SELECT tenant_id, id, $2, $3::text::date, $4::text::date FROM clients WHERE id=$1`, clientID, budget, from, until)
 }
 
 // testSignature is a 1×1 PNG as the field app sends it at check-out.
@@ -202,7 +216,7 @@ func (e *itEnv) inTenant(t *testing.T, tenantID string, fn func(tx pgx.Tx)) {
 func clientBody() map[string]any {
 	return map[string]any{
 		"firstName": "Neu", "lastName": "Kunde", "birthDate": "1945-05-05", "careLevel": 2,
-		"billingMode": "private", "assignmentSigned": true, "budgetCents": 13100,
+		"billingMode": "private", "budgetCents": 13100,
 		"verhinderungBudgetCents": 0, "status": "active",
 	}
 }

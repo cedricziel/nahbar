@@ -79,7 +79,7 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 		t.Fatalf("export: status %d: %s", status, body)
 	}
 	files := unzip(t, body)
-	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "betreuungsbedarf.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
+	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "betreuungsbedarf.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json", "abtretungen.json"} {
 		if files[want] == nil {
 			t.Errorf("export lacks %s; has %v", want, keys(files))
 		}
@@ -87,6 +87,13 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 	var master map[string]any
 	if err := json.Unmarshal(files["stammdaten.json"], &master); err != nil {
 		t.Fatal(err)
+	}
+	var declarations []map[string]any
+	if err := json.Unmarshal(files["abtretungen.json"], &declarations); err != nil {
+		t.Fatal(err)
+	}
+	if len(declarations) != 1 || declarations[0]["budget"] != "entlastung" || declarations[0]["source"] != "paper" {
+		t.Errorf("abtretungen.json = %v, want the § 45b declaration", declarations)
 	}
 	var slots []map[string]any
 	if err := json.Unmarshal(files["betreuungsbedarf.json"], &slots); err != nil {
@@ -207,6 +214,9 @@ func TestClientWithoutEvidenceIsDeleted(t *testing.T) {
 	e.expect(t, 200, "POST", path, fx.Tokens["office"], map[string]string{"confirmName": " Karl Kunde "})
 	if n := e.scalar(t, `SELECT count(*)::text FROM clients WHERE id=$1`, fx.ClientID); n != "0" {
 		t.Error("client still exists")
+	}
+	if n := e.scalar(t, `SELECT count(*)::text FROM entity_changes WHERE tenant_id=$1 AND entity='assignment_declaration'`, fx.ID); n != "0" {
+		t.Errorf("%s changes of the deleted client's declarations are left", n)
 	}
 	e.expect(t, 401, "POST", "/api/v1/auth/login", "", map[string]string{"email": clientLogin(fx), "password": testPassword})
 	if n := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND action='erase_delete' AND entity_id=$2 AND role='buero' AND user_id IS NOT NULL`, fx.ID, fx.ClientID); n != "1" {

@@ -112,6 +112,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"leistungsnachweise.json", `SELECT COALESCE(jsonb_agg((to_jsonb(p) - 'signature_data') || jsonb_build_object(
 				'has_signature', p.signature_data <> '') ORDER BY p.month, p.id), '[]')
 			FROM care_proofs p WHERE p.tenant_id=$1 AND p.client_id=$2`},
+		{"abtretungen.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'tenant_id' ORDER BY d.budget, d.valid_from, d.id), '[]')
+			FROM assignment_declarations d WHERE d.tenant_id=$1 AND d.client_id=$2`},
 		{"dokumente.json", `SELECT COALESCE(jsonb_agg(to_jsonb(d) - 'data' ORDER BY d.created_at, d.id), '[]')
 			FROM client_documents d WHERE d.tenant_id=$1 AND d.client_id=$2`},
 		{"foto.json", `SELECT COALESCE(to_jsonb(f) - 'data' - 'tenant_id', '{}'::jsonb)
@@ -129,7 +131,7 @@ var exportSections = map[erasure.Kind][]exportSection{
 			LEFT JOIN service_types st ON st.tenant_id=p.tenant_id AND st.id=p.service_type_id
 			WHERE p.tenant_id=$1 AND p.client_id=$2`},
 		{"hinweise.json", noticesJSON("client_id")},
-		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences", "client_addon_prices")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences", "client_addon_prices", "assignment_declarations")},
 	},
 	// Visits leave out notes, signatures and files: they are the clients'
 	// health data (Art. 15 (4) DSGVO).
@@ -171,6 +173,7 @@ Person gespeichert hat. Der Abruf steht im Audit-Trail.
 zugaenge.json   Anmeldungen ohne Passwörter und Schlüssel.
 personalangaben.json  Personalangaben einer Kraft (nur für Zugänge mit Recht auf die Personalakte).
 befristungsentscheidungen.json  Entscheidungen über die Befristung einer Kraft.
+abtretungen.json  Abtretungserklärungen je Budget mit ihrer Gültigkeit.
 vereinbarungen.json  Abweichende Beträge für Zusatzleistungen, die mit dem Kunden vereinbart sind, mit Notiz.
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.

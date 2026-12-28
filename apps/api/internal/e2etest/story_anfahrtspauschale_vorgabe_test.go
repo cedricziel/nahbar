@@ -62,7 +62,7 @@ func (w *travelWorld) kasse(t *testing.T) {
 	w.office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+f.clientID, map[string]any{
 		"firstName": e2ePrefix, "lastName": "Feld " + f.run, "birthDate": "1940-01-01", "careLevel": 2,
 		"street": "Teststraße 1", "zip": "40217", "city": "Düsseldorf", "lat": 51.22, "lng": 6.78,
-		"billingMode": "assignment", "assignmentSigned": true, "payerId": payer, "insuranceNumber": "A123456780",
+		"billingMode": "assignment", "assignmentSigned": true, "assignmentValidFrom": "2024-01-01", "payerId": payer, "insuranceNumber": "A123456780",
 		"status": "active", "startDate": day(truncateLocalDay(time.Now()).AddDate(0, -3, 0)), "contacts": []any{},
 	})
 }

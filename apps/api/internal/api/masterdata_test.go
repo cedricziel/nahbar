@@ -77,7 +77,7 @@ func mdClientPayload(payerID string) map[string]any {
 	return map[string]any{
 		"firstName": "Erika", "lastName": mdUnique("Muster"), "birthDate": "1940-05-17", "careLevel": 3,
 		"street": "Bilker Allee 12", "zip": "40217", "city": "Düsseldorf", "phone": "0211 123456",
-		"payerId": payerID, "billingMode": "assignment", "assignmentSigned": true,
+		"payerId": payerID, "billingMode": "assignment", "assignmentSigned": true, "assignmentValidFrom": "2020-01-01",
 		"budgetCents": 13100, "verhinderungBudgetCents": 161200, "status": "active", "startDate": "2020-01-01",
 		"contacts": []map[string]any{{"name": "Hans Muster", "relation": "Sohn", "phone": "0171 1", "email": "hans@example.de", "authorized": true}},
 	}
@@ -252,7 +252,7 @@ func TestClientPartialUpdateKeepsOwnBudgetAndMissingPayer(t *testing.T) {
 		t.Fatalf("explicit zero budget became %v", got.Body["budgetCents"])
 	}
 
-	e.exec(t, `UPDATE clients SET payer_id=NULL, billing_mode='private', assignment_signed=false WHERE id=$1`, id)
+	e.exec(t, `UPDATE clients SET payer_id=NULL, billing_mode='private' WHERE id=$1`, id)
 	got = e.do("PUT", "/api/v1/clients/"+id, mdOffice, map[string]any{"notes": "ohne Kostenträger"}).want(t, 200)
 	if got.Body["notes"] != "ohne Kostenträger" || e.scalar(t, `SELECT COALESCE(payer_id::text,'null') FROM clients WHERE id=$1`, id) != "null" {
 		t.Fatalf("client without payer after update: %v", got.Body)

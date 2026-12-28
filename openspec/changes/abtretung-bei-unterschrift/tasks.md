@@ -1,18 +1,26 @@
 # Tasks
 
-## 1. Backend
+## 1. Abtretungserklärung je Budget
 
-- [x] 1.1 Migration 091 mit Auswahl und Voreinstellung; Verifikation: Tests in `apps/api/internal/api/care_proof_assignment_integration_test.go`
-- [x] 1.2 Auswahl bei der Monatsunterschrift, Voreinstellung und Hinweis in der API; Verifikation: dieselbe Testdatei, dazu `permissions_test.go` und `routes_test.go`
-- [x] 1.3 Zeile „Abtretung: …“ auf dem Monatsblatt; Verifikation: `TestMonatsblattNamesOnlyTheChosenAssignments`
+- [x] 1.1 Migration mit Tabelle, Übernahme und Prüfung der Deckung; Verifikation: `apps/api/internal/db/assignment_declarations_migration_test.go`
+- [x] 1.2 API zum Anlegen, Auflisten, Widerrufen und für das Dokument; Verifikation: `apps/api/internal/api/assignment_declarations_integration_test.go`, dazu `permissions_test.go` und `routes_test.go`
+- [x] 1.3 Kundenformular, Rechnung und Monatsabrechnung lesen die Erklärung; Verifikation: `assignment_validity_integration_test.go` und `billing_run_integration_test.go`
+- [x] 1.4 Datenauskunft und Löschung; Verifikation: `personal_data_integration_test.go`
 
-## 2. App
+## 2. Text aus den Stammdaten
 
-- [x] 2.1 Kästchen im Unterschriftsdialog der Kundin; Verifikation: `apps/app/test/client_home_test.dart` bei 320 px und 1280 px
-- [x] 2.2 Voreinstellung und Hinweis auf der Seite „Unterschriften“; Verifikation: `apps/app/test/proofs_test.dart` bei 320 px und 1280 px
-- [x] 2.3 `AssignmentChoice` in Inventar und Komponentenkatalog; Verifikation: Tests in `apps/widgetbook`
+- [ ] 2.1 Text je genutztem Budget auf dem Nachweis, festgeschrieben mit Unterschrift und Freigabe; Verifikation: Tests in `apps/api/internal/pdf` und `apps/api/internal/api`
+- [ ] 2.2 Auswahl, Voreinstellung und Hinweis in API, App und Komponentenkatalog entfernen; Verifikation: `client_home_test.dart` und `proofs_test.dart` bei 320 px und 1280 px
 
-## 3. Auslieferung
+## 3. Digital unterschreiben
 
-- [ ] 3.1 Offene Fragen mit Matthias klären, zuerst den Wortlaut; Verifikation: Antworten stehen im Proposal
-- [ ] 3.2 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: `GET /readyz` antwortet `200`, und ein mit Auswahl unterschriebener Demo-Nachweis zeigt die Zeile „Abtretung: …“
+- [ ] 3.1 Unterschrift im eigenen Zugang und auf einem Gerät der Verwaltung, unveränderlich, mit PDF; Verifikation: Integrationstests in `apps/api/internal/api`
+
+## 4. Erklärungen in der App
+
+- [ ] 4.1 Bereich „Abtretungen“ auf der Kundenseite und Unterschrift in der Kundenansicht; Verifikation: Widgettests bei 320 px und 1280 px
+
+## 5. Auslieferung
+
+- [ ] 5.1 Wortlaut der digitalen Erklärung mit Matthias klären; Verifikation: Antwort steht im Proposal
+- [ ] 5.2 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: `GET /readyz` antwortet `200`, und eine übernommene Abtretung erscheint in der Datenauskunft einer Demokundin

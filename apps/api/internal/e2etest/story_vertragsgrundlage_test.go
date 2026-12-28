@@ -54,7 +54,7 @@ func (w *vertragWorld) bill(t *testing.T, mode string) {
 		"startDate": day(truncateLocalDay(time.Now()).AddDate(0, -3, 0)), "contacts": []any{},
 	}
 	if mode == "assignment" {
-		body["assignmentSigned"] = true
+		body["assignmentSigned"], body["assignmentValidFrom"] = true, body["startDate"]
 	}
 	w.office.must(t, http.StatusOK, "PUT", "/api/v1/clients/"+f.clientID, body)
 }

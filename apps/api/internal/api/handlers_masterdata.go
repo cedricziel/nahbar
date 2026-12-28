@@ -17,8 +17,8 @@ import (
 var clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
-	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
-	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
+	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, ad.id IS NOT NULL,
+	       ad.valid_from, ad.valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
@@ -34,7 +34,7 @@ var clientSelect = `
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + intakeColumns + `
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id`
+	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id` + latestReliefDeclaration("c")
 
 type clientRequest struct {
 	FirstName               string    `json:"firstName"`
@@ -201,23 +201,26 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	wanted := req.SubstituteWanted == nil || *req.SubstituteWanted
 	args := append([]any{
 		c.TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
-		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
 		req.ReliefInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
-			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
-			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
+			phone, email, payer_id, billing_mode, budget_cents, verhinderung_budget_cents,
+			status, start_date, end_date, notes, contacts, insurance_number,
 			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, identifier, `+intakeInsertColumns+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,
-			`+placeholders(32, 14)+`)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,
+			$23,$24::text[]::uuid[],$25::text[]::uuid[],$26,$27,$28,
+			`+placeholders(29, 14)+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
+		return
+	}
+	if refusal := s.env(r).recordReliefDeclaration(id, req); refusal != nil {
+		refusal.write(w)
 		return
 	}
 	if err := s.writeFlatCareDemand(r, id, req.CareDemand); err != nil {
@@ -286,23 +289,27 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
 	args := append([]any{
 		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
-		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
+		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
-		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
+		c.TenantID, id,
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
 		req.ReliefInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
-			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13, assignment_signed=$14,
-			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
-			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
-			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			relief_in_use=$31, identifier=$32,
-			`+intakeAssignments(33)+`
-		WHERE tenant_id=$23 AND id=$24`, args...)
+			lat=$8, lng=$9, phone=$10, email=$11, payer_id=$12, billing_mode=$13,
+			budget_cents=$14, verhinderung_budget_cents=$15, status=$16, start_date=$17, end_date=$18,
+			notes=$19, contacts=$20, insurance_number=$21,
+			substitute_wanted=$24, preferred_employee_ids=$25::text[]::uuid[], excluded_employee_ids=$26::text[]::uuid[], care_hints=$27,
+			relief_in_use=$28, identifier=$29,
+			`+intakeAssignments(30)+`
+		WHERE tenant_id=$22 AND id=$23`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
+		return
+	}
+	if refusal := s.env(r).recordReliefDeclaration(id, req); refusal != nil {
+		refusal.write(w)
 		return
 	}
 	// A client with several Einsätze has no single flat demand: a form that sends none keeps them all.

@@ -468,15 +468,21 @@ func seedTenant(ctx context.Context, tx pgx.Tx, spec tenantSpec, index int, hash
 		var id string
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city,
-				lat, lng, phone, email, payer_id, billing_mode, assignment_signed, budget_cents,
+				lat, lng, phone, email, payer_id, billing_mode, budget_cents,
 				verhinderung_budget_cents, status, start_date, notes, contacts, insurance_number)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'active',$18,$19,$20,$21)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'active',$17,$18,$19,$20)
 			RETURNING id::text`,
 			tenantID, first, last, birth, 1+i%4, street, spec.Zip, spec.City, lat, lng,
 			"0211 "+fmt.Sprintf("%08d", 3000000+i), fmt.Sprintf("kunde%d@example.de", i),
-			payer, billing, true, budget, nil, time.Now().AddDate(0, -6, 0),
+			payer, billing, budget, nil, time.Now().AddDate(0, -6, 0),
 			"Betreuung nach § 45b SGB XI", contacts, insurance).Scan(&id); err != nil {
 			return err
+		}
+		if billing == "assignment" {
+			if _, err := tx.Exec(ctx, `INSERT INTO assignment_declarations (tenant_id, client_id, budget, valid_from)
+				VALUES ($1,$2,'entlastung',$3)`, tenantID, id, time.Now().AddDate(0, -6, 0)); err != nil {
+				return err
+			}
 		}
 		clients = append(clients, client{
 			ID: id, First: first, Last: last, Billing: billing, PayerID: payer, Lat: lat, Lng: lng,

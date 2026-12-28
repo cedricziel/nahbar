@@ -622,6 +622,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		insuranceNumber  string
 		period           [2]string
 		validity         [2]*string
+		assigned         bool
 	)
 	err := e.Q.QueryRow(e.Ctx, `
 		SELECT i.status, i.client_id::text, i.total_cents,
@@ -629,11 +630,12 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		       t.account_holder, t.iban, i.payer_id IS NOT NULL, cl.insurance_number,
 		       (SELECT count(*) FROM visits v WHERE v.invoice_id=i.id AND v.status='completed' AND v.signature_data=''),
 		       to_char(i.period_start,'YYYY-MM-DD'), to_char(i.period_end,'YYYY-MM-DD'),
-		       to_char(cl.assignment_valid_from,'YYYY-MM-DD'), to_char(cl.assignment_valid_until,'YYYY-MM-DD')
-		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id
+		       to_char(ad.valid_from,'YYYY-MM-DD'), to_char(ad.valid_until,'YYYY-MM-DD'),
+		       assignment_covers(cl.id, 'entlastung', i.period_start, i.period_end)
+		FROM invoices i JOIN clients cl ON cl.id=i.client_id JOIN tenants t ON t.id=i.tenant_id`+latestReliefDeclaration("cl")+`
 		WHERE i.tenant_id=$1 AND i.id=$2`, c.TenantID, id).
 		Scan(&status, &clientID, &total, &lineCount, &holder, &iban, &toPayer, &insuranceNumber, &unsigned,
-			&period[0], &period[1], &validity[0], &validity[1])
+			&period[0], &period[1], &validity[0], &validity[1], &assigned)
 	if err != nil {
 		return Invoice{}, refuse(http.StatusNotFound, "invoice not found")
 	}
@@ -663,7 +665,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 		return Invoice{}, refuseUnsignedVisits(unsigned)
 	}
 	var assignmentOverride map[string]any
-	if toPayer && !assignmentCovers(validity, period) {
+	if toPayer && !assigned {
 		if !req.ConfirmAssignment {
 			return Invoice{}, refuseAssignmentNotCovered(validity)
 		}
