@@ -127,6 +127,16 @@ Nimmt Nicole eine Bedarfskarte auf, SHALL Nahbar jede Zelle der Tafel prüfen un
 - **WHEN** Sandra Stammkraft von Helga Schneider ist, Petra den kleineren Umweg hat und Nicole die Karte „Helga Schneider · vormittags“ aufnimmt
 - **THEN** sind mögliche Zellen beider Kräfte gleich hervorgehoben, Sandras mit „Stammkraft“, beide mit Umweg und Stunden bis Soll, und im Listenmodus steht Petra vor Sandra
 
+#### Scenario: Wie gut die Kraft den Kunden kennt
+
+- **WHEN** Helga Schneider Melanie bevorzugt, Melanie und Sandra je zwei abgeschlossene Einsätze bei ihr hatten, Petra noch keinen, und Matthias die Karte „Helga Schneider · vormittags“ aufnimmt
+- **THEN** zeigen Melanies mögliche Zellen „bevorzugt“ und „war 2-mal bei diesem Kunden“, Sandras „war 2-mal bei diesem Kunden“ und Petras „noch nie bei diesem Kunden“
+
+#### Scenario: Über dem Soll gleichrangig möglich
+
+- **WHEN** Claudia (20 Wochenstunden) in Woche A 20 und in Woche B 21,5 Stunden eingeplant hat, dienstags eine passende Lücke hat und Matthias die Karte „Helga Schneider · vormittags“ aufnimmt
+- **THEN** sind Claudias Dienstage wie alle anderen möglichen Zellen hervorgehoben, mit „0 Std. bis Soll“ in Woche A, „1,5 Std. über Soll“ in Woche B und einer Warnung zu den Wochenstunden
+
 #### Scenario: Weg unbekannt
 
 - **WHEN** für Helga Schneider keine Position gespeichert ist und Nicole ihre Karte aufnimmt

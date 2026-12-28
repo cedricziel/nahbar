@@ -50,7 +50,7 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
 ## 6. API der Angaben je Zelle
 
-- [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): jede Zelle mit Bekanntheit, Lücke, Umweg (Luftlinie mal Umwegfaktor), Stunden bis Soll und Warnungen; ausgeschlossene, nicht verfügbare und belegte Zellen sind gesperrt und nennen den Grund; Verifikation: Story-Tests „Angaben ohne Rangfolge“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
+- [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): jede Zelle mit Bekanntheit, Lücke, Umweg (Luftlinie mal Umwegfaktor), Stunden bis Soll und Warnungen; ausgeschlossene, nicht verfügbare und belegte Zellen sind gesperrt und nennen den Grund; Verifikation: Story-Tests „Angaben ohne Rangfolge“, „Wie gut die Kraft den Kunden kennt“, „Über dem Soll gleichrangig möglich“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
 - [x] 6.2 Keine Rangfolge: Antwort nach Name der Kraft, Woche und Tag, ohne `rank`; nur das eigene Team für Teamleitungen; Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Story-Tests „Angaben ohne Rangfolge“ und „Teamleitung sieht ihr Team“
 - [x] 6.3 OSRM für die Strecken aller möglichen Zellen, jede Strecke einmal, höchstens 32 gleichzeitig, Budget 600 ms, Rest „≈“; Verifikation: `TestBoardSuggestionsRouteEveryPossibleCell` und `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms, Story-Test „Antwortzeit bei voller Tafel“)
 

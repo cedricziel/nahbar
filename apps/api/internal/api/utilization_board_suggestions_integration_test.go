@@ -168,6 +168,7 @@ func TestBoardCellsSortUmlautsLikeTheirVowels(t *testing.T) {
 	}
 }
 
+// Story: auslastungsplanung: Wie gut die Kraft den Kunden kennt
 func TestBoardCellsSayHowWellTheCarerKnowsTheClient(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
@@ -181,8 +182,9 @@ func TestBoardCellsSayHowWellTheCarerKnowsTheClient(t *testing.T) {
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
 	for employee, want := range map[string][]string{
-		fx.melanie: {"bevorzugt", "war 2-mal bei diesem Kunden"},
-		fx.sandra:  {"war 2-mal bei diesem Kunden"},
+		fx.melanie:    {"bevorzugt", "war 2-mal bei diesem Kunden"},
+		fx.sandra:     {"war 2-mal bei diesem Kunden"},
+		fx.EmployeeID: {"noch nie bei diesem Kunden"},
 	} {
 		if got := cellReasons(cellOf(cells, employee, "a", 2)); !slices.Equal(got[:len(want)], want) || !strings.HasPrefix(got[len(want)], "passt ") {
 			t.Errorf("facts = %v, want them to begin with %v", got, want)
@@ -273,6 +275,7 @@ func TestBoardCellsNameDaysOutsideTheEmploymentAndUnavailableDaysOfAnAbsence(t *
 	}
 }
 
+// Story: auslastungsplanung: Über dem Soll gleichrangig möglich
 func TestBoardCellsOverTheSollWarnAndNameTheHours(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
