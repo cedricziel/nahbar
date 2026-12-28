@@ -335,7 +335,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 	}
 	if p.Kind == Client {
 		return run(ctx, db, append([]stmt{
-			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', contacts='[]',
+			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
@@ -351,7 +351,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			q(`DELETE FROM client_photos WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			// The demand columns left clients with migration 083; the history before it still holds them.
-			rows.scrub(tenantID, "client", withIntake("phone", "email", "notes", "care_hints", "contacts",
+			rows.scrub(tenantID, "client", withIntake("phone", "email", "notes", "care_hints", "identifier", "contacts",
 				"care_visits", "care_interval_weeks", "care_minutes", "care_staff", "care_service_type_id",
 				"care_pattern", "care_weekdays", "care_daily_kind", "care_interval_days", "care_month_ordinal", "care_weekday", "care_skip_holidays")...),
 			rows.scrub(tenantID, "assignment", "notes"),
@@ -420,7 +420,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, street='', zip='', city='',
-			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', contacts='[]',
+			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
 			        insurance_number='', relief_in_use=NULL, anonymized_at=$3,
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
@@ -428,7 +428,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client_addon_price", "note"),
 			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level",
-				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "contacts", "insurance_number")...))...)...)
+				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "identifier", "contacts", "insurance_number")...))...)...)
 	}
 	return run(ctx, db,
 		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,

@@ -19,7 +19,7 @@ var clientSelect = `
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
-	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.archived_at, c.anonymized_at,
+	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.archived_at, c.anonymized_at,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end - v.planned_start)) / 3600.0)::numeric, 1)
 	                 FROM visits v WHERE v.client_id=c.id AND v.tenant_id=c.tenant_id
 	                 AND v.status IN ('planned','in_progress','completed')
@@ -63,6 +63,7 @@ type clientRequest struct {
 	CareHints               string    `json:"careHints"`
 	Contacts                []Contact `json:"contacts"`
 	InsuranceNumber         string    `json:"insuranceNumber"`
+	Identifier              string    `json:"identifier"`
 	// The three wishes about a substitute; nil keeps the stored value on PUT.
 	SubstituteWanted     *bool    `json:"substituteWanted"`
 	PreferredEmployeeIDs []string `json:"preferredEmployeeIds"`
@@ -204,16 +205,16 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		wanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse,
+		req.ReliefInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, `+intakeInsertColumns+`)
+			substitute_wanted, preferred_employee_ids, excluded_employee_ids, care_hints, relief_in_use, identifier, `+intakeInsertColumns+`)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,
-			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,
-			`+placeholders(31, 14)+`)
+			$26,$27::text[]::uuid[],$28::text[]::uuid[],$29,$30,$31,
+			`+placeholders(32, 14)+`)
 		RETURNING id::text`, args...).Scan(&id)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not create client")
@@ -289,7 +290,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse,
+		req.ReliefInUse, req.Identifier,
 	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,
@@ -297,8 +298,8 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			budget_cents=$15, verhinderung_budget_cents=$16, status=$17, start_date=$18, end_date=$19,
 			notes=$20, contacts=$21, insurance_number=$22, assignment_valid_from=$25, assignment_valid_until=$26,
 			substitute_wanted=$27, preferred_employee_ids=$28::text[]::uuid[], excluded_employee_ids=$29::text[]::uuid[], care_hints=$30,
-			relief_in_use=$31,
-			`+intakeAssignments(32)+`
+			relief_in_use=$31, identifier=$32,
+			`+intakeAssignments(33)+`
 		WHERE tenant_id=$23 AND id=$24`, args...)
 	if err != nil || tag.RowsAffected() == 0 {
 		fail(w, http.StatusInternalServerError, "could not update client")
@@ -339,6 +340,7 @@ func (c Client) request() clientRequest {
 		VerhinderungBudgetCents: c.VerhinderungBudgetCents, ReliefInUse: c.ReliefInUse, Status: c.Status,
 		StartDate: c.StartDate.Format(dayLayout), Notes: c.Notes, CareHints: c.CareHints, Contacts: c.Contacts,
 		InsuranceNumber:     c.InsuranceNumber,
+		Identifier:          c.Identifier,
 		AssignmentValidFrom: formatOptionalDate(c.AssignmentValidFrom), AssignmentValidUntil: formatOptionalDate(c.AssignmentValidUntil),
 		SubstituteWanted: c.SubstituteWanted, PreferredEmployeeIDs: c.PreferredEmployeeIDs, ExcludedEmployeeIDs: c.ExcludedEmployeeIDs,
 		CareDemand: c.CareDemand.clone(),
@@ -479,6 +481,7 @@ func clientFor(c *Caller, item Client) Client {
 	if ownOnly(c, "klienten.lesen") {
 		item.ClientIntake = nil // health data a client's own login never gets
 		item.HasPhoto, item.PhotoVersion = false, ""
+		item.Identifier = "" // the office's own free text
 	}
 	if !can(c, "klienten.bearbeiten") {
 		item.CareHints = ""
@@ -498,7 +501,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
-		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
+		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.Identifier, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
 		&item.SubstituteWanted, &item.PreferredEmployeeIDs, &item.ExcludedEmployeeIDs,
 	}, append([]any{&item.HasPhoto, &item.PhotoVersion}, intake.scanTargets(&tasks, &healthNotes)...)...)...)
 	if err != nil {
@@ -525,6 +528,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 func (r *clientRequest) normalize() {
 	r.ClientIntake.normalize()
 	r.InsuranceNumber = strings.ToUpper(strings.TrimSpace(r.InsuranceNumber))
+	r.Identifier = strings.TrimSpace(r.Identifier)
 	for _, amount := range []**int{&r.BudgetCents, &r.VerhinderungBudgetCents} {
 		if *amount != nil && **amount == 0 {
 			*amount = nil
@@ -552,9 +556,13 @@ func (req *clientRequest) settleContractEnd() {
 	}
 }
 
+// maxIdentifierLength matches the check on clients.identifier.
+const maxIdentifierLength = 100
+
 func validateClient(req clientRequest) fieldErrors {
 	errs := fieldErrors{}
 	errs.ensure(utf8.RuneCountInString(req.CareHints) <= maxHintLength, "careHints", "too_long")
+	errs.ensure(utf8.RuneCountInString(req.Identifier) <= maxIdentifierLength, "identifier", "too_long")
 	errs.require("firstName", req.FirstName)
 	errs.require("lastName", req.LastName)
 	errs.ensure(len(req.FirstName) <= 100, "firstName", "invalid")
@@ -625,6 +633,9 @@ func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
 	}
 	if errs["careHints"] == "too_long" {
 		messages["careHints"] = hintLengthMessage
+	}
+	if errs["identifier"] == "too_long" {
+		messages["identifier"] = "Die Kennung darf höchstens " + itoa(maxIdentifierLength) + " Zeichen lang sein"
 	}
 	for field, message := range careDemandMessages {
 		if errs[field] != "" {
