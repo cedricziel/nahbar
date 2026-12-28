@@ -3,11 +3,19 @@
 /// text, so renaming or deactivating a list entry never changes a client.
 library;
 
-/// Answers of "Ambulanter Dienst im Haus".
-const homeCareLabels = {'unknown': 'Unbekannt', 'no': 'Nein', 'yes': 'Ja'};
+/// Answers of "Ambulanter Dienst im Haus" and "Patientenverfügung vorhanden".
+const yesNoUnknownLabels = {'unknown': 'Unbekannt', 'no': 'Nein', 'yes': 'Ja'};
 
 /// Answers of "Versicherungsart"; empty is "nicht erfasst".
 const insuranceKindLabels = {'statutory': 'Gesetzlich', 'private': 'Privat'};
+
+/// The insurance kind the type of a payer stands for, or null when it says
+/// nothing about it, like the Sozialamt.
+String? insuranceKindOfPayer(String? payerType) => switch (payerType) {
+  'pflegekasse' => 'statutory',
+  'private_insurance' => 'private',
+  _ => null,
+};
 
 /// The entry of the referral list that opens the free text.
 const referralOther = 'Sonstiges';
@@ -54,6 +62,8 @@ class ClientIntake {
     this.referral = '',
     this.referralNote = '',
     this.insuranceKind = '',
+    this.advanceDirective = 'unknown',
+    this.advanceDirectivePlace = '',
   });
 
   final String billingEmail;
@@ -71,6 +81,11 @@ class ClientIntake {
   final String referralNote;
   final String insuranceKind;
 
+  /// Whether there is a Patientenverfügung and, with "yes", where it is kept;
+  /// the document itself is never stored.
+  final String advanceDirective;
+  final String advanceDirectivePlace;
+
   /// Whether nothing is recorded; the client page then says so.
   bool get isEmpty =>
       billingEmail.isEmpty &&
@@ -86,7 +101,9 @@ class ClientIntake {
       healthNote.isEmpty &&
       referral.isEmpty &&
       referralNote.isEmpty &&
-      insuranceKind.isEmpty;
+      insuranceKind.isEmpty &&
+      advanceDirective == 'unknown' &&
+      advanceDirectivePlace.isEmpty;
 
   factory ClientIntake.fromJson(Map<String, dynamic> row) {
     String text(String key) => row[key] as String? ?? '';
@@ -94,12 +111,11 @@ class ClientIntake {
       for (final value in row[key] as List<dynamic>? ?? const [])
         if (value is String) value,
     ];
+    String answer(String key) => text(key).isEmpty ? 'unknown' : text(key);
     return ClientIntake(
       billingEmail: text('billingEmail'),
       directions: text('directions'),
-      homeCareService: text('homeCareService').isEmpty
-          ? 'unknown'
-          : text('homeCareService'),
+      homeCareService: answer('homeCareService'),
       homeCareServiceName: text('homeCareServiceName'),
       gpName: text('gpName'),
       gpPhone: text('gpPhone'),
@@ -111,6 +127,8 @@ class ClientIntake {
       referral: text('referral'),
       referralNote: text('referralNote'),
       insuranceKind: text('insuranceKind'),
+      advanceDirective: answer('advanceDirective'),
+      advanceDirectivePlace: text('advanceDirectivePlace'),
     );
   }
 
@@ -131,6 +149,10 @@ class ClientIntake {
         ? referralNote
         : '',
     'insuranceKind': insuranceKind,
+    'advanceDirective': advanceDirective,
+    'advanceDirectivePlace': advanceDirective == 'yes'
+        ? advanceDirectivePlace
+        : '',
   };
 }
 
