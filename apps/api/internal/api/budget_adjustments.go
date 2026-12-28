@@ -134,6 +134,17 @@ func (s *Server) addBudgetAdjustment(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
+	if req.Kind == "carry_over" {
+		accruals, err := budgetAccruals(r.Context(), s.q(r))
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "could not store budget adjustment")
+			return
+		}
+		if !(budget.Input{Accruals: accruals}).CarriesInto(req.Year) {
+			fail(w, http.StatusBadRequest, "nothing carries over into this year")
+			return
+		}
+	}
 	var id string
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO client_budget_adjustments (tenant_id, client_id, kind, fund, year, used_on, amount_cents, note, created_by)

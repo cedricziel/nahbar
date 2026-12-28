@@ -16,8 +16,43 @@ final _notice =
     '${euro(8700, precise: true)} Übertrag aus 2025 verfallen am 30.06.2026';
 String _eur(int cents) => euro(cents, precise: true);
 
+const _budget2026 = {
+  'year': 2026,
+  'monthlyRateCents': 13100,
+  'accruedCents': 39300,
+  'billedCents': 26200,
+  'carryOverRemainingCents': 8700,
+  'carryOverExpiresOn': '2026-06-30',
+  'availableCents': 21800,
+  'verhinderungYearlyCents': 353900,
+  'verhinderungAvailableCents': 253900,
+};
+
+/// February 2027: 100,00 € of the first quarter are billed.
+const _budget2027 = {
+  'year': 2027,
+  'monthlyRateCents': 13100,
+  'accruedCents': 39300,
+  'billedCents': 10000,
+  'carryOverRemainingCents': 0,
+  'carryOverExpiresOn': '2027-06-30',
+  'availableCents': 29300,
+  'verhinderungYearlyCents': 165000,
+  'verhinderungAvailableCents': 165000,
+  'quarter': {
+    'cents': 39300,
+    'availableCents': 29300,
+    'lapsedCents': 0,
+    'expiresOn': '2027-03-31',
+  },
+};
+
 /// A live state for [role] with one client whose account holds a carry-over.
-Future<AppState> _state(WidgetTester tester, String role) async {
+Future<AppState> _state(
+  WidgetTester tester,
+  String role, {
+  Map<String, Object?> budget = _budget2026,
+}) async {
   final state = makeState(
     (request) => switch (request.uri.path.replaceFirst('/api/v1', '')) {
       '/auth/login' => {'token': 'token'},
@@ -43,17 +78,7 @@ Future<AppState> _state(WidgetTester tester, String role) async {
             'budgetCents': null,
             'budgetUsedCents': 4000,
             'status': 'active',
-            'budget': {
-              'year': 2026,
-              'monthlyRateCents': 13100,
-              'accruedCents': 39300,
-              'billedCents': 26200,
-              'carryOverRemainingCents': 8700,
-              'carryOverExpiresOn': '2026-06-30',
-              'availableCents': 21800,
-              'verhinderungYearlyCents': 353900,
-              'verhinderungAvailableCents': 253900,
-            },
+            'budget': budget,
           },
         ],
       },
@@ -127,6 +152,35 @@ void main() {
         find.text('${_eur(4000)} erbracht, noch nicht abgerechnet'),
         findsOne,
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    // Story: budgetkonto: Budgettexte 2027
+    testWidgets('the texts follow the quarterly rule at ${width}px', (
+      tester,
+    ) async {
+      final original = appState;
+      addTearDown(() => appState = original);
+      appState = await _state(tester, 'office', budget: _budget2027);
+      await _pump(tester, width, BudgetsPage(state: appState));
+
+      expect(find.text('${_eur(39300)} / Quartal'), findsOne);
+      expect(find.textContaining('PG 3: ${euro(165000)}'), findsOne);
+      expect(find.textContaining('verfällt am 31.03.2027'), findsWidgets);
+      for (final old in ['/ Monat', 'Folgejahres', 'Gemeinsamer']) {
+        expect(find.textContaining(old), findsNothing);
+      }
+
+      await _pump(tester, width, const ClientDetailPage(clientId: 'c1'));
+
+      expect(
+        find.text(
+          'noch ${_eur(29300)} von ${_eur(39300)}, verfällt am 31.03.2027',
+        ),
+        findsOne,
+      );
+      expect(find.textContaining('je Monat'), findsNothing);
+      expect(find.text('Übertrag aus 2026'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
