@@ -175,6 +175,10 @@ func TestDeletingARoleWhileItsChatRoomChanges(t *testing.T) {
 		if deleted != 204 || changed != 200 && changed != 422 {
 			t.Fatalf("round %d: delete answers %d, change %d", i, deleted, changed)
 		}
+		// Whichever came first, the deleted role is gone from the room.
+		if got := e.scalar(t, `SELECT array_to_string(role_keys, ',') FROM chat_rooms WHERE id=$1`, room); got != "pdl" {
+			t.Fatalf("round %d: the room names %q", i, got)
+		}
 	}
 }
 
