@@ -94,6 +94,7 @@ var routes = []route{
 	{Method: "DELETE", Pattern: "/api/v1/import/presets/{id}"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}", Kind: "client"},
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
+	{Method: "PUT", Pattern: "/api/v1/clients/{id}/assignment-defaults", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/budget-account", Roles: []string{"office", "pdl", "teamlead", "client"}, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/addon-prices", Roles: []string{"office", "pdl", "client"}, Kind: "client"},

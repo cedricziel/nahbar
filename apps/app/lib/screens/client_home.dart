@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../budget_account_view.dart';
+import '../assignment_choice.dart';
 import '../care_proof_model.dart';
 import '../models.dart';
 import '../sign_out.dart';
@@ -267,17 +268,26 @@ class _ProofsState extends State<_Proofs> {
   }
 
   Future<void> _signMonth(CareProof proof) async {
+    final defaults = proof.assignmentDefaults;
+    var assignments = defaults;
     final data = await showSignatureDialog(
       context,
       title: 'Leistungsnachweis ${monthDe(proof.month)}',
       message:
           'Mit deiner Unterschrift bestätigst du die ${einsaetze(proof.visitCount)} '
           'im ${monthDe(proof.month)}.',
+      choice: defaults == null
+          ? null
+          : AssignmentChoice(
+              initial: defaults,
+              onChanged: (value) => assignments = value,
+            ),
     );
     if (data == null || !mounted) return;
     final signed = await runApiAction(
       context,
-      () => widget.app.signOwnMonth(proof.month, data),
+      () =>
+          widget.app.signOwnMonth(proof.month, data, assignments: assignments),
     );
     if (!signed || !mounted) return;
     final proofs = _load();

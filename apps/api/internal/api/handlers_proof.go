@@ -96,14 +96,17 @@ func (e actionEnv) completeProof(proof *pdf.ServiceProof, clientID, invoicePayer
 	}
 	proof.PayerName = payer
 	var signed, paper *time.Time
-	err = e.Q.QueryRow(e.Ctx, `SELECT signed_at, paper_at FROM care_proofs WHERE tenant_id=$1 AND client_id=$2 AND month=$3::date`,
-		e.Claims.TenantID, clientID, monthStart(month).Format("2006-01-02")).Scan(&signed, &paper)
+	var entlastung, verhinderung *bool
+	err = e.Q.QueryRow(e.Ctx, `SELECT signed_at, paper_at, assignment_entlastung, assignment_verhinderung
+		FROM care_proofs WHERE tenant_id=$1 AND client_id=$2 AND month=$3::date`,
+		e.Claims.TenantID, clientID, monthStart(month).Format("2006-01-02")).Scan(&signed, &paper, &entlastung, &verhinderung)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	if signed != nil {
 		proof.MonthSignedOn = signed.In(time.Local)
 	}
+	proof.Assignments = chosenAssignments(entlastung, verhinderung).printed()
 	if paper != nil {
 		proof.PaperNoteOn = paper.In(time.Local)
 	}
