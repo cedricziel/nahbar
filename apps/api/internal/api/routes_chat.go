@@ -10,5 +10,8 @@ func (s *Server) chatRoutes(m moduleRouter) {
 	m.get("/chat/rooms/{id}/members", "chat.nutzen", s.listChatRoomMembers)
 	m.get("/chat/rooms/{id}/messages", "chat.nutzen", s.listChatMessages)
 	m.post("/chat/rooms/{id}/messages", "chat.nutzen", s.sendChatMessage)
+	m.get("/chat/rooms/{id}/messages/{messageId}/replies", "chat.nutzen", s.listChatReplies)
+	m.post("/chat/rooms/{id}/messages/{messageId}/replies", "chat.nutzen", s.sendChatMessage)
+	m.post("/chat/rooms/{id}/messages/{messageId}/reactions", "chat.nutzen", s.reactToChatMessage)
 	m.get("/chat/candidates", "chatraeume.verwalten", s.listChatCandidates)
 }

@@ -157,6 +157,9 @@ var legacyRoutes = []legacyRoute{
 	{"GET", "/chat/rooms/{id}/members", staffRolesBefore, "chat.nutzen"},
 	{"GET", "/chat/rooms/{id}/messages", staffRolesBefore, "chat.nutzen"},
 	{"POST", "/chat/rooms/{id}/messages", staffRolesBefore, "chat.nutzen"},
+	{"GET", "/chat/rooms/{id}/messages/{messageId}/replies", staffRolesBefore, "chat.nutzen"},
+	{"POST", "/chat/rooms/{id}/messages/{messageId}/replies", staffRolesBefore, "chat.nutzen"},
+	{"POST", "/chat/rooms/{id}/messages/{messageId}/reactions", staffRolesBefore, "chat.nutzen"},
 	{"GET", "/chat/candidates", officePDLTeamlead, "chatraeume.verwalten"},
 
 	{"GET", "/schedule", officePDLTeamlead, "dienstplan.lesen"},
