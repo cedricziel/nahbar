@@ -158,6 +158,10 @@ ALTER TABLE chat_rooms DISABLE TRIGGER entity_change;
 INSERT INTO chat_rooms (tenant_id, name, kind, general) SELECT id, 'Allgemein', 'alle', true FROM tenants;
 ALTER TABLE chat_rooms ENABLE TRIGGER entity_change;
 
+-- Who belongs to a room is computed with every request and leaves out logins
+-- that cannot sign in; the function reads under the caller's tenant policy.
+GRANT EXECUTE ON FUNCTION user_can_sign_in(UUID) TO matthias_app;
+
 -- Own staff roles keep working with the chat; without this, a login holding
 -- only such a role would be no member of any room.
 UPDATE roles SET permissions = array_append(permissions, 'chat.nutzen'), updated_at = now()
