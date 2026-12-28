@@ -14,6 +14,7 @@ import 'support/csv_capture.dart';
 import 'support/fake_api.dart';
 import 'support/me.dart';
 import 'support/search_select.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -62,6 +63,25 @@ void main() {
         expect(find.text('Kraft 01').hitTestable(), findsOneWidget);
         expect(tester.getBottomLeft(summary), bottom);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('staff without a team have a team filter of their own', (
+        tester,
+      ) async {
+        final session = demoSavingFiles();
+        addTearDown(() => appState = session.original);
+        appState.employees
+          ..clear()
+          ..addAll([_employee(1), _employee(2), _employee(3, team: '')]);
+        Finder total(int n) =>
+            find.text(width < 600 ? 'Gesamt: $n Personen' : '$n Personen');
+
+        await _pump(tester, width, const EmployeesPage());
+        await searchAndSelect(tester, _field('Team'), 'Ohne Team');
+        expect(total(1), findsOneWidget);
+
+        await searchAndSelect(tester, _field('Team'), 'Alle Teams', query: '');
+        expect(total(3), findsOneWidget);
       });
 
       testWidgets('staff table shows empty and load error states', (
@@ -116,6 +136,7 @@ void main() {
         );
 
         await _pump(tester, width, InvoicesPage(state: state));
+        await openTableFilters(tester);
         await _reveal(tester, _field('Team'), step: 210);
         await searchAndSelect(tester, _field('Team'), 'Nord');
         await _reveal(tester, _field('Kostenträger'), step: 210);

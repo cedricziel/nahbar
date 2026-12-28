@@ -12,6 +12,7 @@ import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
+import 'support/table_filters.dart';
 
 typedef _Row = ({String name, String city, String status});
 
@@ -89,6 +90,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, width);
+      await openTableFilters(tester);
 
       final controls = {
         'chip': find.widgetWithText(SizedBox, 'Alle').first,

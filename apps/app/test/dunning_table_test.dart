@@ -11,6 +11,7 @@ import 'package:nahbar/theme.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -70,6 +71,7 @@ void main() {
       }
 
       Future<void> pickLevel(WidgetTester tester, String option) async {
+        await openTableFilters(tester);
         final filter = inTable(
           find.byWidgetPredicate(
             (w) => w is FilterDropdown && w.label == 'Mahnstufe',
@@ -191,6 +193,8 @@ void main() {
         );
 
         await pickLevel(tester, '1. Mahnung / 2. Erinnerung');
+        await tester.ensureVisible(inTable(find.text('Mahnliste')));
+        await tester.pump();
         await tester.tap(inTable(find.text('Mahnliste')));
         await tester.pumpAndSettle();
         expect(

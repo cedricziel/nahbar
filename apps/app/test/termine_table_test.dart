@@ -10,6 +10,7 @@ import 'package:nahbar/widgets.dart';
 
 import 'support/csv_capture.dart';
 import 'support/search_select.dart';
+import 'support/table_filters.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
@@ -65,12 +66,18 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> filterBy(WidgetTester tester, String label, String option) =>
-          searchAndSelect(
-            tester,
-            inTable(find.widgetWithText(TextField, label)),
-            option,
-          );
+      Future<void> filterBy(
+        WidgetTester tester,
+        String label,
+        String option,
+      ) async {
+        await openTableFilters(tester);
+        await searchAndSelect(
+          tester,
+          inTable(find.widgetWithText(TextField, label)),
+          option,
+        );
+      }
 
       testWidgets('lists the day in time order and sums the hours', (
         tester,
