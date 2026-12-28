@@ -17,6 +17,7 @@ import 'mileage_rate.dart';
 import 'modules.dart';
 import 'personal_data.dart';
 import 'roles.dart';
+import 'client_numbers.dart';
 import 'document_intervals.dart';
 import 'tenant_profile.dart';
 import 'users.dart';
@@ -71,6 +72,8 @@ enum SettingsSection {
           if (appState.can('mandant.verwalten')) ...[
             const SizedBox(height: 16),
             const DocumentIntervalsCard(),
+            const SizedBox(height: 16),
+            const ClientNumbersCard(),
           ],
         ],
       ),

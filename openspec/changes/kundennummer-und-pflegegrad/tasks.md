@@ -2,7 +2,7 @@
 
 - [x] 1.1 Migration mit Einstellung je Mandant und Nummern für bestehende Kunden (Verifikation: Migrationstest in `internal/db`)
 - [x] 1.2 Vergabe beim Anlegen und Import, Einstellung über die API (Verifikation: Story-Tests zu `kundennummer`)
-- [ ] 1.3 Kopf, Liste, Export, Suche und Einstellungen in der App (Verifikation: Widget-Tests bei 320 px und 1280 px)
+- [x] 1.3 Kopf, Liste, Export, Suche und Einstellungen in der App (Verifikation: Widget-Tests bei 320 px und 1280 px)
 
 ## 2. Pflegegradverlauf
 

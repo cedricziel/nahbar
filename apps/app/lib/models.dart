@@ -186,6 +186,7 @@ class Client {
     this.contacts = const [],
     this.insuranceNumber = '',
     this.identifier = '',
+    this.clientNumber = '',
     this.endDate,
     this.assignmentValidFrom,
     this.assignmentValidUntil,
@@ -287,6 +288,9 @@ class Client {
   /// The office's own free text for the client („Kennung“).
   final String identifier;
 
+  /// The number Nahbar gave the client („Kundennummer“); it never changes.
+  final String clientNumber;
+
   /// Last day of the care contract (Vertragsende); null while it runs on.
   final DateTime? endDate;
 
@@ -384,6 +388,7 @@ class Client {
     contacts: contacts,
     insuranceNumber: insuranceNumber,
     identifier: identifier,
+    clientNumber: clientNumber,
     endDate: endDate,
     assignmentValidFrom: assignmentValidFrom,
     assignmentValidUntil: assignmentValidUntil,
@@ -2241,6 +2246,20 @@ enum PersonKind {
   const PersonKind(this.path, this.label);
   final String path;
   final String label;
+}
+
+/// How the next customer number looks: „K-“, 500 and 5 digits give „K-00500“.
+class ClientNumberFormat {
+  const ClientNumberFormat({
+    this.prefix = '',
+    this.nextNumber = 10001,
+    this.digits = 5,
+  });
+
+  final String prefix;
+  final int nextNumber, digits;
+
+  String get example => '$prefix${'$nextNumber'.padLeft(digits, '0')}';
 }
 
 /// What an erasure request would do: delete a record without evidence, or

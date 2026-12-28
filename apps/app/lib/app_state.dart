@@ -3958,6 +3958,19 @@ class AppState extends ChangeNotifier implements ImportService {
     await refresh();
   }
 
+  /// How new clients are numbered; demo mode shows the default.
+  Future<ClientNumberFormat> clientNumberFormat() async =>
+      connected ? _api.clientNumberFormat() : const ClientNumberFormat();
+
+  Future<void> setClientNumberFormat(ClientNumberFormat format) async {
+    if (!connected) {
+      throw const ApiError(
+        'Kundennummern lassen sich nur mit verbundener API einstellen.',
+      );
+    }
+    await _api.setClientNumberFormat(format);
+  }
+
   /// The review intervals per kind; demo mode shows the defaults.
   Future<List<DocumentInterval>> documentIntervals() async => connected
       ? _api.documentIntervals()

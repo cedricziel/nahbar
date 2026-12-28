@@ -51,7 +51,7 @@ class _ClientsPageState extends State<ClientsPage> {
     ),
     pageFilters: [
       FilterSearchField(
-        hint: 'Name oder Ort',
+        hint: 'Name, Ort oder Kd.-Nr.',
         onChanged: (value) =>
             setState(() => _query = value.trim().toLowerCase()),
       ),
@@ -68,7 +68,8 @@ class _ClientsPageState extends State<ClientsPage> {
     pageFilter: (client) =>
         (_relief.isEmpty || client.reliefKey == _relief) &&
         (client.name.toLowerCase().contains(_query) ||
-            client.city.toLowerCase().contains(_query)),
+            client.city.toLowerCase().contains(_query) ||
+            client.clientNumber.toLowerCase().contains(_query)),
     export: _clientsCsv,
     summary: _clientSummary,
     onRowTap: (context, client) => context.push('/clients/${client.id}'),
@@ -243,6 +244,9 @@ final _clientColumns = [
   ),
 ];
 
+/// The customer number, kept on one line.
+String _numberLabel(Client client) => 'Kd.-Nr.\u00a0${client.clientNumber}';
+
 Widget _clientName(BuildContext context, Client client) => Row(
   children: [
     Avatar.client(
@@ -258,7 +262,12 @@ Widget _clientName(BuildContext context, Client client) => Row(
         children: [
           EllipsisText(client.name),
           EllipsisText(
-            '${client.city} · geb. ${dateDe(client.birthDate)} · ${client.age} Jahre',
+            [
+              if (client.clientNumber.isNotEmpty) _numberLabel(client),
+              client.city,
+              'geb. ${dateDe(client.birthDate)}',
+              '${client.age} Jahre',
+            ].join(' · '),
             style: context.smallText,
           ),
         ],
@@ -271,6 +280,7 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
   CsvTable(
     [
       'Name',
+      'Kundennummer',
       'Kennung',
       'Ort',
       'Geburtsdatum',
@@ -286,6 +296,7 @@ Download _clientsCsv(List<Client> clients) => csvDownload('kunden', [
       for (final c in clients)
         [
           c.name,
+          c.clientNumber,
           c.identifier,
           c.city,
           c.birthDate,
@@ -406,11 +417,15 @@ class ClientDetailPage extends StatelessWidget {
                   'Tel. ${client.phone}'.replaceAll(' ', '\u00a0'),
               ].join(' · '),
               [
+                if (client.clientNumber.isNotEmpty) _numberLabel(client),
                 careLevel,
                 if (client.payer.isNotEmpty) client.payer,
               ].join(' · '),
             ],
-            compactMeta: ['${client.age} Jahre · $careLevel'],
+            compactMeta: [
+              '${client.age} Jahre · $careLevel',
+              if (client.clientNumber.isNotEmpty) _numberLabel(client),
+            ],
             chips: [
               if (client.lacksCareLevelSince)
                 StatusChip('Pflegegrad seit fehlt', context.colors.amber),

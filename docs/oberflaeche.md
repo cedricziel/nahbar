@@ -72,7 +72,7 @@ Uhrzeiten im 24-Stunden-Format.
 
 `NahbarTable<T>` ist die gemeinsame Tabelle. Die Kundenliste verwendet sie
 für Kunde, Kennung, Pflegegrad, Telefon, Versichertennummer, Kostenträger
-und Status.
+und Status. Die Kundennummer steht unter dem Namen.
 
 - Definiere Darstellung, Vergleich und Filterwerte mit `NahbarTableColumn<T>`.
   `pageFilter` kombiniert die Seitensuche mit den Spaltenfiltern.

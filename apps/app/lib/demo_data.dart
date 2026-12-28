@@ -8,6 +8,7 @@ DateTime dayAt(int offset, int hour, int minute) {
 List<Client> demoClients() => [
   Client(
     id: 'c1',
+    clientNumber: '10001',
     firstName: 'Anna',
     lastName: 'Berger',
     birthDate: DateTime(1941, 3, 12),
@@ -29,6 +30,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c2',
+    clientNumber: '10002',
     firstName: 'Helmut',
     lastName: 'Krause',
     birthDate: DateTime(1948, 11, 2),
@@ -48,6 +50,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c3',
+    clientNumber: '10003',
     firstName: 'Maria',
     lastName: 'Schulte',
     birthDate: DateTime(1937, 6, 25),
@@ -68,6 +71,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c4',
+    clientNumber: '10004',
     firstName: 'Günther',
     lastName: 'Weber',
     birthDate: DateTime(1952, 1, 9),
@@ -87,6 +91,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c5',
+    clientNumber: '10005',
     firstName: 'Elisabeth',
     lastName: 'Hoffmann',
     birthDate: DateTime(1934, 9, 14),
@@ -108,6 +113,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c6',
+    clientNumber: '10006',
     firstName: 'Klaus',
     lastName: 'Wagner',
     birthDate: DateTime(1946, 4, 30),
@@ -126,6 +132,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c7',
+    clientNumber: '10007',
     firstName: 'Ursula',
     lastName: 'Klein',
     birthDate: DateTime(1943, 12, 8),
@@ -145,6 +152,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c8',
+    clientNumber: '10008',
     firstName: 'Dieter',
     lastName: 'Schmitt',
     birthDate: DateTime(1939, 7, 19),
@@ -164,6 +172,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c9',
+    clientNumber: '10009',
     firstName: 'Ingrid',
     lastName: 'Wolf',
     birthDate: DateTime(1950, 2, 3),
@@ -183,6 +192,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c10',
+    clientNumber: '10010',
     firstName: 'Peter',
     lastName: 'Neumann',
     birthDate: DateTime(1936, 5, 21),
@@ -203,6 +213,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c11',
+    clientNumber: '10011',
     firstName: 'Renate',
     lastName: 'Schwarz',
     birthDate: DateTime(1945, 10, 11),
@@ -223,6 +234,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c12',
+    clientNumber: '10012',
     firstName: 'Wolfgang',
     lastName: 'Zimmermann',
     birthDate: DateTime(1942, 8, 6),
@@ -241,6 +253,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c13',
+    clientNumber: '10013',
     firstName: 'Hannelore',
     lastName: 'Braun',
     birthDate: DateTime(1938, 1, 27),
@@ -260,6 +273,7 @@ List<Client> demoClients() => [
   ),
   Client(
     id: 'c14',
+    clientNumber: '10014',
     firstName: 'Jürgen',
     lastName: 'Krüger',
     birthDate: DateTime(1949, 3, 16),
