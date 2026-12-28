@@ -117,6 +117,53 @@ func TestChatRepliesAreReadPerThread(t *testing.T) {
 	e.wantUnread(t, field, room, "false 0", 0)
 }
 
+// The app places its divider for new messages there.
+func TestChatPagesSayWhereTheUnreadPartStarts(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	pdl, field := fx.Tokens["pdl"], fx.Tokens["field"]
+	firstUnread := func(path string) any {
+		t.Helper()
+		return e.expect(t, 200, "GET", path, field, nil)["firstUnreadId"]
+	}
+	history, newest := messagesPath(room), messagesPath(room)+"?limit=1"
+	e.say(t, field, room, "meins")
+	if got := firstUnread(history); got != nil {
+		t.Errorf("own messages are unread: %v", got)
+	}
+
+	gone := e.say(t, pdl, room, "weg")
+	e.expect(t, 200, "DELETE", history+"/"+gone, pdl, nil)
+	first := e.say(t, pdl, room, "eins")
+	second := e.say(t, pdl, room, "zwei")
+	// Also when it is older than the page.
+	for _, path := range []string{history, newest, newest + "&poll=true"} {
+		if got := firstUnread(path); got != first {
+			t.Errorf("%s: first unread %v, want %s", path, got, first)
+		}
+	}
+	e.markRead(t, field, room, first)
+	if got := firstUnread(history); got != second {
+		t.Errorf("first unread %v, want %s", got, second)
+	}
+	e.markRead(t, field, room, second)
+
+	thread := repliesPath(room, first)
+	e.reply(t, field, room, first, "von mir")
+	answer := e.reply(t, pdl, room, first, "Antwort")
+	if got := firstUnread(history); got != nil {
+		t.Errorf("a reply is in the history: %v", got)
+	}
+	if got := firstUnread(thread); got != answer {
+		t.Errorf("first unread reply %v, want %s", got, answer)
+	}
+	e.markRead(t, field, room, answer)
+	if got := firstUnread(thread); got != nil {
+		t.Errorf("the thread was read: %v", got)
+	}
+}
+
 // Story: chat: Auf einem anderen Gerät gelesen
 func TestChatReadStateIsTheSameOnEveryDeviceAndNowhereElse(t *testing.T) {
 	e := newEnv(t)
