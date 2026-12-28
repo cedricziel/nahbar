@@ -41,15 +41,17 @@ Ohne Position der Kundenadresse lässt sich ein Check-in nicht prüfen. Die Fahr
 - Koordinaten und ihr Stand bleiben aus Änderungsprotokoll und Webhooks heraus. Setzt jemand eine Position von Hand, nennt der Audit-Trail Person, Zeitpunkt und Datensatz, nicht die Koordinaten.
 - Koordinaten einer Adresse haben dieselbe Aufbewahrung wie die Adresse. Die Anonymisierung löscht sie, statt sie auf das Büro zu setzen.
 
-## Offen: Bestand und offene Fahrten
+## Bestand und offene Fahrten
 
-Vorschlag zur Freigabe, noch nicht gebaut:
+Freigegeben am 28.12.2026. Der Befehl `/app/positions` zeigt nur die Wirkung, `/app/positions -apply` schreibt sie.
 
-1. **Bestand.** Nach dem Laden des Verzeichnisses sucht ein Befehl die Position aller Datensätze mit Stand `open` und berichtet je Mandant nur Anzahlen: gefunden, mehrdeutig, nicht gefunden, außerhalb. Von Hand gesetzte Positionen bleiben.
-2. **Offene Fahrten.** Neu berechnet werden nur automatisch ermittelte Fahrten ohne Abrechnung. Ein Probelauf zeigt vorher Anzahl, Kilometer und Betrag alt und neu.
-3. **Unverändert** bleiben Fahrten in jeder Abrechnung (auch im Entwurf), von Hand korrigierte und verworfene Fahrten.
-
-Empfehlung: alle offenen Fahrten neu berechnen. Blieben sie stehen, könnten sie später mit Entfernungen ab Düsseldorf in eine Abrechnung gelangen.
+- **Gleicher Weg für beide.** Der Probelauf erledigt dieselbe Arbeit in einer Transaktion je Mandant und rollt sie zurück. Seine Zahlen sind deshalb die der Übernahme, solange sich die Daten dazwischen nicht ändern.
+- **Fahrtenkette je Arbeitstag.** Neu berechnet wird jeder Arbeitstag mit mindestens einer offenen, automatisch ermittelten Fahrt, mit derselben Logik wie beim Check-out. Dabei können an diesem Tag Fahrten hinzukommen oder entfallen. Es gelten die heutigen Adressen, auch wenn jemand inzwischen umgezogen ist.
+- **Unverändert** bleiben Fahrten in jeder Abrechnung (auch im Entwurf), von Hand korrigierte und verworfene Fahrten sowie Arbeitstage mit anonymisierten Personen.
+- **Nur gemeldet** werden Arbeitstage mit Einsatz, aber ohne Fahrt. Lagen Wohnort, Büro und Kundschaft auf demselben Vorgabepunkt, war die Strecke 0 km, und es entstand keine Fahrt.
+- **Ohne Verzeichnis kein Lauf.** Sonst fiele jede offene Fahrt auf 0 km.
+- **Aufbewahrung.** Fahrten jenseits der Aufbewahrungsfrist für Standortdaten bekämen Beschriftung und Koordinaten zurück. Die Bereinigung läuft deshalb in derselben Transaktion.
+- **Nach dem Routing.** Kommt OSRM später hinzu, berechnet ein weiterer Lauf die offenen Fahrten auf der Straße.
 
 ## Auswirkung auf Hive
 

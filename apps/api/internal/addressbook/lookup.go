@@ -43,14 +43,19 @@ type Querier interface {
 // Entries of one address closer together than this count as the same house.
 const sameHouseKm = 0.1
 
+// Loaded reports whether there is a register to look addresses up in.
+func Loaded(ctx context.Context, q Querier) (loaded bool, err error) {
+	err = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM address_register_state)`).Scan(&loaded)
+	return loaded, err
+}
+
 // Find looks the address up. A house number the register does not know is not
 // replaced by a neighbour, and of several places none is chosen.
 func Find(ctx context.Context, q Querier, a Address) (Position, error) {
 	if strings.TrimSpace(a.Street) == "" {
 		return Position{Status: Open}, nil
 	}
-	var loaded bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM address_register_state)`).Scan(&loaded); err != nil || !loaded {
+	if loaded, err := Loaded(ctx, q); err != nil || !loaded {
 		return Position{Status: Open}, err
 	}
 	zip := strings.TrimSpace(a.Zip)

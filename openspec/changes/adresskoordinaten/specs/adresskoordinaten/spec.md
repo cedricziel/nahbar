@@ -112,6 +112,45 @@ Das System MUST NOT eine unbekannte Position durch einen Vorgabepunkt ersetzen. 
 - **WHEN** die Kundenadresse keine bekannte Position hat und die Feldkraft mit Standort eincheckt
 - **THEN** ist die Fahrt unvollständig
 
+### Requirement: Bestand und offene Fahrten übernehmen
+
+Das System SHALL der Betreiberin einen Befehl bieten, der die Position aller Adressen mit dem Stand „offen“ ermittelt und danach die offenen, automatisch ermittelten Fahrten neu berechnet. Ohne ausdrückliche Freigabe MUST der Befehl nur die Wirkung zeigen. Seine Ausgabe MUST NOT Namen, Adressen oder Koordinaten enthalten.
+
+#### Scenario: Probelauf zeigt die Wirkung
+
+- **WHEN** die Betreiberin den Befehl ohne Freigabe startet
+- **THEN** nennt er je Mandant die Anzahl der Positionen nach Stand sowie Anzahl, Kilometer und Betrag der offenen Fahrten bisher und neu, und kein Datensatz ändert sich
+
+#### Scenario: Bestand übernehmen
+
+- **WHEN** die Betreiberin den Befehl mit Freigabe startet
+- **THEN** erhalten Adressen aus dem Verzeichnis ihre Position, von Hand gesetzte Positionen bleiben, und ein zweiter Lauf ändert nichts
+
+#### Scenario: Offene Fahrten neu berechnen
+
+- **WHEN** eine automatisch ermittelte Fahrt in keiner Abrechnung steht und die Positionen bekannt sind
+- **THEN** erhält sie Strecke und Betrag nach den ermittelten Positionen, und das Änderungsprotokoll nennt den Lauf als Urheber
+
+#### Scenario: Abgerechnete und bearbeitete Fahrten bleiben
+
+- **WHEN** eine Fahrt in einer Abrechnung steht, auch im Entwurf, oder von Hand korrigiert oder verworfen wurde
+- **THEN** bleibt sie unverändert
+
+#### Scenario: Fahrten anonymisierter Personen
+
+- **WHEN** an einem Arbeitstag eine anonymisierte Person beteiligt ist
+- **THEN** bleiben die Fahrten dieses Tages unverändert, und die Ausgabe zählt den Tag als übersprungen
+
+#### Scenario: Alte Fahrten bleiben verallgemeinert
+
+- **WHEN** eine neu berechnete Fahrt älter ist als die Aufbewahrungsfrist für Standortdaten
+- **THEN** erhält sie die neue Strecke, aber weder Adressen noch Koordinaten, auch nicht im Änderungsprotokoll
+
+#### Scenario: Bestand ohne Verzeichnis
+
+- **WHEN** das Adressverzeichnis leer ist
+- **THEN** bricht der Befehl ab, ohne einen Datensatz zu ändern
+
 ### Requirement: Koordinaten bleiben vertraulich
 
 Koordinaten von Adressen und ihr Stand MUST NOT im Änderungsprotokoll oder in Webhooks erscheinen. Die Anonymisierung MUST sie löschen.

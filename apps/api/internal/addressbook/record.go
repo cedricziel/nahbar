@@ -16,12 +16,12 @@ type Store interface {
 
 // Record names a kind of row that has an address and a position. Both
 // statements take the tenant and the row id. Loading locks the row, because
-// every caller writes it next.
+// every caller writes it next; rows that refer to it can still be added.
 type Record struct{ load, save string }
 
 var (
 	Client = Record{
-		load: `SELECT street, zip, city, '', lat, lng, geo_status FROM clients WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+		load: `SELECT street, zip, city, '', lat, lng, geo_status FROM clients WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE`,
 		save: `UPDATE clients SET lat=$3, lng=$4, geo_status=$5 WHERE tenant_id=$1 AND id=$2`,
 	}
 	// Employee takes the private address of the personnel record and, without
@@ -29,12 +29,12 @@ var (
 	Employee = Record{
 		load: `SELECT COALESCE(p.street,''), COALESCE(p.zip,''), COALESCE(p.city,''), e.home_address, e.home_lat, e.home_lng, e.geo_status
 			FROM employees e LEFT JOIN employee_personnel p ON p.tenant_id=e.tenant_id AND p.employee_id=e.id
-			WHERE e.tenant_id=$1 AND e.id=$2 FOR UPDATE OF e`,
+			WHERE e.tenant_id=$1 AND e.id=$2 FOR NO KEY UPDATE OF e`,
 		save: `UPDATE employees SET home_lat=$3, home_lng=$4, geo_status=$5 WHERE tenant_id=$1 AND id=$2`,
 	}
 	// Office is the tenant itself; its id is passed twice.
 	Office = Record{
-		load: `SELECT street, zip, city, '', office_lat, office_lng, geo_status FROM tenants WHERE id=$1 AND id=$2 FOR UPDATE`,
+		load: `SELECT street, zip, city, '', office_lat, office_lng, geo_status FROM tenants WHERE id=$1 AND id=$2 FOR NO KEY UPDATE`,
 		save: `UPDATE tenants SET office_lat=$3, office_lng=$4, geo_status=$5 WHERE id=$1 AND id=$2`,
 	}
 )

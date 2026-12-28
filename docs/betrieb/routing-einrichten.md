@@ -41,7 +41,7 @@ df -h /mnt/.ix-apps                      # mindestens 5 GB frei
 5. Setze `OSRM_URL=http://osrm:5000` und deploye die App erneut.
 6. Prüfe die nächste automatisch ermittelte Fahrt. Ihre Herkunft ist „Routing“ statt „Schätzung“.
 
-Bereits berechnete Fahrten ändern sich nicht.
+Bereits berechnete Fahrten ändern sich nicht von selbst. Offene Fahrten berechnest du mit `/app/positions` neu, zuerst als Probelauf (Betriebshandbuch, „Positionen im Bestand nachtragen“).
 
 ## Betrieb
 

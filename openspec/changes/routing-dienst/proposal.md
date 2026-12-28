@@ -20,7 +20,7 @@ Ohne Routing-Dienst rechnet Nahbar mit Luftlinie mal 1,3. Für ausgezahlte Fahrt
 
 - Kein Cloud-Routing und kein öffentlicher Demo-Server.
 - Keine kürzeste Route, keine Verkehrslage, keine Karte in der App.
-- Bereits berechnete Fahrten ändern sich nicht.
+- Bereits berechnete Fahrten ändern sich nicht von selbst; offene Fahrten berechnet `/app/positions` auf Wunsch neu.
 
 ## Impact
 
