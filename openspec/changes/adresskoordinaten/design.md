@@ -1,0 +1,55 @@
+# Design
+
+## Datenquelle
+
+„Gebäudereferenzen“ von Geobasis NRW, `gebref_EPSG25832_ASCII.zip`, Lizenz dl-de/zero-2-0. Geprüft am 28.12.2026 mit dem Stand 01.10.2026:
+
+| Merkmal | Wert |
+| --- | --- |
+| Datei | 90 MB gepackt, 686 MB entpackt, UTF-8, 21 Felder je Zeile |
+| Zeilen | 4.513.544 |
+| Gemeinden | 396, also alle in NRW |
+| Verschiedene Adressen (Gemeinde, Straße, Hausnummer, Zusatz) | 4.506.387 |
+| Davon mehrdeutig mit mehr als 100 m Abstand | 5.975 (0,13 %), davon 5.183 in Duisburg |
+| Zeilen ohne Straße, Hausnummer oder Koordinate | 0 |
+
+Postleitzahl und Ortsteil fehlen. Die Gemeinde ergibt sich deshalb aus dem Ort der Adresse und aus der eingebauten Liste der Postleitzahlen. Beide zusammen erreichen alle 396 Gemeinden.
+
+## Entscheidungen
+
+- **Ablage in Postgres.** Eine Zeile je Gemeinde und Straße mit allen Hausnummern, dazu eine Zeile mit Stand und Umfang. Die Tabellen haben keinen Mandanten, die App-Rolle darf sie nur lesen. Die Sicherung lässt ihren Inhalt aus, weil er jederzeit neu geladen werden kann.
+- **Laden als eigener Befehl.** `/app/addresses` lädt die Datei, rechnet nach WGS84 um und ersetzt das Verzeichnis in einer Transaktion. Auf Hive läuft er bei jedem Deploy als eigener Dienst und tut nichts, solange der Bestand jünger als 90 Tage ist. Die API wartet nicht darauf. An die Quelle geht nur der Abruf der Datei.
+- **Strenge Suche.** Schreibweisen wie „Str.“ und „Straße“, Bindestriche und Umlaute werden angeglichen. Eine unbekannte Hausnummer wird nicht durch eine benachbarte ersetzt. Liegen die Treffer mehr als 100 m auseinander, ist die Adresse mehrdeutig.
+- **Postleitzahl vor Ortsname.** Eine Postleitzahl außerhalb der NRW-Bereiche schließt die Suche aus. Sonst fände „06108 Halle“ das westfälische Halle.
+- **Stand statt Sonderwert.** `geo_status` steht neben den Koordinaten. Nur `found` und `manual` gelten als bekannte Position. Die alte Vorgabe in Düsseldorf und 0,0 haben den Stand `open` und zählen damit als unbekannt, ohne dass Bestandsdaten umgeschrieben werden.
+- **Migration.** Additiv. Koordinaten, die weder 0,0 noch die alte Vorgabe sind, hat jemand ausdrücklich gesetzt; sie erhalten `manual`. Keine Fahrt ändert sich.
+- **Adresse der Mitarbeitenden.** Maßgeblich ist die private Anschrift aus der Personalakte. Fehlt sie, gilt das ältere Freitextfeld.
+- **Adresse des Büros.** Maßgeblich ist die Anschrift in den Stammdaten des Trägers.
+
+## Nur eine Position bekannt
+
+Ist nur der Wohnort oder nur das Büro bekannt, ist die erste oder letzte Fahrt unvollständig. Abgerechnet wird die kürzere der beiden Strecken. Welche das ist, lässt sich mit einer Position nicht sagen, und die bekannte Strecke könnte zu lang sein. Das Büro ergänzt die fehlende Position oder korrigiert die Fahrt.
+
+## Check-in-Position ohne Kundenposition
+
+Ohne Position der Kundenadresse lässt sich ein Check-in nicht prüfen. Die Fahrt ist dann unvollständig. Die gespeicherte Check-in-Position selbst bleibt unverändert.
+
+## Datenschutz
+
+- Die Suche läuft vollständig in der eigenen Datenbank. Adressen stehen in keinem Log.
+- Koordinaten und ihr Stand bleiben aus Änderungsprotokoll und Webhooks heraus. Setzt jemand eine Position von Hand, nennt der Audit-Trail Person, Zeitpunkt und Datensatz, nicht die Koordinaten.
+- Koordinaten einer Adresse haben dieselbe Aufbewahrung wie die Adresse. Die Anonymisierung löscht sie, statt sie auf das Büro zu setzen.
+
+## Offen: Bestand und offene Fahrten
+
+Vorschlag zur Freigabe, noch nicht gebaut:
+
+1. **Bestand.** Nach dem Laden des Verzeichnisses sucht ein Befehl die Position aller Datensätze mit Stand `open` und berichtet je Mandant nur Anzahlen: gefunden, mehrdeutig, nicht gefunden, außerhalb. Von Hand gesetzte Positionen bleiben.
+2. **Offene Fahrten.** Neu berechnet werden nur automatisch ermittelte Fahrten ohne Abrechnung. Ein Probelauf zeigt vorher Anzahl, Kilometer und Betrag alt und neu.
+3. **Unverändert** bleiben Fahrten in jeder Abrechnung (auch im Entwurf), von Hand korrigierte und verworfene Fahrten.
+
+Empfehlung: alle offenen Fahrten neu berechnen. Blieben sie stehen, könnten sie später mit Entfernungen ab Düsseldorf in eine Abrechnung gelangen.
+
+## Auswirkung auf Hive
+
+Ein zusätzlicher einmaliger Dienst `addresses`. Er braucht beim Laden ausgehenden Zugriff auf `www.opengeodata.nrw.de`.
