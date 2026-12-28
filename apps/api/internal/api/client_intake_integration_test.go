@@ -11,6 +11,7 @@ import (
 var intakeKeys = []string{
 	"billingEmail", "directions", "homeCareService", "homeCareServiceName", "gpName", "gpPhone",
 	"tasks", "tasksNote", "agreements", "healthNotes", "healthNote", "referral", "referralNote", "insuranceKind",
+	"advanceDirective", "advanceDirectivePlace",
 }
 
 // intakeBody is a complete Erstgespräch as Matthias saves it for Frau Meier.
@@ -22,6 +23,7 @@ func intakeBody() map[string]any {
 		"tasks": []string{"Saugen", "Bad"}, "tasksNote": "Blumen gießen",
 		"agreements": "Schlüssel beim Nachbarn", "healthNotes": []string{"insulinpflichtig / Unterzuckerung möglich"},
 		"healthNote": "Frühstück vor der Spritze", "referral": "Pflegeberatung", "referralNote": "", "insuranceKind": "statutory",
+		"advanceDirective": "yes", "advanceDirectivePlace": "beim Sohn",
 	}
 }
 
@@ -45,6 +47,7 @@ func TestClientIntakeIsSavedAndReadBack(t *testing.T) {
 		"billingEmail": "", "directions": "", "homeCareService": "unknown", "homeCareServiceName": "",
 		"gpName": "", "gpPhone": "", "tasks": []any{}, "tasksNote": "", "agreements": "", "healthNotes": []any{},
 		"healthNote": "", "referral": "", "referralNote": "", "insuranceKind": "",
+		"advanceDirective": "unknown", "advanceDirectivePlace": "",
 	}
 	for _, key := range intakeKeys {
 		if !reflect.DeepEqual(fresh[key], want[key]) {
@@ -96,6 +99,28 @@ func toAny(list []string) []any {
 		out[i] = s
 	}
 	return out
+}
+
+func TestAdvanceDirectivePlaceNeedsYes(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	path := "/api/v1/clients/" + fx.ClientID
+
+	for _, state := range []string{"no", "unknown"} {
+		answer := e.expect(t, http.StatusUnprocessableEntity, "PUT", path, office, map[string]any{"advanceDirective": state, "advanceDirectivePlace": "beim Sohn"})
+		if fields, _ := answer["fields"].(map[string]any); fields["advanceDirectivePlace"] == nil {
+			t.Fatalf("%s mit Ort: %v, erwartet einen Fehler am Feld advanceDirectivePlace", state, answer)
+		}
+	}
+	e.expect(t, http.StatusUnprocessableEntity, "PUT", path, office, map[string]any{"advanceDirective": "vielleicht"})
+	e.expect(t, http.StatusOK, "PUT", path, office, map[string]any{"advanceDirective": "yes", "advanceDirectivePlace": "beim Sohn"})
+	if got := e.expect(t, http.StatusOK, "PUT", path, office, map[string]any{"advanceDirective": "yes"}); got["advanceDirectivePlace"] != "beim Sohn" {
+		t.Errorf("ein „ja“ ohne Ort hat ihn verloren: %v", got["advanceDirectivePlace"])
+	}
+	if got := e.expect(t, http.StatusOK, "PUT", path, office, map[string]any{"advanceDirective": "no"}); got["advanceDirectivePlace"] != "" {
+		t.Errorf("bei „nein“ bleibt der Ort stehen: %v", got["advanceDirectivePlace"])
+	}
 }
 
 // Story: erstgespraech: Ambulanter Dienst ohne Namen
@@ -172,20 +197,21 @@ func TestClientIntakeLimits(t *testing.T) {
 	long := func(n int) string { return strings.Repeat("ä", n) }
 
 	refused := map[string]map[string]any{
-		"directions":    {"directions": long(1001)},
-		"tasksNote":     {"tasksNote": long(1001)},
-		"agreements":    {"agreements": long(2001)},
-		"healthNote":    {"healthNote": long(2001)},
-		"gpName":        {"gpName": long(201)},
-		"gpPhone":       {"gpPhone": long(51)},
-		"referral":      {"referral": long(201)},
-		"referralNote":  {"referral": "Sonstiges", "referralNote": long(201)},
-		"insuranceKind": {"insuranceKind": "beihilfe"},
-		"tasks":         {"tasks": many(31)},
-		"healthNotes":   {"healthNotes": many(31)},
-		"tasks entry":   {"tasks": []string{long(201)}},
-		"tasks blank":   {"tasks": []string{"Saugen", "  "}},
-		"tasks twice":   {"tasks": []string{"Saugen", "saugen"}},
+		"directions":            {"directions": long(1001)},
+		"tasksNote":             {"tasksNote": long(1001)},
+		"agreements":            {"agreements": long(2001)},
+		"healthNote":            {"healthNote": long(2001)},
+		"gpName":                {"gpName": long(201)},
+		"gpPhone":               {"gpPhone": long(51)},
+		"referral":              {"referral": long(201)},
+		"referralNote":          {"referral": "Sonstiges", "referralNote": long(201)},
+		"insuranceKind":         {"insuranceKind": "beihilfe"},
+		"tasks":                 {"tasks": many(31)},
+		"healthNotes":           {"healthNotes": many(31)},
+		"advanceDirectivePlace": {"advanceDirective": "yes", "advanceDirectivePlace": long(201)},
+		"tasks entry":           {"tasks": []string{long(201)}},
+		"tasks blank":           {"tasks": []string{"Saugen", "  "}},
+		"tasks twice":           {"tasks": []string{"Saugen", "saugen"}},
 	}
 	for name, change := range refused {
 		answer := e.expect(t, http.StatusUnprocessableEntity, "PUT", path, office, change)

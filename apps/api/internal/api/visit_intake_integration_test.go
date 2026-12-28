@@ -14,7 +14,7 @@ import (
 // the referral, the kind of insurance and the invoice e-mail stay in the office.
 var (
 	fieldIntakeKeys  = []string{"directions", "tasks", "tasksNote", "agreements", "healthNotes", "healthNote"}
-	officeIntakeKeys = []string{"billingEmail", "homeCareService", "homeCareServiceName", "gpName", "gpPhone",
+	officeIntakeKeys = []string{"advanceDirective", "advanceDirectivePlace", "billingEmail", "homeCareService", "homeCareServiceName", "gpName", "gpPhone",
 		"referral", "referralNote", "insuranceKind"}
 )
 
@@ -36,6 +36,7 @@ func newIntakeVisitWorld(t *testing.T) intakeVisitWorld {
 		"gpName": "Dr. Weber", "gpPhone": "02353 123456", "tasks": []string{"Saugen", "Bad"}, "tasksNote": "Blumen gießen",
 		"agreements": "Schlüssel beim Nachbarn", "healthNotes": []string{"insulinpflichtig / Unterzuckerung möglich"},
 		"healthNote": "Frühstück vor der Spritze", "referral": "Pflegeberatung", "insuranceKind": "private",
+		"advanceDirective": "yes", "advanceDirectivePlace": "beim Sohn",
 		"careHints": "Hund im Haus",
 	}))
 	visit := e.addVisit(t, fx, fx.ClientID, "planned", time.Now().AddDate(0, 0, 1), 60)
