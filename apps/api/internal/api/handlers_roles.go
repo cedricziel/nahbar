@@ -315,6 +315,10 @@ func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
+	if err := s.lockChatRoomsNaming(r, chi.URLParam(r, "key")); err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete role")
+		return
+	}
 	role, ok := s.ownRole(w, r)
 	if !ok {
 		return
