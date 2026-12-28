@@ -23,7 +23,8 @@ trap 'rm -f "$tmp"' EXIT
 
 log "dumping database ${PGDATABASE:-} to $name"
 # shellcheck disable=SC2086 # one -r flag per recipient
-pg_dump -Fc | age $recipients -o "$tmp"
+# The address register is public data; the addresses service loads it again.
+pg_dump -Fc --exclude-table-data='public.address_register_*' | age $recipients -o "$tmp"
 mv "$tmp" "$BACKUP_DIR/$name"
 
 size="$(wc -c <"$BACKUP_DIR/$name" | tr -d ' ')"

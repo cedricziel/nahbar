@@ -53,6 +53,22 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # Loads the register of house addresses the API looks positions up in. It runs
+  # on every start and skips a register younger than 90 days. Nothing waits for
+  # it: until it is done, new addresses stay without a position.
+  addresses:
+    image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
+    pull_policy: always
+    command: ["/app/addresses", "-max-age", "90"]
+    environment:
+      MIGRATE_DATABASE_URL: postgres://matthias:${POSTGRES_PASSWORD}@postgres:5432/matthias?sslmode=disable
+      # Empty switches the download off.
+      ADDRESS_REGISTER_URL: ${ADDRESS_REGISTER_URL-https://www.opengeodata.nrw.de/produkte/geobasis/lk/akt/gebref_txt/gebref_EPSG25832_ASCII.zip}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   api:
     image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
     pull_policy: always
