@@ -238,6 +238,12 @@ func TestChatRoomIsMutedPerMember(t *testing.T) {
 			t.Errorf("another member's room is muted = %v", other)
 		}
 	}
+	// Muting is for the person alone, so the change log does not tell of it.
+	for _, entry := range items(t, e.expect(t, 200, "GET", "/api/v1/changes?limit=200", fx.Tokens["office"], nil)) {
+		if entry["entity"] == "chat" {
+			t.Errorf("the change log lists %v", entry)
+		}
+	}
 }
 
 func TestChatRoomInputIsChecked(t *testing.T) {
@@ -271,6 +277,17 @@ func TestChatRoomInputIsChecked(t *testing.T) {
 		e.expect(t, 422, "POST", chatRoomsPath, pdl, body)
 	}
 	e.expect(t, 400, "POST", chatRoomsPath, pdl, map[string]any{"name": "R", "kind": "alle", "teams": []string{"Team A"}})
+	// The database takes no NUL in text.
+	for field, body := range map[string]map[string]any{
+		"name":     {"name": "R\x00", "kind": "alle"},
+		"purpose":  {"name": "R", "kind": "alle", "purpose": "\x00"},
+		"roleKeys": {"name": "R", "kind": "rollen", "roleKeys": []string{"pdl\x00"}},
+	} {
+		fields, _ := e.expect(t, 422, "POST", chatRoomsPath, pdl, body)["fields"].(map[string]any)
+		if fields[field] == nil {
+			t.Errorf("%q: fields %v, want %s", body, fields, field)
+		}
+	}
 
 	// Alone is a selection too.
 	created := e.expect(t, 201, "POST", chatRoomsPath, pdl, map[string]any{"name": " Nur ich ", "kind": "personen"})
@@ -293,6 +310,31 @@ func TestDeletedRoleLeavesItsChatRooms(t *testing.T) {
 	if got := e.scalar(t, `SELECT array_to_string(role_keys, ',') FROM chat_rooms WHERE id=$1`, room); got != "pdl" {
 		t.Errorf("role keys %q, so a new role of the same key would open the history", got)
 	}
+	e.newRole(t, office, "nacht", "chat.nutzen")
+	e.addStaffLogin(t, fx, "petra", "field")
+	petra := e.holdOnly(t, office, "petra@"+fx.Slug+".test", "nacht")
+	e.expect(t, 404, "GET", chatRoomsPath+"/"+room+"/members", petra, nil)
+}
+
+func TestRetriedChatRoomCreationMakesOneRoom(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	body := map[string]any{"name": "Frühdienst", "kind": "alle"}
+	create := func() map[string]any {
+		t.Helper()
+		status, out, _ := e.keyed(t, chatRoomsPath, fx.Tokens["pdl"], "raum-"+fx.Slug, body)
+		if status != 201 {
+			t.Fatalf("status %d: %v", status, out)
+		}
+		return out
+	}
+	first, second := create(), create()
+	if first["id"] != second["id"] {
+		t.Errorf("the retry answered another room: %v, then %v", first["id"], second["id"])
+	}
+	if got := e.scalar(t, `SELECT count(*)::text FROM chat_rooms WHERE tenant_id=$1 AND NOT general`, fx.ID); got != "1" {
+		t.Errorf("%s rooms, want one", got)
+	}
 }
 
 func TestChatCandidatesAreTheStaffWhoMayUseTheChat(t *testing.T) {
@@ -314,6 +356,18 @@ func TestChatCandidatesAreTheStaffWhoMayUseTheChat(t *testing.T) {
 	if !slices.Contains(keys, "nacht") || !slices.Contains(keys, "betreuungskraft") || slices.Contains(keys, "kunde") {
 		t.Errorf("roles %v, want the staff roles", keys)
 	}
+}
+
+// The dialog the candidates fill creates a room, which takes chat.nutzen.
+func TestChatCandidatesNeedTheChatItself(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.newRole(t, office, "raumpflege", "chatraeume.verwalten")
+	e.addStaffLogin(t, fx, "petra", "field")
+	petra := e.holdOnly(t, office, "petra@"+fx.Slug+".test", "raumpflege")
+	e.expect(t, 403, "GET", chatRoomsPath, petra, nil)
+	e.expect(t, 403, "GET", "/api/v1/chat/candidates", petra, nil)
 }
 
 func TestChatRoomsAreAbsentWhileTheModuleIsOff(t *testing.T) {

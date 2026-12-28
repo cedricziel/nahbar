@@ -94,13 +94,27 @@ type chatRoomSettings struct {
 	People   []string `json:"userIds,omitempty"`
 }
 
+// hasNUL reports a character that no text of the database can hold.
+func hasNUL(s string) bool { return strings.ContainsRune(s, 0) }
+
+// requireChatUse is the second right of the routes that manage rooms: whoever
+// creates or takes over a room belongs to it, which takes chat.nutzen. It
+// answers the request itself when the caller lacks it.
+func requireChatUse(w http.ResponseWriter, r *http.Request) bool {
+	if can(claimsFrom(r.Context()), "chat.nutzen") {
+		return true
+	}
+	fail(w, http.StatusForbidden, "not allowed for this role")
+	return false
+}
+
 // chatText is the trimmed value of a request field; kept when the field is absent.
 func chatText(f fieldErrors, field string, value *string, kept string, max int) string {
 	if value == nil {
 		return kept
 	}
 	v := strings.TrimSpace(*value)
-	f.ensure(utf8.RuneCountInString(v) <= max, field, "invalid")
+	f.ensure(utf8.RuneCountInString(v) <= max && !hasNUL(v), field, "invalid")
 	return v
 }
 
@@ -133,6 +147,10 @@ func (s *Server) settleChatRoom(r *http.Request, req chatRoomRequest, before cha
 		out.RoleKeys = before.RoleKeys
 		if req.RoleKeys != nil {
 			out.RoleKeys = slices.Compact(slices.Sorted(slices.Values(*req.RoleKeys)))
+			if slices.ContainsFunc(out.RoleKeys, hasNUL) {
+				f.add("roleKeys", "invalid")
+				break
+			}
 			catalog, err := s.roleCatalog(r)
 			if err == nil {
 				// The lock keeps a role from being deleted before the room names it.
@@ -211,9 +229,7 @@ func (s *Server) addChatPeople(r *http.Request, room string, ids []string) ([]st
 
 func (s *Server) createChatRoom(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
-	// The creator of a room belongs to it, which takes chat.nutzen.
-	if !can(c, "chat.nutzen") {
-		fail(w, http.StatusForbidden, "not allowed for this role")
+	if !requireChatUse(w, r) {
 		return
 	}
 	var req chatRoomRequest
@@ -296,6 +312,9 @@ func (s *Server) listChatRoomMembers(w http.ResponseWriter, r *http.Request) {
 // listChatCandidates is what the dialog for a room offers: everyone who may
 // take part, with their roles for the member count, and the staff roles.
 func (s *Server) listChatCandidates(w http.ResponseWriter, r *http.Request) {
+	if !requireChatUse(w, r) {
+		return
+	}
 	roles, err := s.tenantRoles(r)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load chat members")
