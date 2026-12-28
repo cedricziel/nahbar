@@ -1024,7 +1024,9 @@ TravelStatement statementFromJson(Json row) => TravelStatement(
   id: row.text('id'),
   employeeId: row.text('employeeId'),
   employeeName: row.text('employeeName'),
-  period: monthDe(row.day('periodStart')),
+  period:
+      monthDe(row.day('periodStart')) +
+      (row['supplement'] == true ? ' (Nachtrag)' : ''),
   km: row.decimal('totalKm'),
   serverAmountCents: row.integer('totalCents'),
   status: row.text('status'),

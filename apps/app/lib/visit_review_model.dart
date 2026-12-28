@@ -13,6 +13,7 @@ class ReviewVisit {
     required this.plannedEnd,
     this.employeeId = '',
     this.km,
+    this.shoppingTrips = const [],
     this.staffingPairKey = '',
     this.actualStart,
     this.actualEnd,
@@ -34,6 +35,13 @@ class ReviewVisit {
       clientName = data['clientName'] as String? ?? '',
       employeeId = data['employeeId'] as String? ?? '',
       km = (data['km'] as num?)?.toDouble(),
+      shoppingTrips = [
+        for (final t in jsonRows(data['shoppingTrips']))
+          (
+            km: (t['distanceKm'] as num).toDouble(),
+            companyCar: t['companyCar'] == true,
+          ),
+      ],
       staffingPairKey = data['staffingPairKey'] as String? ?? '',
       employeeName = data['employeeName'] as String? ?? '',
       serviceName = data['serviceName'] as String? ?? '',
@@ -64,8 +72,11 @@ class ReviewVisit {
   final String serviceName;
   final String status;
 
-  /// Kilometres of the trips recorded to this visit; null without a trip.
+  /// Kilometres of the way to and from this visit; null without a trip.
   final double? km;
+
+  /// The trips the carer drove with the client.
+  final List<({double km, bool companyCar})> shoppingTrips;
 
   /// Shared by the two rows of a double-staffed visit, empty otherwise.
   final String staffingPairKey;

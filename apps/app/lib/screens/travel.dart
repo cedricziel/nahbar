@@ -62,6 +62,9 @@ class _TravelPageState extends State<TravelPage> {
               )
               .toList()
         : const <TravelStatement>[];
+    final late = _state.can('fahrtkostenabrechnungen.erstellen')
+        ? _state.lateTripCarers(_month)
+        : const <String>[];
 
     return SingleChildScrollView(
       padding: context.pagePadding,
@@ -115,6 +118,15 @@ class _TravelPageState extends State<TravelPage> {
             const SizedBox(height: AppSpacing.sm),
           ],
           if (unsigned.isNotEmpty) const SizedBox(height: AppSpacing.sm),
+          if (late.isNotEmpty) ...[
+            WarningNotice(
+              'Nach der Abrechnung eingetroffen: Fahrten von '
+              '${late.join(', ')} (${monthDe(_month)}). Erzeuge eine '
+              'Abrechnung, damit sie als Nachtrag erstattet werden.',
+              icon: Icons.more_time,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           KpiGrid(
             cards: [
               KpiCard(
@@ -291,7 +303,7 @@ String _tripCount(List<Trip> rows) =>
     rows.length == 1 ? '1 Fahrt' : '${rows.length} Fahrten';
 
 String _tripKmTotal(List<Trip> rows) =>
-    _kmText(rows.fold<double>(0, (sum, t) => sum + t.km));
+    kmText(rows.fold<double>(0, (sum, t) => sum + t.km));
 
 String _tripAmountTotal(List<Trip> rows) =>
     euro(rows.fold<int>(0, (sum, t) => sum + t.amountCents));
@@ -307,7 +319,8 @@ class _TripTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NahbarTable<Trip>(
     title: 'Fahrten im Monat',
-    subtitle: 'Automatisch aus Check-in/Check-out und Routing ermittelt',
+    subtitle:
+        'Automatisch aus Check-in/Check-out ermittelt, dazu Einkaufsfahrten',
     minTableWidth: 1000,
     rows: trips,
     initialSort: 'trip-date',
@@ -362,7 +375,7 @@ class _TripTable extends StatelessWidget {
         summary: _tripKmTotal,
         compare: (a, b) => a.km.compareTo(b.km),
         cell: (context, t) => Text(
-          _kmText(t.km),
+          kmText(t.km),
           style: context.smallText.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
@@ -469,12 +482,10 @@ Color _signatureColor(BuildContext context, String state) => switch (state) {
   _ => context.colors.muted,
 };
 
-String _kmText(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
-
 String _countText(List<TravelStatement> rows) => '${rows.length} Abrechnungen';
 
 String _kmTotal(List<TravelStatement> rows) =>
-    _kmText(rows.fold<double>(0, (sum, s) => sum + s.km));
+    kmText(rows.fold<double>(0, (sum, s) => sum + s.km));
 
 String _amountTotal(List<TravelStatement> rows) =>
     euro(rows.fold<int>(0, (sum, s) => sum + s.amountCents));
@@ -540,7 +551,7 @@ class _StatementTable extends StatelessWidget {
         numeric: true,
         summary: _kmTotal,
         compare: (a, b) => a.km.compareTo(b.km),
-        cell: (context, s) => EllipsisText(_kmText(s.km)),
+        cell: (context, s) => EllipsisText(kmText(s.km)),
       ),
       NahbarTableColumn(
         id: 'amount',
