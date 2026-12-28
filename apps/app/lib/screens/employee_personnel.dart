@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../address_position.dart';
 import '../app_state.dart';
 import '../buttons.dart';
 import '../models.dart';
@@ -85,6 +86,11 @@ class EmployeePersonnelSection extends StatelessWidget {
       child: Column(
         children: [
           for (final row in filled) InfoRow(label: row.$1, value: row.$2),
+          AddressPosition(
+            owner: PositionOwner.employee,
+            id: employee.id,
+            status: employee.positionStatus,
+          ),
           if (p.isEmpty)
             Padding(
               padding: EdgeInsets.all(AppSpacing.lg),

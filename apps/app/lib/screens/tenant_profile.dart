@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../address_position.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../models.dart';
@@ -179,6 +180,11 @@ class _TenantProfileCardState extends State<TenantProfileCard> {
                       ),
                     ),
                   ],
+                ),
+                AddressPosition(
+                  owner: PositionOwner.tenant,
+                  status: _app.tenantProfile.positionStatus,
+                  state: _app,
                 ),
                 const SizedBox(height: 10),
                 Text(

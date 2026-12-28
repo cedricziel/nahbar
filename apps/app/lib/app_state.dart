@@ -2368,6 +2368,27 @@ class AppState extends ChangeNotifier implements ImportService {
     );
   }
 
+  /// Sets the position of an address by hand; [choice] is the body of the API.
+  Future<void> setPosition(PositionOwner owner, String id, Json choice) =>
+      _save(
+        'position-${owner.name}-$id',
+        () => _api.setPosition(owner, id, choice),
+        (status) {
+          switch (owner) {
+            case PositionOwner.client:
+              for (final client in clients.where((c) => c.id == id)) {
+                client.positionStatus = status;
+              }
+            case PositionOwner.employee:
+              for (final employee in employees.where((e) => e.id == id)) {
+                employee.positionStatus = status;
+              }
+            case PositionOwner.tenant:
+              tenantProfile = tenantProfile.copyWith(positionStatus: status);
+          }
+        },
+      );
+
   /// Stores the tenant's name, address and contact. The API validates them;
   /// a refusal is thrown as [ApiError].
   Future<void> saveTenantProfile(TenantProfile profile) async {

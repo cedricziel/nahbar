@@ -1700,6 +1700,23 @@ class ApiClient {
         ),
       );
 
+  /// Sets the position of an address; the answer is its new status.
+  Future<PositionStatus?> setPosition(
+    PositionOwner owner,
+    String id,
+    Json choice,
+  ) async => PositionStatus.parse(
+    (await _request(
+      switch (owner) {
+        PositionOwner.client => '/clients/$id/position',
+        PositionOwner.employee => '/employees/$id/position',
+        PositionOwner.tenant => '/tenant/position',
+      },
+      method: 'PUT',
+      data: choice,
+    ))['positionStatus'],
+  );
+
   Future<TenantProfile> saveTenantProfile(TenantProfile profile) async =>
       tenantProfileFromJson(
         await _request(

@@ -1,6 +1,7 @@
 import 'package:widgetbook/widgetbook.dart';
 
 import 'use_case.dart';
+import 'use_cases/address_position/address_position.dart';
 import 'use_cases/assignment_choice/assignment_choice.dart';
 import 'use_cases/buttons/app_button.dart';
 import 'use_cases/chat_composer/chat_composer.dart';
@@ -113,6 +114,7 @@ final List<WidgetbookNode> catalog = [
     filterSearchSelect(),
   ]),
   home('form_dialog.dart', [formDialog()]),
+  home('address_position.dart', [addressPosition(), addressPositionDialog()]),
   home('assignment_choice.dart', [assignmentChoice()]),
   home('signature_dialog.dart', [showSignatureDialogComponent()]),
   home('care_slot_list.dart', [careSlotList()]),

@@ -15,7 +15,7 @@
 
 ## 3. App
 
-- [ ] 3.1 Stand und Dialog „Position setzen“ in Kundenakte, Personalangaben und Stammdaten; Verifikation: Widget-Tests und Katalogeinträge
+- [x] 3.1 Stand und Dialog „Position setzen“ in Kundenakte, Personalangaben und Stammdaten; Verifikation: Widget-Tests und Katalogeinträge
 
 ## 4. Bestand (nach Freigabe)
 

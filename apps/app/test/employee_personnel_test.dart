@@ -76,6 +76,29 @@ void main() {
     expect(employeeToJson(employee()).containsKey('personnel'), isFalse);
   });
 
+  testWidgets('a missing home address shows why its trips stay incomplete', (
+    tester,
+  ) async {
+    signIn('pdl');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNahbarTheme(),
+        home: SingleChildScrollView(
+          child: EmployeePersonnelSection(
+            employee: employee(
+              extra: {
+                'positionStatus': 'open',
+                'personnel': <String, dynamic>{},
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Position noch nicht ermittelt'), findsOneWidget);
+    expect(find.text('Position setzen'), findsOneWidget);
+  });
+
   for (final size in _sizes) {
     final at = '${size.width.toInt()} px';
 
