@@ -49,6 +49,25 @@ Das System SHALL die Person jede Spalte der Datei einem Zielfeld zuordnen lassen
 - **WHEN** Matthias keiner Spalte das Feld Nachname zuordnet
 - **THEN** meldet die Vorschau „Nachname ist keiner Spalte zugeordnet“, und der Import wird abgelehnt
 
+### Requirement: Budgets und Abtretung im Kundenimport
+
+Der Kundenimport SHALL zusätzlich diese optionalen Felder annehmen: „Pflegegrad seit“, „Restbudget § 45b aus 2026“, „Verhinderungspflege genutzt“, „Umwandlungsanspruch genutzt“, „Verhinderungspflege 2027 verbraucht“, „Pflegedienst rechnet Sachleistung ab“ und je Budget „Abtretung gültig ab“. Leere Zellen und „0,00“ MUST bei Beträgen „kein Betrag“ heißen. Der verbrauchte Betrag MUST als Fremdnutzung ins Konto 2027 eingehen. Rechnet ein Pflegedienst ab, MUST der Umwandlungsanspruch abgeschaltet sein; steht in derselben Zeile „Umwandlungsanspruch genutzt: ja“, MUST die Zeile als Fehler gelten. Ein Datum bei „Abtretung gültig ab“ MUST eine auf Papier vorliegende Erklärung für dieses Budget anlegen, gekennzeichnet als „aus Import, Dokument fehlt“, und bei einem Kunden mit Pflegekasse die Abrechnungsart „Abtretung“ setzen. Ohne ein solches Datum MUST die Abrechnungsart „Privatrechnung“ bleiben.
+
+#### Scenario: Budgets aus der Datei
+
+- **WHEN** in der Zeile von Frau Meier „Verhinderungspflege genutzt: ja“ und „Verhinderungspflege 2027 verbraucht: 300,00“ stehen und sie Pflegegrad 2 hat
+- **THEN** ist die Verhinderungspflege gewählt, und ihr Konto 2027 zeigt 800,00 € verfügbar
+
+#### Scenario: Abtretung aus der Datei
+
+- **WHEN** bei Frau Meier „Abtretung § 45b gültig ab: 01.03.2025“ und eine Pflegekasse stehen
+- **THEN** wird sie per Abtretung abgerechnet, der Abtretungstext steht auf ihrem Leistungsnachweis, und die Kundenseite zeigt „Dokument fehlt“, bis die Erklärung hochgeladen oder digital unterschrieben ist
+
+#### Scenario: Widerspruch beim Umwandlungsanspruch
+
+- **WHEN** eine Zeile „Umwandlungsanspruch genutzt: ja“ und „Pflegedienst rechnet Sachleistung ab: ja“ enthält
+- **THEN** meldet die Vorschau die Zeile mit deutschem Grund, und nichts wird importiert
+
 ### Requirement: Zuordnungen als Preset speichern
 
 Das System SHALL Zuordnungen unter einem Namen je Mandant und Art speichern, auflisten, auf eine neue Datei anwenden und löschen lassen. Ein Preset MUST nur Spaltenüberschriften und Zielfelder enthalten, keine Datenzeilen. Ein vorhandener Name MUST nur nach ausdrücklicher Bestätigung überschrieben werden. Fehlt beim Anwenden eine Spalte des Presets in der Datei, MUST das System sie nennen und die Zuordnung der übrigen Spalten beibehalten, statt zu raten. Presets anderer Mandanten MUST unauffindbar sein.
