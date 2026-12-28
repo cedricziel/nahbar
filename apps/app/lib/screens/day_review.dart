@@ -14,6 +14,7 @@ import '../visit_deviation.dart';
 import '../visit_review_model.dart';
 import '../widgets.dart';
 import 'visit_correction.dart';
+import 'work_day_dialogs.dart';
 
 /// How the day review lays out the visits.
 enum DayReviewView {
@@ -170,6 +171,11 @@ class _DayReviewPageState extends State<DayReviewPage> {
       end: end,
     );
     if (mounted && (saved || start == null)) await _load();
+  }
+
+  Future<void> _correctWorkDay(ReviewWorkDay day) async {
+    final saved = await showWorkDayCorrectionDialog(context, day, state: _app);
+    if (mounted && saved) await _load();
   }
 
   /// The rule of the "Zeiten korrigieren" button, for who may use it.
@@ -418,10 +424,65 @@ class _DayReviewPageState extends State<DayReviewPage> {
                 ],
               ),
             ),
+          if (review != null && !_only && review.workDays.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SectionCard(
+              title: 'Arbeitszeiten',
+              subtitle: 'Arbeitstage des Teams von Start bis Ende',
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final day in review.workDays)
+                    _WorkDayRow(
+                      day: day,
+                      onCorrect: _app.can('arbeitszeit.korrigieren')
+                          ? () => _correctWorkDay(day)
+                          : null,
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// A carer's work day with its marks and, for who may, its correction.
+class _WorkDayRow extends StatelessWidget {
+  const _WorkDayRow({required this.day, required this.onCorrect});
+  final ReviewWorkDay day;
+  final VoidCallback? onCorrect;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: Key('work-day-${day.id}'),
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(day.employeeName, style: AppText.h3),
+        Text(
+          '${day.end == null ? '${timeDe(day.start)}–offen' : _range(day.start, day.end!)} '
+          '(${day.startOrtLabel})',
+          style: AppText.body,
+        ),
+        if (day.backfilled) StatusChip('nachgetragen', context.colors.amber),
+        if (day.corrected) StatusChip('korrigiert', context.colors.blue),
+        if (onCorrect != null)
+          AppButton.tertiary(
+            key: Key('correct-work-day-${day.id}'),
+            label: 'Korrigieren',
+            onPressed: onCorrect,
+            size: ButtonSize.small,
+          ),
+      ],
+    ),
+  );
 }
 
 bool _correctable(ReviewVisit v) =>

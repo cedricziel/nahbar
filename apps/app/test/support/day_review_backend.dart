@@ -71,10 +71,14 @@ Map<String, dynamic> visit(
 }
 
 Map<String, dynamic> workDay(String employeeId, String from, String to) => {
+  'id': 'wd-$employeeId',
   'employeeId': employeeId,
   'employeeName': employeeId == petra ? 'Petra Beispiel' : 'Sandra Zweitkraft',
   'startedAt': at(from),
   'endedAt': at(to),
+  'startOrt': 'home',
+  'backfilled': false,
+  'corrected': false,
 };
 
 /// The day review as the API of a team lead answers it.
@@ -148,6 +152,19 @@ class Backend {
                 i['reviewedByName'] = 'Nicole Neumann';
               }
               return handler.resolve(ok({'released': ids, 'refused': []}));
+          }
+          if (request.method == 'PUT' &&
+              request.path.startsWith('/work-days/')) {
+            requests.add(request);
+            final body = Map<String, dynamic>.from(request.data as Map);
+            final day = workDays.firstWhere(
+              (w) => request.path.endsWith(w['id'] as String),
+            );
+            for (final field in ['startedAt', 'endedAt', 'startOrt']) {
+              if (body[field] != null) day[field] = body[field];
+            }
+            day['corrected'] = true;
+            return handler.resolve(ok(day));
           }
           if (request.method == 'PUT' &&
               request.path.endsWith('/review-times')) {
