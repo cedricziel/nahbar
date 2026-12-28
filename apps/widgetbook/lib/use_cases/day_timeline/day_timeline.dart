@@ -147,6 +147,21 @@ TimelineRow _markedRow(BuildContext context) => TimelineRow(
   ],
 );
 
+TimelineRow _draggableRow(BuildContext context) => TimelineRow(
+  id: thomasKlein.id,
+  title: thomasKlein.name,
+  actual: [
+    TimelineBar(
+      id: 'a1',
+      kind: TimelineBarKind.actual,
+      start: _at(8, 30),
+      end: _at(10, 0),
+      label: 'Anna Berger',
+      onChangeTimes: (_, _) async => tapped(context, 'Zeiten gezogen')(),
+    ),
+  ],
+);
+
 WidgetbookComponent dayTimeline() => component('DayTimeline', [
   useCase(
     'Soll und Ist',
@@ -156,6 +171,15 @@ WidgetbookComponent dayTimeline() => component('DayTimeline', [
     'alle Markierungen',
     (context) =>
         DayTimeline(day: stichtag, rows: [_markedRow(context), _plainRow()]),
+  ),
+  useCase(
+    'Ist ziehen',
+    (context) => DayTimeline(
+      day: stichtag,
+      // The fixtures' day may still lie ahead, and no bar moves then.
+      now: DateTime(stichtag.year, stichtag.month, stichtag.day + 1),
+      rows: [_draggableRow(context)],
+    ),
   ),
   useCase('ohne Einsätze', (_) => DayTimeline(day: stichtag, rows: const [])),
 ]);

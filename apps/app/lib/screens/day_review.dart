@@ -155,10 +155,26 @@ class _DayReviewPageState extends State<DayReviewPage> {
     await _load();
   }
 
-  Future<void> _correct(ReviewVisit visit) async {
-    await showReviewTimesDialog(context, visit, state: _app);
-    if (mounted) await _load();
+  /// [start] and [end] are the times a dragged bar was dropped at; cancelling
+  /// those leaves the page as it is, scroll position included.
+  Future<void> _correct(
+    ReviewVisit visit, {
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    final saved = await showReviewTimesDialog(
+      context,
+      visit,
+      state: _app,
+      start: start,
+      end: end,
+    );
+    if (mounted && (saved || start == null)) await _load();
   }
+
+  /// The rule of the "Zeiten korrigieren" button, for who may use it.
+  bool _draggable(ReviewVisit v) =>
+      _app.can('leistungen.freigeben') && _correctable(v);
 
   /// Opens the visit of a bar with its plan, actual times and actions.
   Future<void> _open(ReviewVisit visit) => showDialog<void>(
@@ -281,6 +297,9 @@ class _DayReviewPageState extends State<DayReviewPage> {
               reviewed: v.reviewed,
               besonderheit: v.besonderheitTooltip,
               onTap: () => _open(v),
+              onChangeTimes: _draggable(v)
+                  ? (from, to) => _correct(v, start: from, end: to)
+                  : null,
             ),
       ],
     );
@@ -405,6 +424,9 @@ class _DayReviewPageState extends State<DayReviewPage> {
   }
 }
 
+bool _correctable(ReviewVisit v) =>
+    v.status != 'cancelled' && v.status != 'missed';
+
 String _range(DateTime start, DateTime end) =>
     '${timeDe(start)}–${timeDe(end)}';
 
@@ -438,7 +460,6 @@ class _VisitRow extends StatelessWidget {
           )
         : 0;
     final highlighted = visit.highlights.isNotEmpty;
-    final corrects = visit.status != 'cancelled' && visit.status != 'missed';
     return Container(
       key: Key('review-${visit.id}'),
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -539,7 +560,7 @@ class _VisitRow extends StatelessWidget {
                   onPressed: onRelease,
                   size: ButtonSize.small,
                 ),
-              if (corrects)
+              if (_correctable(visit))
                 AppButton.tertiary(
                   key: Key('correct-${visit.id}'),
                   label: 'Zeiten korrigieren',
