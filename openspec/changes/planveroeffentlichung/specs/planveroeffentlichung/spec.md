@@ -20,7 +20,7 @@ Das System SHALL Einsätze, die noch nicht veröffentlicht sind, für Betreuungs
 
 ### Requirement: Nach Veröffentlichung sehen Mitarbeitende nur eigene Einsätze
 
-Das System MUST einer Betreuungskraft ausschließlich veröffentlichte Einsätze zeigen, die ihr selbst zugeordnet sind. Einsätze anderer Mitarbeitender MUST für sie unsichtbar bleiben, auch wenn sie veröffentlicht sind.
+Das System MUST einer Betreuungskraft ausschließlich veröffentlichte Einsätze zeigen, die ihr selbst zugeordnet sind. Einsätze anderer Mitarbeitender MUST für sie unsichtbar bleiben, auch wenn sie veröffentlicht sind. Ausgenommen sind Tag, Uhrzeit und Leistung eines Einsatzes, den jemand im Chat verknüpft hat (Change `chat`).
 
 #### Scenario: Mitarbeitende sehen nur eigene Einsätze
 

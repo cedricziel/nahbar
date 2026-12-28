@@ -129,7 +129,7 @@ Die Unterschriftsfläche MUST in beiden Themen dunkle Tinte auf hellem Grund zei
 
 ### Requirement: Lesbare Bildschirme im dunklen Thema
 
-Die Kernbildschirme MUST im dunklen Thema bei 320 px und bei 1280 px Breite ohne Überlauf rendern, und jeder sichtbare Text MUST gegen die Fläche unter ihm mindestens 3 : 1 erreichen. Kernbildschirme sind Anmeldung, Dashboard, Termine, Dienstplan, Kundenliste, Kundendetail, Mitarbeitende, Auslastung, Rechnungen, Mahnwesen, Einstellungen, Betreuungsansicht sowie Heute, Woche und Profil der Feld-App. Ein automatischer Test MUST das in CI prüfen.
+Die Kernbildschirme MUST im dunklen Thema bei 320 px und bei 1280 px Breite ohne Überlauf rendern, und jeder sichtbare Text MUST gegen die Fläche unter ihm mindestens 3 : 1 erreichen. Kernbildschirme sind Anmeldung, Dashboard, Termine, Dienstplan, Kundenliste, Kundendetail, Mitarbeitende, Auslastung, Rechnungen, Mahnwesen, Einstellungen, Betreuungsansicht sowie Heute, Woche, Chat und Profil der Feld-App und der Chat der Büro-App. Ein automatischer Test MUST das in CI prüfen.
 
 #### Scenario: Dashboard schmal und dunkel
 

@@ -10,6 +10,8 @@ Betroffenenrechte nach DSGVO für Kundinnen, Kunden und Mitarbeitende: Auskunft 
 
 Das System SHALL Benutzern der Rollen `office` und `pdl` erlauben, alle zu einer Kundin, einem Kunden oder einer Mitarbeiter:in ihres Mandanten gespeicherten Daten als ZIP-Datei herunterzuladen. Die Datei MUST Stammdaten, Kontakte, Zuordnungen, Einsätze, Rechnungen mit Positionen und Mahnungen beziehungsweise Abwesenheiten, Fahrten und Reisekostenabrechnungen, die Zugänge der Person und die Audit-Einträge zu ihr als JSON enthalten, dazu Vertragsdokumente, Fotos, Sprachmemos und Unterschriften als Dateien. Die Datei MUST NOT Passwort-Hashes, Schlüssel-Hashes oder Einladungslinks enthalten. Die Auskunft über eine Mitarbeiter:in MUST NOT Einsatznotizen, Unterschriften oder Dateien der Kundinnen und Kunden enthalten. Jeder Abruf MUST im Audit-Trail stehen.
 
+Die eigenen Chat-Nachrichten einer Mitarbeiter:in gehören nach den Regeln des Changes `chat` dazu.
+
 #### Scenario: Auskunft über einen Kunden
 
 - **WHEN** ein Benutzer der Rolle `pdl` die Datenauskunft eines Kunden mit Einsätzen, Rechnung, Foto und Vertragsdokument abruft
@@ -29,6 +31,8 @@ Das System SHALL Benutzern der Rollen `office` und `pdl` erlauben, alle zu einer
 
 Das System SHALL je Mandant eine Frist für die Pflegedokumentation (Einsatznotizen, Unterschriften, Fotos, Sprachmemos) mit Standard 3 Jahre und eine Frist für Abrechnungsunterlagen mit Standard 10 Jahre führen. Die Frist für Abrechnungsunterlagen MUST mindestens 10 Jahre betragen. Beide Fristen MUST am Ende des Kalenderjahres des letzten Belegs ihrer Art beginnen. Nur Benutzer der Rolle `office` dürfen die Fristen ändern; die Änderung MUST im Audit-Trail stehen.
 
+Für Chat-Nachrichten gilt eine eigene, standardmäßig unbefristete Frist nach dem Change `chat`; Beginn und Mindestdauer der beiden anderen Fristen gelten für sie nicht.
+
 #### Scenario: Standardfristen
 
 - **WHEN** ein Mandant keine Fristen eingestellt hat
@@ -42,6 +46,8 @@ Das System SHALL je Mandant eine Frist für die Pflegedokumentation (Einsatznoti
 ### Requirement: Löschen oder Archivieren
 
 Das System SHALL Benutzern der Rollen `office` und `pdl` erlauben, eine Kundin, einen Kunden oder eine Mitarbeiter:in zu löschen. Vor der Ausführung MUST das System anzeigen, ob der Datensatz gelöscht oder archiviert wird und bis wann welche Daten aufbewahrt werden. Ein Datensatz ohne Belege MUST endgültig gelöscht werden. Ein Datensatz mit Belegen MUST archiviert werden: Er erscheint nicht mehr in Listen und Planung, ist nur noch lesbar, und alle Daten ohne Aufbewahrungspflicht MUST sofort entfernt werden. Rechnungen, Mahnungen und Beträge MUST unverändert bleiben. Der Zugang der Person MUST gesperrt und pseudonymisiert werden. Das System MUST die Ausführung ablehnen, solange geplante Einsätze ab jetzt oder laufende Zuordnungen bestehen, und MUST die Eingabe des vollständigen Namens als Bestätigung verlangen. Jede Löschung und Archivierung MUST im Audit-Trail stehen.
+
+Freitext in Chat-Nachrichten anderer ist von der sofortigen Entfernung ausgenommen, weil er keinem Datensatz zugeordnet ist; für ihn gilt die Suche nach „Aufbewahrung und Betroffenenrechte“ im Change `chat`.
 
 #### Scenario: Kunde ohne Belege
 

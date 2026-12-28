@@ -87,7 +87,7 @@ Jeder Icon-Button SHALL einen deutschen Tooltip tragen, den Screenreader als Nam
 
 ### Requirement: Wischgesten auf Touch-Geräten
 
-Auf Touch-Geräten SHALL ein seitliches Wischen zwischen benachbarten Ansichten wechseln: in der Feld-App zwischen „Heute“, „Woche“ und „Profil“, im Dienstplan auf schmalen Bildschirmen zwischen den Tagen. Ein senkrechtes Wischen MUST die Seite weiter scrollen, auch wenn es auf einem verschiebbaren Einsatz im Dienstplan beginnt; auf Touch-Geräten wird ein Einsatz erst nach langem Drücken verschoben.
+Auf Touch-Geräten SHALL ein seitliches Wischen zwischen benachbarten Ansichten wechseln: in der Feld-App zwischen „Heute“, „Woche“, „Chat“ (wenn das Modul aktiv ist) und „Profil“, im Dienstplan auf schmalen Bildschirmen zwischen den Tagen. Ein senkrechtes Wischen MUST die Seite weiter scrollen, auch wenn es auf einem verschiebbaren Einsatz im Dienstplan beginnt; auf Touch-Geräten wird ein Einsatz erst nach langem Drücken verschoben.
 
 #### Scenario: Tab in der Feld-App wechseln
 
