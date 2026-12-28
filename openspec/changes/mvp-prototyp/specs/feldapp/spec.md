@@ -155,7 +155,7 @@ Das System SHALL Einsätze, Zeiten, Unterschriften und Anhänge offline erfassen
 #### Scenario: Konfliktliste
 
 - **WHEN** die Feldkraft „Sync-Konflikte" öffnet
-- **THEN** sieht sie je abgelehnter Erfassung Kunde, Zeitpunkt, Grund und Details der Erfassung und kann sie verwerfen; abgelehnte Erfassungen werden nicht erneut gesendet
+- **THEN** sieht sie je abgelehnter Erfassung Kunde, Zeitpunkt, Grund und Details der Erfassung und kann sie verwerfen; abgelehnte Erfassungen werden nicht erneut gesendet; abgelehnte Nachrichten aus dem Chat (Change `chat`) zeigt der Chat selbst mit Raum, Zeitpunkt und Grund
 
 #### Scenario: Verbindung kehrt zurück
 

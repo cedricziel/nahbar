@@ -60,7 +60,7 @@ Die Datenbank MUST eine Änderung einer erfassten Tabelle durch die Anwendung ab
 
 ### Requirement: Jeder Zugriff wird protokolliert
 
-Das System MUST jede Anfrage an die API und jeden Werkzeugaufruf über MCP oder den Assistenten im Zugriffsprotokoll festhalten, lesend wie schreibend, erfolgreich, abgelehnt oder fehlgeschlagen, mit Akteur, Rolle, Kanal, Route, angesprochenen Entitäts-IDs, Status, Zeitpunkt und Anfrage-ID. Das Zugriffsprotokoll MUST keine Abfrageparameter, Suchbegriffe, Inhalte oder Namen enthalten. Ein abgelehnter oder zurückgerollter Zugriff MUST trotzdem erhalten bleiben. Die Anwendung MUST Einträge weder ändern noch löschen können.
+Das System MUST jede Anfrage an die API und jeden Werkzeugaufruf über MCP oder den Assistenten im Zugriffsprotokoll festhalten, lesend wie schreibend, erfolgreich, abgelehnt oder fehlgeschlagen, mit Akteur, Rolle, Kanal, Route, angesprochenen Entitäts-IDs, Status, Zeitpunkt und Anfrage-ID. Das Zugriffsprotokoll MUST keine Abfrageparameter, Suchbegriffe, Inhalte oder Namen enthalten. Ein abgelehnter oder zurückgerollter Zugriff MUST trotzdem erhalten bleiben. Ausgenommen sind erfolgreiche automatische Abfragen, mit denen die App einen geöffneten Raum oder die Zähler im Chat aktualisiert (Change `chat`); das Öffnen eines Raums MUST protokolliert werden. Die Anwendung MUST Einträge weder ändern noch löschen können.
 
 #### Scenario: Kundin geöffnet
 
@@ -76,6 +76,11 @@ Das System MUST jede Anfrage an die API und jeden Werkzeugaufruf über MCP oder 
 
 - **WHEN** jemand Kundinnen nach dem Namen „Müller“ sucht
 - **THEN** enthält das Zugriffsprotokoll die Route, aber nicht den Suchbegriff
+
+#### Scenario: Automatische Abfrage im Chat
+
+- **WHEN** Petra einen Raum öffnet und die App ihn danach zehnmal automatisch aktualisiert
+- **THEN** enthält das Zugriffsprotokoll genau einen Eintrag für das Öffnen, und eine abgelehnte Aktualisierung erzeugt einen eigenen Eintrag
 
 #### Scenario: Werkzeug über MCP
 
