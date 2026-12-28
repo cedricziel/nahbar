@@ -112,6 +112,11 @@ class ClientRecord extends StatelessWidget {
         ),
         if (client.identifier.isNotEmpty)
           InfoRow(label: 'Kennung', value: client.identifier, icon: Icons.tag),
+        InfoRow(
+          label: 'Pflegegrad',
+          value: client.careLevelLabel,
+          icon: Icons.accessibility_new_outlined,
+        ),
         if (client.insuranceNumber.isNotEmpty)
           InfoRow(
             label: 'Versichertennummer',

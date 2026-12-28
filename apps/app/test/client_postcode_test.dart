@@ -135,6 +135,8 @@ void main() {
           matching: find.byType(TextField),
         );
         expect(select, findsOneWidget);
+        await tester.ensureVisible(select);
+        await tester.pumpAndSettle();
         await tester.tap(select);
         await tester.pumpAndSettle();
         for (final place in ['Grünewald', 'Guteborn', 'Ruhland']) {

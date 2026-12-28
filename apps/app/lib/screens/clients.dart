@@ -412,6 +412,8 @@ class ClientDetailPage extends StatelessWidget {
             ],
             compactMeta: ['${client.age} Jahre · $careLevel'],
             chips: [
+              if (client.lacksCareLevelSince)
+                StatusChip('Pflegegrad seit fehlt', context.colors.amber),
               StatusChip(
                 '$clientArea: ${client.statusLabel}',
                 active ? context.colors.green : context.colors.amber,

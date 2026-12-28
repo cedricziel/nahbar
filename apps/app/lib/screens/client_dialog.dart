@@ -209,6 +209,7 @@ class _ClientDialogState extends State<ClientDialog>
   late String reliefKey = widget.existing?.reliefKey ?? 'unknown';
   late DateTime? birthDate = widget.existing?.birthDate;
   late int careLevel = widget.existing?.careLevel ?? 2;
+  late DateTime? careLevelSince = widget.existing?.careLevelSince;
   late String status = widget.existing?.status ?? 'active';
   late DateTime? endDate = widget.existing?.endDate;
   late DateTime? assignmentFrom = widget.existing?.assignmentValidFrom;
@@ -332,6 +333,7 @@ class _ClientDialogState extends State<ClientDialog>
       lastName: last.text.trim(),
       birthDate: birthDate!,
       careLevel: careLevel,
+      careLevelSince: careLevelSince,
       street: street.text.trim(),
       zip: place.zip.text.trim(),
       city: place.city.text.trim(),
@@ -437,6 +439,15 @@ class _ClientDialogState extends State<ClientDialog>
           options: {for (var i = 0; i <= 5; i++) i: 'Pflegegrad $i'},
           errorText: fieldError('careLevel'),
           onChanged: (v) => setState(() => careLevel = v ?? careLevel),
+        ),
+        DateField(
+          clearable: true,
+          label: 'Pflegegrad seit',
+          valuePrefix: 'Pflegegrad seit',
+          value: careLevelSince,
+          firstDate: DateTime(1995),
+          errorText: fieldError('careLevelSince'),
+          onChanged: (date) => setState(() => careLevelSince = date),
         ),
         textField(
           street,

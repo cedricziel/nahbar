@@ -78,3 +78,37 @@ Die App SHALL in Budgetsteuerung, Kundenseite und „Meine Betreuung“ die Rege
 
 - **WHEN** Matthias im Februar 2027 die Budgetsteuerung und die Kundenseite von Frau Meier öffnet
 - **THEN** sieht er den verfügbaren Betrag, „131,00 € je Monat, 393,00 € im Quartal“, „verfällt am 31.03.2027“ und den Höchstbetrag der Verhinderungspflege nach Pflegegrad
+
+### Requirement: Entlastungsbetrag bei Pflegegrad 1 ab 2027
+
+Das System SHALL je Kunde das Datum „Pflegegrad seit“ führen. Ein Kunde, der Pflegegrad 1 seit einem Tag vor dem 01.01.2027 hat, MUST den Entlastungsbetrag bis zum 30.06.2028 wie alle anderen erhalten; danach MUST er 0 sein. Beginnt sein Pflegegrad 1 am 01.01.2027 oder später, MUST der Entlastungsbetrag 0 sein. Fehlt das Datum bei Pflegegrad 1, MUST das System den Betrag ebenfalls nur bis zum 30.06.2028 gewähren und auf der Kundenseite „Pflegegrad seit fehlt“ anzeigen.
+
+#### Scenario: Pflegegrad 1 schon vor 2027
+
+- **WHEN** Herr Schulz Pflegegrad 1 seit dem 01.09.2026 hat und das Büro sein Konto für Februar 2027 öffnet
+- **THEN** gelten die monatliche Freigabe und der Verfall am Quartalsende wie bei Pflegegrad 2 bis 5
+
+#### Scenario: Bestandsschutz endet am 30.06.2028
+
+- **WHEN** Herr Schulz weiterhin Pflegegrad 1 hat und das Büro sein Konto für Juni und Juli 2028 öffnet
+- **THEN** zeigt es für das zweite Quartal 2028 den Entlastungsbetrag und ab dem 01.07.2028 0,00 €
+
+#### Scenario: Höherstufung während des Bestandsschutzes
+
+- **WHEN** Herr Schulz ab dem 01.03.2028 Pflegegrad 2 hat
+- **THEN** erhält er den Entlastungsbetrag auch nach dem 30.06.2028
+
+#### Scenario: Pflegegrad 1 neu ab 2027
+
+- **WHEN** Herr Schulz Pflegegrad 1 seit dem 01.02.2027 hat
+- **THEN** zeigt sein Konto 0,00 € Entlastungsbetrag
+
+#### Scenario: Pflegegrad seit fehlt
+
+- **WHEN** bei Herrn Schulz mit Pflegegrad 1 kein Datum eingetragen ist
+- **THEN** erhält er den Betrag, und die Kundenseite zeigt „Pflegegrad seit fehlt“
+
+#### Scenario: Ende ohne Datum
+
+- **WHEN** bei Herrn Schulz mit Pflegegrad 1 am 01.07.2028 immer noch kein Datum eingetragen ist
+- **THEN** zeigt sein Konto ab diesem Tag 0,00 € Entlastungsbetrag

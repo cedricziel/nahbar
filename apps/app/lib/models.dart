@@ -166,6 +166,7 @@ class Client {
     required this.lastName,
     required this.birthDate,
     required this.careLevel,
+    this.careLevelSince,
     required this.street,
     required this.zip,
     required this.city,
@@ -205,6 +206,9 @@ class Client {
   final String lastName;
   final DateTime birthDate;
   final int careLevel;
+
+  /// First day of the care level; null while not recorded.
+  final DateTime? careLevelSince;
   final String street;
   final String zip;
   final String city;
@@ -360,6 +364,7 @@ class Client {
     lastName: lastName,
     birthDate: birthDate,
     careLevel: careLevel,
+    careLevelSince: careLevelSince,
     street: street,
     zip: zip,
     city: city,
@@ -395,6 +400,16 @@ class Client {
   );
 
   String get address => '$street, $zip $city';
+
+  /// Pflegegrad 1 keeps the Entlastungsbetrag from 2027 on only when it was
+  /// held before, so its first day must be recorded.
+  bool get lacksCareLevelSince => careLevel == 1 && careLevelSince == null;
+
+  /// „Pflegegrad 1 seit 01.09.2026“
+  String get careLevelLabel => [
+    'Pflegegrad $careLevel',
+    if (careLevelSince case final day?) 'seit ${dateDe(day)}',
+  ].join(' ');
 
   String get statusLabel => switch (status) {
     'active' => 'Aktiv',

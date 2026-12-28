@@ -10,9 +10,13 @@ Beträge bleiben Monatsbeträge. Innerhalb eines Quartals sammeln sie sich an, g
 - **Rest aus 2026.** Er ist ein eigener Topf bis zum 30.06.2027, ohne monatliche Freigabe. Verbraucht wird zuerst, was zuerst verfällt: von Januar bis März erst das Quartal (31.03.), dann der Rest aus 2026. Von April bis Juni verfallen beide am 30.06.; dann geht der Rest aus 2026 vor.
 - **Festgelegter Übertrag.** Für 2027 bleibt er möglich. Für 2028 und später lehnt das System ihn ab, weil es keinen Rest gibt.
 
+## Pflegegrad 1
+
+Ab 2027 hängt der Entlastungsbetrag bei Pflegegrad 1 vom Datum „Pflegegrad seit“ ab (`clients.care_level_since`). Lag der Beginn vor dem 01.01.2027 oder fehlt er, gilt der Betrag bis zum 30.06.2028; danach und bei späterem Beginn ist er 0. Das gilt auch für eigene Beträge des Kunden, wie bei der Verhinderungspflege unter Pflegegrad 2. Maßgeblich ist der aktuelle Pflegegrad: Nach einer Höherstufung entfällt die Grenze. Der Rest aus 2026 ist ein eigener Topf und bleibt unberührt.
+
 ## Regeln als Daten
 
-- `budget_accrual_defaults` nennt je Gültigkeitsdatum den Zeitraum `month` oder `quarter`. Das Datum ist immer ein 1. Januar, damit ein Jahr nur eine Regel hat.
+- `budget_accrual_defaults` nennt je Gültigkeitsdatum den Zeitraum `month` oder `quarter`. Das Datum ist immer ein 1. Januar, damit ein Jahr nur eine Regel hat. `care_level_1_until` nennt dort den letzten Tag für Pflegegrad 1.
 - `budget_rate_defaults` erhält einen optionalen Pflegegrad. Ohne Pflegegrad gilt der Betrag für alle. Es gilt weiter der jüngste Betrag; bei gleichem Datum gewinnt der Mandant auch gegen einen Betrag je Pflegegrad.
 - Ein Mandantenbetrag für Verhinderungspflege mit einem Datum vor 2027 wird ab 01.01.2027 vom gesetzlichen Höchstbetrag abgelöst, wie bei jeder Gesetzesänderung. Ein eigener Betrag am Kunden gilt weiter.
 
@@ -34,8 +38,8 @@ Die Antwort bleibt abwärtskompatibel. `quarter` mit `cents`, `availableCents`, 
 
 ## Datenschutz und Aufbewahrung
 
-Keine neuen personenbezogenen Daten. Standort- und Rechnungsdaten und ihre Aufbewahrung bleiben unverändert.
+Neu ist „Pflegegrad seit“, ein Gesundheitsdatum wie der Pflegegrad. Es wird mit ihm anonymisiert. Standort- und Rechnungsdaten und ihre Aufbewahrung bleiben unverändert.
 
 ## Deployment
 
-Die Migration `090_budget_2027.sql` läuft beim Start. Der Hive-Compose-Stack ändert sich nicht. Die Regeln greifen über ihr Datum, das Deployment kann also vor dem Jahreswechsel erfolgen.
+Die Migrationen `090_budget_2027.sql` und `103_pflegegrad_seit.sql` laufen beim Start. Der Hive-Compose-Stack ändert sich nicht. Die Regeln greifen über ihr Datum, das Deployment kann also vor dem Jahreswechsel erfolgen.

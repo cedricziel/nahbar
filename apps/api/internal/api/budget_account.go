@@ -83,7 +83,7 @@ func budgetSchedules(ctx context.Context, q Querier, tenantID string) (map[strin
 
 // budgetAccruals loads how the Entlastungsbetrag accrues, by date.
 func budgetAccruals(ctx context.Context, q Querier) ([]budget.Accrual, error) {
-	rows, err := q.Query(ctx, `SELECT valid_from, period FROM budget_accrual_defaults ORDER BY valid_from`)
+	rows, err := q.Query(ctx, `SELECT valid_from, period, care_level_1_until FROM budget_accrual_defaults ORDER BY valid_from`)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `
-		SELECT id::text, start_date, end_date, care_level, budget_cents, verhinderung_budget_cents
+		SELECT id::text, start_date, end_date, care_level, care_level_since, budget_cents, verhinderung_budget_cents
 		FROM clients WHERE tenant_id=$1 AND ($2::text[] IS NULL OR id::text = ANY($2))`, tenantID, clientIDs)
 	if err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 			Accruals:       accruals,
 			EntlastungUsed: map[budget.YM]int{}, VerhinderungUsed: map[budget.YM]int{},
 		}
-		if err := rows.Scan(&id, &in.Start, &in.End, &in.CareLevel, &in.MonthlyOverride, &in.YearlyOverride); err != nil {
+		if err := rows.Scan(&id, &in.Start, &in.End, &in.CareLevel, &in.CareLevelSince, &in.MonthlyOverride, &in.YearlyOverride); err != nil {
 			return nil, err
 		}
 		in.Entlastung, in.Verhinderung = schedules["entlastung"].For(in.CareLevel), schedules["verhinderung"].For(in.CareLevel)

@@ -220,7 +220,9 @@ func TestExternalUseIsSpentLikeBilledUse(t *testing.T) {
 	}
 }
 
-var reform = []Accrual{{day("2017-01-01"), Monthly}, {day("2027-01-01"), Quarterly}}
+var levelOneEnd = day("2028-06-30")
+
+var reform = []Accrual{{day("2017-01-01"), Monthly, nil}, {day("2027-01-01"), Quarterly, &levelOneEnd}}
 
 // reformed is input under the accrual rules of the care reform.
 func reformed(start string) Input {
@@ -412,5 +414,42 @@ func TestTheQuarterIsNotAvailableBeforeTheContractStarts(t *testing.T) {
 		if a.AvailableCents != want || a.Quarter.AvailableCents != want {
 			t.Errorf("%s: available = %d, quarter = %+v, want %d", asOf, a.AvailableCents, *a.Quarter, want)
 		}
+	}
+}
+
+func TestPflegegradOneKeepsTheAmountOnlyWhenHeldBefore2027(t *testing.T) {
+	since := func(s string) *time.Time { d := day(s); return &d }
+	for name, tc := range map[string]struct {
+		level int
+		since *time.Time
+		asOf  string
+		want  int
+	}{
+		"held before 2027":            {1, since("2026-12-31"), "2027-02-10", 13100},
+		"until June 2028":             {1, since("2026-09-01"), "2028-06-30", 13100},
+		"not from July 2028":          {1, since("2026-09-01"), "2028-07-01", 0},
+		"since the first day of 2027": {1, since("2027-01-01"), "2027-02-10", 0},
+		"a later day in the past":     {1, since("2027-02-01"), "2026-12-10", 13100},
+		"without a day":               {1, nil, "2028-06-30", 13100},
+		"without a day, July 2028":    {1, nil, "2028-07-01", 0},
+		"a higher level":              {2, since("2028-03-01"), "2028-07-01", 13100},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := reformed("2026-01-01")
+			in.CareLevel, in.CareLevelSince = tc.level, tc.since
+			asOf := day(tc.asOf)
+			a := Compute(in, asOf.Year(), asOf)
+			if a.MonthlyRateCents != tc.want || a.Months[int(asOf.Month())-1].AccruedCents != tc.want {
+				t.Fatalf("account = %+v, want %d a month", a, tc.want)
+			}
+		})
+	}
+}
+
+func TestAnOwnAmountDoesNotRestorePflegegradOne(t *testing.T) {
+	in, own, since := reformed("2027-01-01"), 20000, day("2027-02-01")
+	in.CareLevel, in.CareLevelSince, in.MonthlyOverride = 1, &since, &own
+	if a := Compute(in, 2027, day("2027-03-01")); a.AvailableCents != 0 || a.Quarter.Cents != 0 {
+		t.Fatalf("account = %+v", a)
 	}
 }
