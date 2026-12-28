@@ -32,5 +32,5 @@ Folgende Anforderungen stehen bisher nur in offenen Changes und sind dort direkt
 
 - **Backend:** neues Modul `chat`, neue Tabellen mit Mandantentrennung, neue Routen, Erweiterung von Datenauskunft und Aufbewahrungslauf.
 - **Frontend:** Seite in der Büro-App, vierter Reiter in der Feld-App, neue Bausteine im Komponentenkatalog.
-- **Deployment:** nur Migrationen; der Hive-Compose-Stack bleibt unverändert.
-- **Datenschutz:** Räume können Gesundheitsangaben über Kundinnen und Kunden enthalten. Das Modul ist mit dem ersten Deploy für alle Mandanten aktiv. Die unbefristete Aufbewahrung MUST deshalb vor diesem Deploy durch die Datenschutzbeauftragte oder den Datenschutzbeauftragten bestätigt sein. Das Verarbeitungsverzeichnis erhält einen Eintrag.
+- **Deployment:** Migrationen und im Hive-Compose-Stack die Variable `CHAT_ENABLED` (Standard: an).
+- **Datenschutz:** Räume können Gesundheitsangaben über Kundinnen und Kunden enthalten. Das Modul ist mit dem ersten Deploy für alle Mandanten aktiv; der Betreiber kann es für die ganze Installation abschalten. Die unbefristete Aufbewahrung MUST deshalb vor diesem Deploy durch die Datenschutzbeauftragte oder den Datenschutzbeauftragten bestätigt sein. Das Verarbeitungsverzeichnis erhält einen Eintrag.
