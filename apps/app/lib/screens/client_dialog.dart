@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../app_state.dart';
+import '../client_intake_model.dart';
 import '../models.dart';
 import '../search_select.dart';
 import '../buttons.dart';
@@ -225,6 +226,20 @@ class _ClientDialogState extends State<ClientDialog>
 
   bool get editing => widget.existing != null;
 
+  @override
+  void initState() {
+    super.initState();
+    // An existing client keeps what was recorded until the payer changes.
+    if (!editing) _followPayer();
+  }
+
+  /// Sets the insurance kind the chosen payer stands for; it stays editable.
+  void _followPayer() {
+    final payer = appState.payers.where((p) => p.id == payerId).firstOrNull;
+    intake.insuranceKind =
+        insuranceKindOfPayer(payer?.type) ?? intake.insuranceKind;
+  }
+
   void _refresh() {
     if (mounted) setState(() {});
   }
@@ -444,18 +459,21 @@ class _ClientDialogState extends State<ClientDialog>
           options: {for (final p in payers) p.id: p.name},
           clearLabel: 'Kein Kostenträger',
           errorText: fieldError('payerId'),
-          onChanged: (v) => setState(() => payerId = v),
+          onChanged: (v) => setState(() {
+            payerId = v;
+            _followPayer();
+          }),
+        ),
+        textField(
+          insuranceNumber,
+          'Versichertennummer',
+          errorText: fieldError('insuranceNumber'),
         ),
         dropdownField<bool>(
           label: 'Abrechnungsart',
           value: assignment,
           options: const {true: 'Abtretung', false: 'Privatrechnung'},
           onChanged: (v) => setState(() => assignment = v ?? assignment),
-        ),
-        textField(
-          insuranceNumber,
-          'Versichertennummer',
-          errorText: fieldError('insuranceNumber'),
         ),
         intake.insuranceKindField(_refresh, fieldError('insuranceKind')),
         if (assignment)

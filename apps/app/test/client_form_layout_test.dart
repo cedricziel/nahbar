@@ -7,6 +7,7 @@ import 'package:nahbar/screens/clients.dart';
 import 'package:nahbar/theme.dart';
 
 import 'master_data_test.dart' show field, pumpHost;
+import 'support/search_select.dart';
 import 'support/fake_api.dart';
 import 'support/me.dart';
 
@@ -57,6 +58,18 @@ void main() {
                 'plz': '40210',
                 'places': ['Düsseldorf'],
               };
+          }
+          if (request.path == '/payers') {
+            return {
+              'items': [
+                for (final (id, name, type) in [
+                  ('p1', 'Sozialamt', 'social_welfare'),
+                  ('p2', 'AOK Rheinland', 'pflegekasse'),
+                  ('p3', 'Private Pflege', 'private_insurance'),
+                ])
+                  {'id': id, 'name': name, 'type': type, 'active': true},
+              ],
+            };
           }
           if (request.path == '/clients' && request.method == 'POST') {
             if (rejection != null) throw FakeHttpError(422, rejection);
@@ -228,6 +241,51 @@ void main() {
           expect(saved.single['billingEmail'], 'rechnung@example.org');
         },
       );
+
+      // Story: erstgespraech: Rechnungs-E-Mail und Versicherungsart bei den Stammdaten
+      testWidgets('payer, insurance number and billing type come in order', (
+        tester,
+      ) async {
+        await openNew(tester);
+        final order = [
+          'Kostenträger',
+          'Versichertennummer',
+          'Abrechnungsart',
+          'Versicherungsart',
+        ].map((label) => top(tester, label)).toList();
+        expect(order, [...order]..sort());
+      });
+
+      // Story: erstgespraech: Versicherungsart aus dem Kostenträger
+      testWidgets('the insurance kind follows the payer and stays editable', (
+        tester,
+      ) async {
+        String kind() => tester
+            .state<FormFieldState<String>>(
+              find.widgetWithText(
+                DropdownButtonFormField<String>,
+                'Versicherungsart',
+              ),
+            )
+            .value!;
+        await openNew(tester);
+        expect(kind(), '', reason: 'the first payer says nothing about it');
+
+        await searchAndSelect(tester, field('Kostenträger'), 'AOK Rheinland');
+        expect(kind(), 'statutory');
+        await searchAndSelect(tester, field('Kostenträger'), 'Private Pflege');
+        expect(kind(), 'private');
+        await searchAndSelect(tester, field('Kostenträger'), 'Sozialamt');
+        expect(kind(), 'private', reason: 'a Sozialamt says nothing about it');
+
+        await tester.ensureVisible(find.text('Versicherungsart'));
+        await tester.tap(find.text('Privat'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Gesetzlich').last);
+        await tester.pumpAndSettle();
+        await tap(tester, 'Anlegen');
+        expect(saved.single['insuranceKind'], 'statutory');
+      });
 
       // Story: erstgespraech: Abgelehnte Angaben bei den Stammdaten
       testWidgets('server errors reach the moved fields', (tester) async {

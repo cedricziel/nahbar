@@ -22,11 +22,15 @@ class IntakeDraft {
       agreements = TextEditingController(text: start?.agreements),
       healthNote = TextEditingController(text: start?.healthNote),
       referralNote = TextEditingController(text: start?.referralNote),
+      advanceDirectivePlace = TextEditingController(
+        text: start?.advanceDirectivePlace,
+      ),
       homeCareService = start?.homeCareService ?? 'unknown',
       tasks = [...?start?.tasks],
       healthNotes = [...?start?.healthNotes],
       referral = start?.referral ?? '',
-      insuranceKind = start?.insuranceKind ?? '';
+      insuranceKind = start?.insuranceKind ?? '',
+      advanceDirective = start?.advanceDirective ?? 'unknown';
 
   final TextEditingController billingEmail;
   final TextEditingController directions;
@@ -37,11 +41,13 @@ class IntakeDraft {
   final TextEditingController agreements;
   final TextEditingController healthNote;
   final TextEditingController referralNote;
+  final TextEditingController advanceDirectivePlace;
   String homeCareService;
   final List<String> tasks;
   final List<String> healthNotes;
   String referral;
   String insuranceKind;
+  String advanceDirective;
 
   static const _keys = [
     'directions',
@@ -56,6 +62,8 @@ class IntakeDraft {
     'healthNote',
     'referral',
     'referralNote',
+    'advanceDirective',
+    'advanceDirectivePlace',
   ];
 
   /// Whether the server rejected one of the Erstgespräch fields, so the
@@ -81,6 +89,8 @@ class IntakeDraft {
     referral: referral,
     referralNote: otherReferral ? referralNote.text.trim() : '',
     insuranceKind: insuranceKind,
+    advanceDirective: advanceDirective,
+    advanceDirectivePlace: advanceDirectivePlace.text.trim(),
   );
 
   void dispose() {
@@ -94,6 +104,7 @@ class IntakeDraft {
       agreements,
       healthNote,
       referralNote,
+      advanceDirectivePlace,
     ]) {
       controller.dispose();
     }
@@ -178,29 +189,43 @@ class IntakeDraft {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: child,
     );
-    return [
-      gap(_area(directions, 'Wegbeschreibung', 1000, fieldError('directions'))),
+    // Yes, no or unknown, with a text that only belongs to a yes.
+    List<Widget> answerWithText(
+      String label,
+      String name,
+      String value,
+      ValueChanged<String> set,
+      String textLabel,
+      String textName,
+      TextEditingController text,
+    ) => [
       gap(
         dropdownField<String>(
-          label: 'Ambulanter Dienst im Haus',
-          value: homeCareService,
-          options: homeCareLabels,
-          errorText: fieldError('homeCareService'),
-          onChanged: (value) {
-            homeCareService = value ?? homeCareService;
-            if (homeCareService != 'yes') homeCareServiceName.clear();
+          label: label,
+          value: value,
+          options: yesNoUnknownLabels,
+          errorText: fieldError(name),
+          onChanged: (picked) {
+            if (picked != null) set(picked);
+            if ((picked ?? value) != 'yes') text.clear();
             changed();
           },
         ),
       ),
-      if (homeCareService == 'yes')
-        gap(
-          textField(
-            homeCareServiceName,
-            'Name des Dienstes',
-            errorText: fieldError('homeCareServiceName'),
-          ),
-        ),
+      if (value == 'yes')
+        gap(textField(text, textLabel, errorText: fieldError(textName))),
+    ];
+    return [
+      gap(_area(directions, 'Wegbeschreibung', 1000, fieldError('directions'))),
+      ...answerWithText(
+        'Ambulanter Dienst im Haus',
+        'homeCareService',
+        homeCareService,
+        (value) => homeCareService = value,
+        'Name des Dienstes',
+        'homeCareServiceName',
+        homeCareServiceName,
+      ),
       gap(textField(gpName, 'Hausarzt', errorText: fieldError('gpName'))),
       gap(
         textField(
@@ -247,6 +272,15 @@ class IntakeDraft {
           2000,
           fieldError('healthNote'),
         ),
+      ),
+      ...answerWithText(
+        'Patientenverfügung vorhanden',
+        'advanceDirective',
+        advanceDirective,
+        (value) => advanceDirective = value,
+        'Wo liegt sie?',
+        'advanceDirectivePlace',
+        advanceDirectivePlace,
       ),
       gap(
         SearchSelect<String>(

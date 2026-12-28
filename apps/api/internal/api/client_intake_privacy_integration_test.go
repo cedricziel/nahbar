@@ -12,11 +12,12 @@ import (
 // intakeFields are the columns of the Erstgespräch in the database, the
 // keys of the change history and of the Datenauskunft.
 var intakeFields = []string{"billing_email", "directions", "home_care_service", "home_care_service_name", "gp_name", "gp_phone",
-	"tasks", "tasks_note", "agreements", "health_notes", "health_note", "referral", "referral_note", "insurance_kind"}
+	"tasks", "tasks_note", "agreements", "health_notes", "health_note", "referral", "referral_note", "insurance_kind",
+	"advance_directive", "advance_directive_place"}
 
 // intakeTexts are texts of the Erstgespräch that must not survive an erasure anywhere.
 var intakeTexts = []string{"rechnung@beispiel.de", "Hinterhaus, zweite Klingel", "Pflegedienst Sonnenschein", "Dr. Weber", "02353 123456",
-	"Blumen gießen", "Schlüssel beim Nachbarn", "insulinpflichtig", "Frühstück vor der Spritze", "Pflegeberatung"}
+	"Blumen gießen", "Schlüssel beim Nachbarn", "insulinpflichtig", "Frühstück vor der Spritze", "Pflegeberatung", "beim Sohn"}
 
 // fillIntake saves the Erstgespräch of Frau Meier and changes the agreements
 // once, so the history holds the texts in more than one entry.
@@ -54,9 +55,10 @@ func choiceListsOf(t *testing.T, e *itEnv, fx tenantFx) string {
 func requireEmptyIntake(t *testing.T, e *itEnv, fx tenantFx, step string, audit bool) {
 	t.Helper()
 	got := e.scalar(t, `SELECT concat_ws('|', billing_email, directions, home_care_service, home_care_service_name, gp_name, gp_phone,
-		tasks::text, tasks_note, agreements, health_notes::text, health_note, referral, referral_note, insurance_kind, 'end')
+		tasks::text, tasks_note, agreements, health_notes::text, health_note, referral, referral_note, insurance_kind,
+		advance_directive, advance_directive_place, 'end')
 		FROM clients WHERE id=$1`, fx.ClientID)
-	if want := "||unknown||||[]|||[]|||||end"; got != want {
+	if want := "||unknown||||[]|||[]|||||unknown||end"; got != want {
 		t.Errorf("%s: Spalten des Erstgesprächs %q, erwartet %q", step, got, want)
 	}
 	if n := historyHoldsIntake(t, e, fx); n != 0 {
@@ -156,7 +158,7 @@ func TestPersonalDataExportHoldsTheErstgespraech(t *testing.T) {
 	}
 	text, _ := json.Marshal(master)
 	for _, want := range []string{"rechnung@beispiel.de", "Hinterhaus, zweite Klingel von oben", "Pflegedienst Sonnenschein", "Dr. Weber", "02353 123456",
-		"Blumen gießen", "Schlüssel beim Nachbarn", "insulinpflichtig / Unterzuckerung möglich", "Frühstück vor der Spritze", "Pflegeberatung", "statutory"} {
+		"Blumen gießen", "Schlüssel beim Nachbarn", "insulinpflichtig / Unterzuckerung möglich", "Frühstück vor der Spritze", "Pflegeberatung", "statutory", "beim Sohn"} {
 		if !strings.Contains(string(text), want) {
 			t.Errorf("die Auskunft enthält %q nicht", want)
 		}

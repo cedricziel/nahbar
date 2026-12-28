@@ -46,7 +46,7 @@ class ClientIntakeCard extends StatelessWidget {
           'Ambulanter Dienst',
           Icons.home_work_outlined,
           [
-            homeCareLabels[intake.homeCareService] ?? '',
+            yesNoUnknownLabels[intake.homeCareService] ?? '',
             intake.homeCareServiceName,
           ].where((text) => text.isNotEmpty).join(', '),
         ),
@@ -78,6 +78,15 @@ class ClientIntakeCard extends StatelessWidget {
             intake.healthNotes.join(', '),
             intake.healthNote,
           ].where((text) => text.isNotEmpty).join('\n'),
+        ),
+      if (intake.advanceDirective != 'unknown')
+        (
+          'Patientenverfügung',
+          Icons.description_outlined,
+          [
+            yesNoUnknownLabels[intake.advanceDirective] ?? '',
+            intake.advanceDirectivePlace,
+          ].where((text) => text.isNotEmpty).join(', '),
         ),
       if (intake.referral.isNotEmpty)
         (

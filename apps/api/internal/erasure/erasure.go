@@ -323,7 +323,8 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 // intakeFields are the columns of the Erstgespräch (health and referral data
 // included). Archiving and anonymising empty them and their history entries.
 var intakeFields = []string{"billing_email", "directions", "home_care_service", "home_care_service_name", "gp_name", "gp_phone",
-	"tasks", "tasks_note", "agreements", "health_notes", "health_note", "referral", "referral_note", "insurance_kind"}
+	"tasks", "tasks_note", "agreements", "health_notes", "health_note", "referral", "referral_note", "insurance_kind",
+	"advance_directive", "advance_directive_place"}
 
 func withIntake(fields ...string) []string { return append(fields, intakeFields...) }
 
@@ -337,7 +338,8 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		return run(ctx, db, append([]stmt{
 			q(`UPDATE clients SET archived_at=$3, status='ended', phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
-			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
+			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
+			        advance_directive='unknown', advance_directive_place=''
 			 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 			q(`UPDATE assignments SET notes='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE visits SET team_hint='', team_hint_by=NULL, team_hint_at=NULL WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
@@ -423,7 +425,8 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
 			        insurance_number='', relief_in_use=NULL, anonymized_at=$3,
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
-			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind=''
+			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
+			        advance_directive='unknown', advance_directive_place=''
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client_addon_price", "note"),

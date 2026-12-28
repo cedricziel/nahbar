@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/screens/client_dialog.dart';
+import 'package:nahbar/theme.dart';
+import 'package:nahbar/screens/client_intake_card.dart';
 
 import 'master_data_test.dart' show field, pumpHost;
 import 'support/fake_api.dart';
@@ -108,10 +110,14 @@ void main() {
         }
       }
 
-      Future<void> pickHomeCare(WidgetTester tester, String answer) async {
+      Future<void> pick(
+        WidgetTester tester,
+        String label,
+        String answer,
+      ) async {
         final dropdown = find.widgetWithText(
           DropdownButtonFormField<String>,
-          'Ambulanter Dienst im Haus',
+          label,
         );
         await tester.ensureVisible(dropdown);
         await tester.tap(dropdown);
@@ -119,6 +125,9 @@ void main() {
         await tester.tap(find.text(answer).last);
         await tester.pumpAndSettle();
       }
+
+      Future<void> pickHomeCare(WidgetTester tester, String answer) =>
+          pick(tester, 'Ambulanter Dienst im Haus', answer);
 
       Future<void> submit(WidgetTester tester) async {
         await tester.ensureVisible(find.text('Anlegen'));
@@ -195,6 +204,49 @@ void main() {
           '',
           reason: 'a name typed before is not sent after "nein"',
         );
+      });
+
+      // Story: erstgespraech: Ablageort erfassen
+      testWidgets('the place of the Patientenverfügung is kept and shown', (
+        tester,
+      ) async {
+        await openDialog(tester);
+        await openSection(tester);
+        expect(find.text('Wo liegt sie?'), findsNothing);
+
+        await pick(tester, 'Patientenverfügung vorhanden', 'Ja');
+        await tester.enterText(field('Wo liegt sie?'), 'beim Sohn');
+        await submit(tester);
+        expect(saved.single['advanceDirective'], 'yes');
+        expect(saved.single['advanceDirectivePlace'], 'beim Sohn');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildNahbarTheme(),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ClientIntakeCard(client: appState.clients.single),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Patientenverfügung'), findsOneWidget);
+        expect(find.text('Ja, beim Sohn'), findsOneWidget);
+      });
+
+      testWidgets('without a Patientenverfügung no place is sent', (
+        tester,
+      ) async {
+        await openDialog(tester);
+        await openSection(tester);
+        await pick(tester, 'Patientenverfügung vorhanden', 'Ja');
+        await tester.enterText(field('Wo liegt sie?'), 'beim Sohn');
+        await pick(tester, 'Patientenverfügung vorhanden', 'Nein');
+        expect(find.text('Wo liegt sie?'), findsNothing);
+        await submit(tester);
+        expect(saved.single['advanceDirective'], 'no');
+        expect(saved.single['advanceDirectivePlace'], '');
       });
 
       // Story: erstgespraech: Ungültige Rechnungs-E-Mail
