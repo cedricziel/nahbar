@@ -214,6 +214,7 @@ const _fieldLabels = {
   'status': 'Status',
   'street': 'Straße',
   'subtotal_cents': 'Zwischensumme',
+  'supplement': 'Nachtrag',
   'tax_id': 'Steuernummer',
   'team': 'Team',
   'team_hint': 'Besonderheit vom Büro',

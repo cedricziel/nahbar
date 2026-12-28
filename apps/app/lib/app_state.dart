@@ -2050,12 +2050,56 @@ class AppState extends ChangeNotifier implements ImportService {
     notifyListeners();
   }
 
+  /// Drops a shopping trip that was entered by mistake; [reason] goes into
+  /// the change log.
+  Future<void> discardTrip(Trip trip, String reason) async {
+    if (connected) {
+      return _save(
+        trip.id,
+        () => _api.discardTrip(trip.id, reason),
+        (_) => trips.removeWhere((t) => t.id == trip.id),
+      );
+    }
+    trips.removeWhere((t) => t.id == trip.id);
+    notifyListeners();
+  }
+
+  /// The carers with trips in [month] that arrived after their statement was
+  /// submitted, by name: they need a supplement.
+  List<String> lateTripCarers(DateTime month) {
+    bool sameMonth(DateTime? day) =>
+        day?.year == month.year && day?.month == month.month;
+    final closed = {
+      for (final s in statements)
+        if (sameMonth(s.month) &&
+            (s.status == 'submitted' || s.status == 'approved'))
+          s.employeeName,
+    };
+    return {
+      for (final t in trips)
+        if (connected &&
+            t.statementId.isEmpty &&
+            t.status == 'complete' &&
+            sameMonth(t.date) &&
+            closed.contains(t.employeeName))
+          t.employeeName,
+    }.toList()..sort();
+  }
+
+  /// Creates the statement of [month]. The trips are loaded again because they
+  /// now belong to it.
   Future<void> generateStatement(Employee employee, DateTime month) async {
     if (connected) {
       return _save(
         'statement-new',
-        () => _api.generateStatement(employee.id, month),
-        (created) => statements.insert(0, created),
+        () async => (
+          await _api.generateStatement(employee.id, month),
+          can('fahrten.lesen') ? await _api.trips() : null,
+        ),
+        (result) {
+          statements.insert(0, result.$1);
+          if (result.$2 case final loaded?) _replaceAll(trips, loaded);
+        },
       );
     }
     final km = trips
@@ -2994,8 +3038,15 @@ class AppState extends ChangeNotifier implements ImportService {
     ];
   }
 
-  /// The trips of [statement]: its employee's complete trips of its month.
+  /// The complete trips of [statement]. The demo's trips carry no statement;
+  /// there they are its employee's trips of its month.
   List<Trip> tripsOf(TravelStatement statement) {
+    if (connected) {
+      return [
+        for (final t in trips)
+          if (t.statementId == statement.id && t.status == 'complete') t,
+      ];
+    }
     final month = statement.month;
     if (month == null) return const [];
     return [

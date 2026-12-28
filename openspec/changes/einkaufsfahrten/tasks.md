@@ -10,7 +10,7 @@
 ## 2. App
 
 - [x] 2.1 Eingabe am laufenden Einsatz und beim Check-out, auch ohne Netz; Verifikation: Widget-Test bei 320 px
-- [ ] 2.2 Einkaufsfahrten in Tagesprüfung und auf der Fahrtkostenseite, Kennzeichen „Nachtrag“; Verifikation: Widget-Tests
+- [x] 2.2 Einkaufsfahrten in Tagesprüfung und auf der Fahrtkostenseite, Kennzeichen „Nachtrag“; Verifikation: Widget-Tests
 
 ## 3. Auslieferung
 

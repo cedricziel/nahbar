@@ -8,8 +8,6 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-String _km(double km) => '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
-
 /// Lets office and team leads correct the kilometres of a trip. Every
 /// correction needs a reason; earlier corrections are listed below the form.
 class TripCorrectionDialog extends StatefulWidget {
@@ -51,15 +49,32 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
     final reason = _reason.text.trim();
     setState(() {
       _failure = null;
-      _kmError = km == null || km < 0 || km > 5000
+      _kmError = widget.trip.shopping
+          ? (shoppingKm(_km.text) == null ? shoppingKmMessage : null)
+          : km == null || km < 0 || km > 5000
           ? 'Bitte Kilometer zwischen 0 und 5000 angeben.'
           : null;
       _reasonError = reason.isEmpty ? 'Bitte einen Grund angeben.' : null;
     });
     if (km == null || _kmError != null || _reasonError != null) return;
+    await _submit(() => widget.state.correctTrip(widget.trip, km, reason));
+  }
+
+  Future<void> _discard() async {
+    final reason = _reason.text.trim();
+    setState(() {
+      _failure = null;
+      _kmError = null;
+      _reasonError = reason.isEmpty ? 'Bitte einen Grund angeben.' : null;
+    });
+    if (_reasonError != null) return;
+    await _submit(() => widget.state.discardTrip(widget.trip, reason));
+  }
+
+  Future<void> _submit(Future<void> Function() change) async {
     setState(() => _saving = true);
     try {
-      await widget.state.correctTrip(widget.trip, km, reason);
+      await change();
       if (mounted) Navigator.pop(context);
     } on ApiError catch (error) {
       if (!mounted) return;
@@ -153,6 +168,12 @@ class _TripCorrectionDialogState extends State<TripCorrectionDialog> {
         ),
       ),
       actions: [
+        if (trip.shopping)
+          AppButton.tertiary(
+            onPressed: _saving ? null : _discard,
+            label: 'Verwerfen',
+            tone: ButtonTone.destructive,
+          ),
         AppButton.tertiary(
           onPressed: _saving ? null : () => Navigator.pop(context),
           label: 'Abbrechen',
@@ -178,7 +199,7 @@ class _HistoryEntry extends StatelessWidget {
           style: context.smallText,
         ),
         Text(
-          '${_km(item.oldKm)} → ${_km(item.newKm)} · ${item.reason}',
+          '${kmText(item.oldKm)} → ${kmText(item.newKm)} · ${item.reason}',
           style: const TextStyle(fontSize: 12.5),
         ),
       ],

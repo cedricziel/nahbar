@@ -540,6 +540,14 @@ class _VisitRow extends StatelessWidget {
                 style: AppText.body,
               ),
             ),
+          for (final t in visit.shoppingTrips)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                'Einkaufsfahrt: ${shoppingTripText(t.km, t.companyCar)}',
+                style: AppText.body,
+              ),
+            ),
           if (visit.correctionReason.isNotEmpty)
             Text(
               'Korrigiert: ${visit.correctionReason}',

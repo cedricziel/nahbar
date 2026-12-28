@@ -979,6 +979,10 @@ class ApiClient {
         ),
       );
 
+  Future<Trip> discardTrip(String id, String reason) async => tripFromJson(
+    await _request('/trips/$id/discard', data: {'reason': reason}),
+  );
+
   Future<List<TravelStatement>> statements() =>
       _list('/travel-statements', statementFromJson);
 
