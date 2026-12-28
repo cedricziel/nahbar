@@ -2,6 +2,170 @@
 /// nothing about the API. Times are local.
 library;
 
+/// The emoji a person reacts with and inserts while writing. Each needs a glyph
+/// in the bundled `NotoColorEmoji` subset.
+const chatReactions = [
+  '👍',
+  '\u2764\uFE0F',
+  '😊',
+  '😂',
+  '🙏',
+  '🙌',
+  '🎉',
+  '👀',
+  '✅',
+  '☕',
+];
+
+/// A member of staff as the chat shows them.
+class ChatPerson {
+  const ChatPerson({
+    required this.id,
+    required this.name,
+    this.role,
+    this.pseudonymised = false,
+  });
+
+  final String id;
+
+  /// The pseudonym when [pseudonymised].
+  final String name;
+
+  /// The role beside the name, where it matters, e.g. „Teamleitung“.
+  final String? role;
+  final bool pseudonymised;
+}
+
+/// Someone named in a text as „@“ followed by [name].
+class ChatMention {
+  const ChatMention({required this.name, this.isMe = false});
+
+  final String name;
+  final bool isMe;
+}
+
+class ChatReaction {
+  const ChatReaction({
+    required this.emoji,
+    required this.count,
+    this.mine = false,
+    this.names = const [],
+  });
+
+  final String emoji;
+  final int count;
+
+  /// Whether the person reading is one of them.
+  final bool mine;
+
+  /// Who reacted, if known; shown as a tooltip.
+  final List<String> names;
+}
+
+/// The replies below a message.
+class ChatReplies {
+  const ChatReplies({
+    required this.count,
+    required this.lastAt,
+    this.people = const [],
+  });
+
+  final int count;
+  final DateTime lastAt;
+  final List<ChatPerson> people;
+}
+
+/// Who removed a message's content, and when.
+class ChatDeletion {
+  const ChatDeletion({required this.by, required this.at, this.role});
+
+  final String by;
+  final String? role;
+  final DateTime at;
+}
+
+/// Whether a message reached the server. A [waiting] one is queued on the
+/// device, a [rejected] one was refused.
+enum ChatDelivery { sent, waiting, rejected }
+
+/// Matches „@“ followed by one of [names], which must not be empty; group 1 is
+/// the name. The longest wins, so „@Anna Berger“ is not also „@Anna“, and
+/// „@Annabel“ is neither.
+RegExp mentionPattern(Iterable<String> names) {
+  final longestFirst = names.toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  return RegExp(
+    '@(${longestFirst.map(RegExp.escape).join('|')})(?![\\p{L}\\p{N}])',
+    unicode: true,
+  );
+}
+
+/// Something in the history of a room.
+sealed class ChatEntry {
+  const ChatEntry({required this.id, required this.at});
+
+  /// Unique among the entries of its kind.
+  final String id;
+  final DateTime at;
+}
+
+class ChatMessageView extends ChatEntry {
+  const ChatMessageView({
+    required super.id,
+    required this.author,
+    required super.at,
+    this.text = '',
+    this.mentions = const [],
+    this.reactions = const [],
+    this.replies,
+    this.visit,
+    this.delivery = ChatDelivery.sent,
+    this.rejection,
+    this.deletion,
+  });
+
+  final ChatPerson author;
+  final String text;
+  final List<ChatMention> mentions;
+  final List<ChatReaction> reactions;
+  final ChatReplies? replies;
+  final ChatVisitView? visit;
+  final ChatDelivery delivery;
+
+  /// Why a [ChatDelivery.rejected] message was refused.
+  final String? rejection;
+
+  /// Set for a deleted message; its text, mentions, visit and reactions are
+  /// not shown.
+  final ChatDeletion? deletion;
+}
+
+/// What a person may do with the messages of a room. A null action is not
+/// offered, so the screen passes only what the person's rights and the room
+/// allow. Deleting and discarding are confirmed before the callback runs.
+class ChatActions {
+  const ChatActions({
+    this.onReact,
+    this.onOpenReplies,
+    this.onCopyLink,
+    this.onDelete,
+    this.onDiscard,
+    this.onOpenVisit,
+  });
+
+  /// Sets the person's reaction, or takes it back when it is already set.
+  final void Function(ChatMessageView message, String emoji)? onReact;
+
+  /// Opens the replies of a message, to read or to answer.
+  final void Function(ChatMessageView message)? onOpenReplies;
+  final void Function(ChatMessageView message)? onCopyLink;
+  final void Function(ChatMessageView message)? onDelete;
+
+  /// Drops a waiting or rejected message.
+  final void Function(ChatMessageView message)? onDiscard;
+  final void Function(ChatVisitView visit)? onOpenVisit;
+}
+
 /// One room of the list.
 class ChatRoomView {
   const ChatRoomView({

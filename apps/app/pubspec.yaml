@@ -98,6 +98,11 @@ flutter:
     - family: NotoSansSymbols2
       fonts:
         - asset: assets/fonts/NotoSansSymbols2-Keys.ttf
+    # The reaction emoji of the chat (chatReactions), subset from Noto Color
+    # Emoji; the web build loads no emoji font from elsewhere.
+    - family: NotoColorEmoji
+      fonts:
+        - asset: assets/fonts/NotoColorEmoji-Reactions.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

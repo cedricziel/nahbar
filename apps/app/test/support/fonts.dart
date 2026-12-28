@@ -10,6 +10,7 @@ Future<void> loadAppFonts() async {
     ('Roboto', ['Roboto-Regular', 'Roboto-Medium', 'Roboto-Bold']),
     ('NotoSansMath', ['NotoSansMath-Arrows']),
     ('NotoSansSymbols2', ['NotoSansSymbols2-Keys']),
+    ('NotoColorEmoji', ['NotoColorEmoji-Reactions']),
   ]) {
     final loader = FontLoader(family);
     for (final file in files) {

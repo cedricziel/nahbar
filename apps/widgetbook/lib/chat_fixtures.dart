@@ -1,4 +1,7 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/chat_models.dart';
+
+import 'use_case.dart';
 
 /// The moment the chat use cases are read at: Monday, 14 December 2026.
 final chatNow = DateTime(2026, 12, 14, 9);
@@ -61,6 +64,115 @@ final fixtureClientVisit = ChatVisitView(
   service: 'Einzelbetreuung',
   client: 'Anna Berger',
   address: 'Aachener Straße 18, 40223 Düsseldorf',
+);
+
+/// The people of the chat, invented like the demo data they come from. The
+/// reader is Petra.
+const chatPetra = ChatPerson(id: 'e-petra', name: 'Petra Lindner');
+const chatNicole = ChatPerson(
+  id: 'e-nicole',
+  name: 'Nicole Hartmann',
+  role: 'Teamleitung',
+);
+const chatThomas = ChatPerson(id: 'e-thomas', name: 'Thomas Klein');
+const chatAylin = ChatPerson(id: 'e-aylin', name: 'Aylin Demir');
+const chatFatima = ChatPerson(id: 'e-fatima', name: 'Fatima Yilmaz');
+
+/// Every action, each answering with a snack bar.
+ChatActions fixtureActions(BuildContext context) => ChatActions(
+  onReact: (_, emoji) => tapped(context, 'Reaktion $emoji')(),
+  onOpenReplies: (_) => tapped(context, 'Antworten öffnen')(),
+  onCopyLink: (_) => tapped(context, 'Link kopiert')(),
+  onDelete: (_) => tapped(context, 'Gelöscht')(),
+  onDiscard: (_) => tapped(context, 'Verworfen')(),
+  onOpenVisit: (_) => tapped(context, 'Einsatz öffnen')(),
+);
+
+final fixtureGreeting = ChatMessageView(
+  id: 'm1',
+  author: chatNicole,
+  at: _on(14, 7, 12),
+  text:
+      'Guten Morgen zusammen! Heute wird bei Bus und Bahn gestreikt. Bitte '
+      'plant für die Wege mehr Zeit ein.',
+  reactions: const [
+    ChatReaction(emoji: '👍', count: 6, mine: true),
+    ChatReaction(emoji: '☕', count: 2, names: ['Thomas Klein', 'Aylin Demir']),
+  ],
+);
+
+final fixtureFollowUp = ChatMessageView(
+  id: 'm2',
+  author: chatNicole,
+  at: _on(14, 7, 13),
+  text: 'Wer sich verspätet, schreibt kurz hier.',
+);
+
+final fixtureSwapRequest = ChatMessageView(
+  id: 'm4',
+  author: chatAylin,
+  at: _on(14, 7, 48),
+  text:
+      'Kann jemand am Donnerstag meinen Nachmittag übernehmen? Ich muss die '
+      'Kinder früher abholen.',
+  visit: fixtureVisit,
+  replies: ChatReplies(
+    count: 4,
+    lastAt: _on(14, 8, 5),
+    people: const [chatPetra, chatNicole],
+  ),
+);
+
+final fixtureMention = ChatMessageView(
+  id: 'm5',
+  author: chatFatima,
+  at: _on(14, 8, 20),
+  text:
+      '@Nicole Hartmann @Petra Lindner die Handschuhe in Größe M sind leer. '
+      'Wisst ihr, ob im Lager noch welche sind?',
+  mentions: const [
+    ChatMention(name: 'Nicole Hartmann'),
+    ChatMention(name: 'Petra Lindner', isMe: true),
+  ],
+);
+
+final fixtureWaiting = ChatMessageView(
+  id: 'm7',
+  author: chatPetra,
+  at: _on(14, 8, 26),
+  text: 'Im Lager ist noch eine Packung, zweites Regal links. 🙌',
+  delivery: ChatDelivery.waiting,
+);
+
+final fixtureRejected = ChatMessageView(
+  id: 'm8',
+  author: chatPetra,
+  at: _on(14, 8, 27),
+  text: 'Bis gleich!',
+  delivery: ChatDelivery.rejected,
+  rejection: 'Der Raum wurde archiviert.',
+);
+
+final fixtureDeleted = ChatMessageView(
+  id: 'm9',
+  author: chatThomas,
+  at: _on(14, 9, 5),
+  deletion: ChatDeletion(
+    by: 'Nicole Hartmann',
+    role: 'PDL',
+    at: _on(14, 9, 20),
+  ),
+);
+
+final fixtureFormer = ChatMessageView(
+  id: 'm0',
+  author: const ChatPerson(
+    id: 'e-former',
+    name: 'Ehemalige Person 12',
+    pseudonymised: true,
+  ),
+  at: _on(14, 6, 58),
+  text: 'Der Schlüssel für das Lager hängt wieder am Brett.',
 );
 
 /// A room the person manages but is not in.

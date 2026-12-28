@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/chat_models.dart';
 import 'package:nahbar/theme.dart';
 
 /// The web build ships only the fonts in pubspec.yaml (no CDN fallback), so a
@@ -34,6 +35,15 @@ void main() {
       }
     }
     expect(missing, isEmpty);
+  });
+
+  test('every reaction emoji is in the bundled emoji font', () {
+    final covered = cmapCodepoints(
+      File('assets/fonts/NotoColorEmoji-Reactions.ttf').readAsBytesSync(),
+    );
+    // U+FE0F only asks for the emoji look and needs no glyph.
+    final needed = chatReactions.join().runes.where((rune) => rune != 0xFE0F);
+    expect(covered, containsAll(needed));
   });
 
   test('the theme falls back to the bundled symbol fonts', () {
