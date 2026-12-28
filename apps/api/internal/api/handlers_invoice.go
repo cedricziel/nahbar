@@ -709,7 +709,7 @@ func (e actionEnv) issueInvoice(id string, req issueInvoiceRequest) (Invoice, *a
 	number := e.nextInvoiceNumber("RE", year)
 	_, err = e.Q.Exec(e.Ctx, `
 		UPDATE invoices SET status='issued', number=$1, issued_at=now(),
-		       due_date=CURRENT_DATE + (SELECT payment_term_days FROM tenants WHERE id=$2)::int
+		       due_date=CURRENT_DATE + `+paymentTermOf("$2", "invoices.payer_id")+`
 		WHERE tenant_id=$2 AND id=$3 AND status='draft'`, number, c.TenantID, id)
 	if err != nil {
 		return Invoice{}, refuse(http.StatusInternalServerError, "could not issue invoice")

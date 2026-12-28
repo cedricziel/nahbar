@@ -1722,6 +1722,7 @@ class ApiClient {
             'bankName': details.bankName,
             'invoiceFooter': details.invoiceFooter,
             'paymentTermDays': details.paymentTermDays,
+            'payerPaymentTermDays': details.payerPaymentTermDays,
           },
         ),
       );

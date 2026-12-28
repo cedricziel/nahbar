@@ -97,6 +97,7 @@ class PayerDetail {
   const PayerDetail(
     this.payer, {
     this.notes = '',
+    this.paymentTermDays,
     this.contacts = const [],
     this.budgets = const {},
   });
@@ -104,11 +105,13 @@ class PayerDetail {
   /// A payer the office has not said more about.
   PayerDetail.preset(this.payer)
     : notes = '',
+      paymentTermDays = null,
       contacts = const [],
       budgets = presetBudgets(payer.type);
 
   PayerDetail.fromJson(Json data)
     : payer = payerFromJson(data),
+      paymentTermDays = (data['paymentTermDays'] as num?)?.toInt(),
       notes = data['notes'] as String? ?? '',
       contacts = [
         for (final row in jsonRows(data['contacts']))
@@ -125,6 +128,9 @@ class PayerDetail {
 
   final Payer payer;
   final String notes;
+
+  /// The payer's own payment term; null means the company's.
+  final int? paymentTermDays;
   final List<PayerContact> contacts;
   final Map<PayerBudgetKind, PayerBudget> budgets;
 
@@ -145,6 +151,7 @@ class PayerDetail {
   PayerDetail withPayer(Payer payer) => PayerDetail(
     payer,
     notes: notes,
+    paymentTermDays: paymentTermDays,
     contacts: contacts,
     budgets: budgets,
   );
@@ -153,6 +160,7 @@ class PayerDetail {
   Json toJson() => {
     ...payerToJson(payer),
     'notes': notes,
+    'paymentTermDays': paymentTermDays,
     'contacts': [for (final contact in contacts) contact.toJson()],
     'budgets': {
       for (final MapEntry(:key, :value) in budgets.entries)

@@ -57,6 +57,19 @@ const (
 // maxPaymentTermDays is the longest payment term a tenant can set.
 const maxPaymentTermDays = 90
 
+func validPaymentTerm(days *int) bool {
+	return days == nil || (*days >= 0 && *days <= maxPaymentTermDays)
+}
+
+// paymentTermOf is the SQL for the days until an invoice to the payer is due:
+// the payer's own term, else the tenant's term for payers. An invoice without a
+// payer, or to a self-payer without an own term, takes the private one.
+func paymentTermOf(tenantID, payerID string) string {
+	return fmt.Sprintf(`(SELECT COALESCE(p.payment_term_days,
+			CASE WHEN p.id IS NULL OR p.type='self_payer' THEN t.payment_term_days ELSE t.payment_term_payer_days END)
+		FROM tenants t LEFT JOIN payers p ON p.tenant_id=t.id AND p.id=%s::uuid WHERE t.id=%s)::int`, payerID, tenantID)
+}
+
 // tenantBillingRequest is the editable part of the tenant: what appears in the
 // invoice and dunning letter footer. Name and address are operator-managed.
 type tenantBillingRequest struct {
@@ -67,8 +80,10 @@ type tenantBillingRequest struct {
 	BIC           string `json:"bic"`
 	BankName      string `json:"bankName"`
 	InvoiceFooter string `json:"invoiceFooter"`
-	// PaymentTermDays is left alone when omitted.
-	PaymentTermDays *int `json:"paymentTermDays"`
+	// PaymentTermDays counts for private invoices, PayerPaymentTermDays for
+	// those to a payer. Both are left alone when omitted.
+	PaymentTermDays      *int `json:"paymentTermDays"`
+	PayerPaymentTermDays *int `json:"payerPaymentTermDays"`
 }
 
 func (req *tenantBillingRequest) normalize() {
@@ -93,19 +108,21 @@ func validateBilling(req tenantBillingRequest) fieldErrors {
 	errs.ensure(utf8.RuneCountInString(req.AccountHolder) <= maxNameRunes, "accountHolder", "out_of_range")
 	errs.ensure(utf8.RuneCountInString(req.BankName) <= maxNameRunes, "bankName", "out_of_range")
 	errs.ensure(utf8.RuneCountInString(req.InvoiceFooter) <= maxFooterRunes, "invoiceFooter", "out_of_range")
-	errs.ensure(req.PaymentTermDays == nil || (*req.PaymentTermDays >= 0 && *req.PaymentTermDays <= maxPaymentTermDays), "paymentTermDays", "out_of_range")
+	errs.ensure(validPaymentTerm(req.PaymentTermDays), "paymentTermDays", "out_of_range")
+	errs.ensure(validPaymentTerm(req.PayerPaymentTermDays), "payerPaymentTermDays", "out_of_range")
 	return errs
 }
 
 var billingMessages = map[string]map[string]string{
-	"iban":            {"invalid": "Die IBAN ist ungültig: Format oder Prüfsumme stimmt nicht."},
-	"bic":             {"invalid": "Die BIC ist ungültig (8 oder 11 Zeichen, z. B. COBADEFFXXX)."},
-	"ikNumber":        {"invalid": "Die IK-Nummer besteht aus genau 9 Ziffern."},
-	"accountHolder":   {"required": "Bitte den Kontoinhaber angeben.", "out_of_range": "Der Kontoinhaber darf höchstens 100 Zeichen lang sein."},
-	"bankName":        {"out_of_range": "Der Bankname darf höchstens 100 Zeichen lang sein."},
-	"paymentTermDays": {"out_of_range": "Das Zahlungsziel liegt zwischen 0 und 90 Tagen."},
-	"taxId":           {"out_of_range": "Die Steuernummer darf höchstens 30 Zeichen lang sein."},
-	"invoiceFooter":   {"out_of_range": "Der Fußtext darf höchstens 500 Zeichen lang sein."},
+	"iban":                 {"invalid": "Die IBAN ist ungültig: Format oder Prüfsumme stimmt nicht."},
+	"bic":                  {"invalid": "Die BIC ist ungültig (8 oder 11 Zeichen, z. B. COBADEFFXXX)."},
+	"ikNumber":             {"invalid": "Die IK-Nummer besteht aus genau 9 Ziffern."},
+	"accountHolder":        {"required": "Bitte den Kontoinhaber angeben.", "out_of_range": "Der Kontoinhaber darf höchstens 100 Zeichen lang sein."},
+	"bankName":             {"out_of_range": "Der Bankname darf höchstens 100 Zeichen lang sein."},
+	"paymentTermDays":      {"out_of_range": "Das Zahlungsziel liegt zwischen 0 und 90 Tagen."},
+	"payerPaymentTermDays": {"out_of_range": "Das Zahlungsziel liegt zwischen 0 und 90 Tagen."},
+	"taxId":                {"out_of_range": "Die Steuernummer darf höchstens 30 Zeichen lang sein."},
+	"invoiceFooter":        {"out_of_range": "Der Fußtext darf höchstens 500 Zeichen lang sein."},
 }
 
 // failBillingValidation answers 422 with machine-readable codes per field and a

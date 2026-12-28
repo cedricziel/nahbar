@@ -47,8 +47,10 @@ type Tenant struct {
 	BIC            string  `json:"bic"`
 	BankName       string  `json:"bankName"`
 	InvoiceFooter  string  `json:"invoiceFooter"`
-	// PaymentTermDays is the days from issuing to the due date of an invoice.
-	PaymentTermDays int `json:"paymentTermDays"`
+	// PaymentTermDays is the days from issuing to the due date of a private
+	// invoice, PayerPaymentTermDays the same for an invoice to a payer.
+	PaymentTermDays      int `json:"paymentTermDays"`
+	PayerPaymentTermDays int `json:"payerPaymentTermDays"`
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`

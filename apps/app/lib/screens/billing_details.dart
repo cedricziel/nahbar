@@ -38,6 +38,7 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
   final _taxId = TextEditingController();
   final _ik = TextEditingController();
   final _term = TextEditingController();
+  final _payerTerm = TextEditingController();
   final _footer = TextEditingController();
   BillingDetails? _shown;
   ApiError? _failure;
@@ -54,6 +55,7 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
     _taxId,
     _ik,
     _term,
+    _payerTerm,
     _footer,
   ];
 
@@ -85,6 +87,7 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
     _taxId.text = details.taxId;
     _ik.text = details.ikNumber;
     _term.text = '${details.paymentTermDays}';
+    _payerTerm.text = '${details.payerPaymentTermDays}';
     _footer.text = details.invoiceFooter;
   }
 
@@ -98,6 +101,9 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
     invoiceFooter: _footer.text.trim(),
     paymentTermDays:
         int.tryParse(_term.text.trim()) ?? _app.billing.paymentTermDays,
+    payerPaymentTermDays:
+        int.tryParse(_payerTerm.text.trim()) ??
+        _app.billing.payerPaymentTermDays,
   );
 
   Future<void> _save() async {
@@ -208,9 +214,17 @@ class _BillingDetailsCardState extends State<BillingDetailsCard> {
                     ),
                     sized(
                       _field(
-                        'Zahlungsziel (Tage)',
+                        'Zahlungsziel Privat (Tage)',
                         _term,
                         'paymentTermDays',
+                        keyboard: TextInputType.number,
+                      ),
+                    ),
+                    sized(
+                      _field(
+                        'Zahlungsziel Kostenträger (Tage)',
+                        _payerTerm,
+                        'payerPaymentTermDays',
                         keyboard: TextInputType.number,
                       ),
                     ),

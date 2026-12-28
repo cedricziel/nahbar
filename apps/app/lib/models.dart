@@ -1889,7 +1889,8 @@ class BillingDetails {
     this.bic = '',
     this.bankName = '',
     this.invoiceFooter = '',
-    this.paymentTermDays = 14,
+    this.paymentTermDays = 10,
+    this.payerPaymentTermDays = 28,
   });
 
   final String taxId;
@@ -1900,8 +1901,11 @@ class BillingDetails {
   final String bankName;
   final String invoiceFooter;
 
-  /// Days from the issue date to the due date of new invoices.
+  /// Days from the issue date to the due date of new private invoices.
   final int paymentTermDays;
+
+  /// The same for new invoices to a payer without a term of its own.
+  final int payerPaymentTermDays;
 
   bool get hasBankDetails => accountHolder.isNotEmpty && iban.isNotEmpty;
 }

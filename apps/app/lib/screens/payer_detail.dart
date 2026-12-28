@@ -39,6 +39,7 @@ class _PayerDetailPageState extends State<PayerDetailPage>
   final _zip = TextEditingController();
   final _city = TextEditingController();
   final _notes = TextEditingController();
+  final _term = TextEditingController();
   var _type = 'pflegekasse';
   var _active = true;
   var _main = _ContactDraft(const PayerContact(main: true));
@@ -70,6 +71,7 @@ class _PayerDetailPageState extends State<PayerDetailPage>
       _zip,
       _city,
       _notes,
+      _term,
     ]) {
       controller.dispose();
     }
@@ -100,6 +102,7 @@ class _PayerDetailPageState extends State<PayerDetailPage>
     _zip.text = payer.zip;
     _city.text = payer.city;
     _notes.text = detail.notes;
+    _term.text = '${detail.paymentTermDays ?? ''}';
     _type = Payer.types.containsKey(payer.type) ? payer.type : 'other';
     _active = payer.active;
     for (final contact in [_main, ..._others]) {
@@ -150,12 +153,16 @@ class _PayerDetailPageState extends State<PayerDetailPage>
       active: _active,
     ),
     notes: _notes.text.trim(),
+    paymentTermDays: int.tryParse(_term.text.trim()),
     contacts: [for (final contact in _contacts) contact.value],
     budgets: _budgets,
   );
 
   Map<String, String> _problems(PayerDetail detail) => {
     if (detail.payer.name.isEmpty) 'name': 'Pflichtfeld',
+    if (_term.text.trim().isNotEmpty &&
+        ((detail.paymentTermDays ?? -1) < 0 || detail.paymentTermDays! > 90))
+      'paymentTermDays': 'Zahl zwischen 0 und 90 eingeben',
     for (final (i, contact) in detail.contacts.indexed)
       if (contact.name.isEmpty) 'contacts[$i].name': 'Pflichtfeld',
     for (final MapEntry(key: kind, value: budget) in detail.budgets.entries)
@@ -326,6 +333,7 @@ class _PayerDetailPageState extends State<PayerDetailPage>
           _baseCard(),
           _budgetCard(),
           _contactsCard(context),
+          _termCard(context),
           _notesCard(),
         ],
       ),
@@ -498,6 +506,27 @@ class _PayerDetailPageState extends State<PayerDetailPage>
       ),
       _text(contact.notes, 'Notiz zum Ansprechpartner', maxLines: 3),
     ]);
+  }
+
+  Widget _termCard(BuildContext context) {
+    final billing = appState.billing;
+    final days = _type == 'self_payer'
+        ? billing.paymentTermDays
+        : billing.payerPaymentTermDays;
+    return SectionCard(
+      title: 'Zahlungsziel',
+      subtitle:
+          'Leer gilt die Vorgabe des Betriebs: $days Tage. Eine Änderung '
+          'gilt für Rechnungen, die danach ausgestellt werden.',
+      child: _FieldGrid([
+        _text(
+          _term,
+          'Eigenes Zahlungsziel (Tage)',
+          field: 'paymentTermDays',
+          keyboard: TextInputType.number,
+        ),
+      ]),
+    );
   }
 
   Widget _notesCard() => SectionCard(

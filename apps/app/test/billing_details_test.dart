@@ -150,7 +150,8 @@ void main() {
       'bic': 'GENODEM1GLS',
       'bankName': 'Commerzbank Köln',
       'invoiceFooter': 'Amtsgericht Düsseldorf HRB 12345',
-      'paymentTermDays': 14,
+      'paymentTermDays': 10,
+      'payerPaymentTermDays': 28,
     });
     expect(state.billing.bic, 'GENODEM1GLS');
     expect(find.text('Rechnungsdaten gespeichert.'), findsOneWidget);
