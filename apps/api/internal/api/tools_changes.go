@@ -86,7 +86,7 @@ func changeTools() []Tool {
 }
 
 func changeReaderOf(tc *ToolContext) changeReader {
-	return changeReader{ctx: tc.Ctx, q: tc.Q, tenantID: tc.TenantID}
+	return changeReader{ctx: tc.Ctx, q: tc.Q, tenantID: tc.TenantID, chatUser: chatReaderID(tc.Claims)}
 }
 
 // argText reads an argument that may arrive as text or as a number.
