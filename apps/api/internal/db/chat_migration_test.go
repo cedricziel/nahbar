@@ -63,11 +63,11 @@ func TestChatContentsStayOutOfTheHistory(t *testing.T) {
 	message := p.scalar(`INSERT INTO chat_messages (tenant_id, room_id, author_id, body, mentions, visit_start, visit_service)
 		VALUES ($1, $2, $3::uuid, 'geheimer Text', ARRAY[$3::uuid], now(), 'Einzelbetreuung') RETURNING id::text`, tenant, room, user)
 	p.exec(`INSERT INTO chat_reactions (tenant_id, message_id, user_id, emoji) VALUES ($1, $2, $3, '👍')`, tenant, message, user)
-	p.exec(`INSERT INTO chat_read_states (tenant_id, room_id, user_id, last_read_at, muted) VALUES ($1, $2, $3, now(), true)`, tenant, room, user)
+	p.exec(`INSERT INTO chat_read_states (tenant_id, room_id, user_id, last_read_seq, muted) VALUES ($1, $2, $3, 1, true)`, tenant, room, user)
 
 	history := p.scalar(`SELECT coalesce(string_agg(coalesce(before::text,'') || coalesce(after::text,''), ' '), '')
 		FROM entity_changes WHERE tenant_id=$1 AND entity LIKE 'chat%'`, tenant)
-	for _, hidden := range []string{"geheimer", `"body"`, "mentions", "visit_", "Einzelbetreuung", "👍", "last_read_at", "muted"} {
+	for _, hidden := range []string{"geheimer", `"body"`, "mentions", "visit_", "Einzelbetreuung", "👍", "last_seq", "last_read_seq", "muted"} {
 		if strings.Contains(history, hidden) {
 			t.Errorf("the history holds %s: %s", hidden, history)
 		}

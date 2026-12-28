@@ -20,6 +20,8 @@ CREATE TABLE chat_rooms (
     kind        TEXT        NOT NULL CHECK (kind IN ('alle', 'rollen', 'personen')),
     role_keys   TEXT[]      NOT NULL DEFAULT '{}',
     general     BOOLEAN     NOT NULL DEFAULT false,
+    -- The number of the room's latest message.
+    last_seq    BIGINT      NOT NULL DEFAULT 0,
     archived_at TIMESTAMPTZ,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -41,6 +43,7 @@ CREATE TABLE chat_room_members (
     CONSTRAINT chat_room_members_user_fk FOREIGN KEY (tenant_id, user_id)
         REFERENCES users (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX chat_room_members_user_idx ON chat_room_members (tenant_id, user_id);
 
 -- A message, or with event set the note a room keeps about a change of its
 -- members: author_id did it, event_user_ids were added or removed, and
@@ -49,6 +52,8 @@ CREATE TABLE chat_messages (
     id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id        UUID        NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     room_id          UUID        NOT NULL,
+    -- Its place in the room, set when it is inserted.
+    seq              BIGINT      NOT NULL,
     author_id        UUID,
     parent_id        UUID,
     body             TEXT        NOT NULL DEFAULT '' CHECK (char_length(body) <= 4000),
@@ -66,6 +71,7 @@ CREATE TABLE chat_messages (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT chat_messages_tenant_id_key UNIQUE (tenant_id, id),
     CONSTRAINT chat_messages_room_id_key UNIQUE (tenant_id, room_id, id),
+    CONSTRAINT chat_messages_room_seq_key UNIQUE (tenant_id, room_id, seq),
     CONSTRAINT chat_messages_room_fk FOREIGN KEY (tenant_id, room_id)
         REFERENCES chat_rooms (tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT chat_messages_author_fk FOREIGN KEY (tenant_id, author_id)
@@ -81,7 +87,8 @@ CREATE TABLE chat_messages (
         (body = '' AND mentions = '{}' AND visit_id IS NULL AND visit_start IS NULL
          AND visit_end IS NULL AND visit_service = ''))
 );
-CREATE INDEX chat_messages_room_idx ON chat_messages (tenant_id, room_id, created_at, id);
+CREATE INDEX chat_messages_author_idx ON chat_messages (tenant_id, author_id);
+CREATE INDEX chat_messages_deleted_by_idx ON chat_messages (tenant_id, deleted_by) WHERE deleted_by IS NOT NULL;
 CREATE INDEX chat_messages_parent_idx ON chat_messages (parent_id) WHERE parent_id IS NOT NULL;
 -- Deleting a visit clears the references to it.
 CREATE INDEX chat_messages_visit_idx ON chat_messages (tenant_id, visit_id) WHERE visit_id IS NOT NULL;
@@ -99,20 +106,38 @@ CREATE TABLE chat_reactions (
     CONSTRAINT chat_reactions_user_fk FOREIGN KEY (tenant_id, user_id)
         REFERENCES users (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX chat_reactions_user_idx ON chat_reactions (tenant_id, user_id);
 
 CREATE TABLE chat_read_states (
-    id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id    UUID        NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    room_id      UUID        NOT NULL,
-    user_id      UUID        NOT NULL,
-    last_read_at TIMESTAMPTZ,
-    muted        BOOLEAN     NOT NULL DEFAULT false,
+    id            UUID    PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id     UUID    NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    room_id       UUID    NOT NULL,
+    user_id       UUID    NOT NULL,
+    last_read_seq BIGINT  NOT NULL DEFAULT 0,
+    muted         BOOLEAN NOT NULL DEFAULT false,
     CONSTRAINT chat_read_states_room_user_key UNIQUE (room_id, user_id),
     CONSTRAINT chat_read_states_room_fk FOREIGN KEY (tenant_id, room_id)
         REFERENCES chat_rooms (tenant_id, id) ON DELETE CASCADE,
     CONSTRAINT chat_read_states_user_fk FOREIGN KEY (tenant_id, user_id)
         REFERENCES users (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX chat_read_states_user_idx ON chat_read_states (tenant_id, user_id);
+
+-- Read state is the number of the last message read, so numbers follow commit
+-- order: the update locks the room until the message is committed.
+CREATE OR REPLACE FUNCTION number_chat_message() RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    UPDATE chat_rooms SET last_seq = last_seq + 1
+    WHERE tenant_id = NEW.tenant_id AND id = NEW.room_id
+    RETURNING last_seq INTO NEW.seq;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER chat_messages_number BEFORE INSERT ON chat_messages
+    FOR EACH ROW EXECUTE FUNCTION number_chat_message();
 
 -- Rooms are archived, never deleted by the application.
 GRANT SELECT, INSERT, UPDATE ON chat_rooms TO matthias_app;
@@ -133,8 +158,9 @@ END
 $$;
 
 -- Message text, mentions and the visit reference stay out of the history, or a
--- deleted message would live on there.
-SELECT track_entity('chat_rooms', 'chat_room');
+-- deleted message would live on there. The message counter of a room stays out,
+-- or every message would add a version of its room.
+SELECT track_entity('chat_rooms', 'chat_room', 'last_seq');
 SELECT track_entity('chat_room_members', 'chat_room_member');
 SELECT track_entity('chat_messages', 'chat_message', 'body,mentions,visit_id,visit_start,visit_end,visit_service');
 -- Remembers the excluded columns by position, so a rename cannot bring one back.
