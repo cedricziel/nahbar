@@ -25,12 +25,10 @@ class ChatVisitCard extends StatelessWidget {
 
   String get _day => weekdayDateShort(visit.start);
 
-  String get _service => [visit.service, ?visit.carer].join(' · ');
-
   String get _semanticsLabel => [
     'Einsatz $_day',
     '${timeDe(visit.start)} bis ${timeDe(visit.end)} Uhr',
-    _service,
+    visit.service,
     if (visit.client case final client?) ...[
       client,
       ?visit.address,
@@ -57,7 +55,7 @@ class ChatVisitCard extends StatelessWidget {
                   '$_day · ${timeDe(visit.start)} – ${timeDe(visit.end)}',
                   style: AppText.infoValue,
                 ),
-                Text(_service, style: context.smallText),
+                Text(visit.service, style: context.smallText),
                 if (visit.client case final client?) ...[
                   Text(client, style: AppText.infoValue),
                   if (visit.address case final address?)

@@ -11,7 +11,6 @@ final _visit = ChatVisitView(
   start: DateTime(2026, 12, 17, 14),
   end: DateTime(2026, 12, 17, 16),
   service: 'Hauswirtschaft',
-  carer: 'Aylin Demir',
 );
 
 final _withClient = ChatVisitView(
@@ -62,7 +61,7 @@ void main() {
   ) async {
     await pumpChat(tester, ChatVisitCard(visit: _visit));
     expect(find.text('Do., 17.12. · 14:00 – 16:00'), findsOneWidget);
-    expect(find.text('Hauswirtschaft · Aylin Demir'), findsOneWidget);
+    expect(find.text('Hauswirtschaft'), findsOneWidget);
     expect(find.text('Kunde nur für Zuständige sichtbar'), findsOneWidget);
   });
 
@@ -110,8 +109,8 @@ void main() {
     await pumpChat(tester, ChatVisitCard(visit: _visit));
     expect(
       find.bySemanticsLabel(
-        'Einsatz Do., 17.12., 14:00 bis 16:00 Uhr, Hauswirtschaft · '
-        'Aylin Demir, Kunde nur für Zuständige sichtbar',
+        'Einsatz Do., 17.12., 14:00 bis 16:00 Uhr, Hauswirtschaft, '
+        'Kunde nur für Zuständige sichtbar',
       ),
       findsOneWidget,
     );

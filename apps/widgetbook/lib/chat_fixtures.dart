@@ -51,7 +51,6 @@ final fixtureVisit = ChatVisitView(
   start: _on(17, 14, 0),
   end: _on(17, 16, 0),
   service: 'Hauswirtschaft',
-  carer: 'Aylin Demir',
 );
 
 /// The same kind of visit for someone who may open it.
@@ -60,7 +59,6 @@ final fixtureClientVisit = ChatVisitView(
   start: _on(18, 8, 30),
   end: _on(18, 10, 0),
   service: 'Einzelbetreuung',
-  carer: 'Petra Lindner',
   client: 'Anna Berger',
   address: 'Aachener Straße 18, 40223 Düsseldorf',
 );

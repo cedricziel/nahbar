@@ -71,7 +71,6 @@ class ChatVisitView {
     required this.start,
     required this.end,
     required this.service,
-    this.carer,
     this.client,
     this.address,
   });
@@ -80,7 +79,6 @@ class ChatVisitView {
   final DateTime start;
   final DateTime end;
   final String service;
-  final String? carer;
 
   /// Null for a person who may not open the visit, as is [address].
   final String? client;
