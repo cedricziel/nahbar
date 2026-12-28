@@ -103,6 +103,9 @@ type Contact struct {
 	Relation   string `json:"relation"`
 	Phone      string `json:"phone"`
 	Email      string `json:"email"`
+	Street     string `json:"street"`
+	Zip        string `json:"zip"`
+	City       string `json:"city"`
 	Authorized bool   `json:"authorized"`
 }
 
