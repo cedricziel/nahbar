@@ -115,12 +115,12 @@ func (in Input) yearPool(year, carry int, extra map[YM]int) (entitlement, rest i
 // quarter, or minus what extra lacks in any quarter; overruns already billed
 // were released and do not count.
 func (in Input) quarterPools(year, carry int, extra map[YM]int) (entitlement, rest int) {
-	billed, _, _ := in.entlastungYear(year, carry)
+	billed, _, _ := in.runYear(year, carry, true)
 	in.EntlastungUsed = maps.Clone(in.EntlastungUsed)
 	for m, cents := range extra {
 		in.EntlastungUsed[m] += cents
 	}
-	rows, _, _ := in.entlastungYear(year, carry)
+	rows, _, _ := in.runYear(year, carry, true)
 	short := 0
 	for i, row := range rows {
 		entitlement += row.AccruedCents + row.FromCarryOverCents

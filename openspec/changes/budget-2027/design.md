@@ -1,13 +1,13 @@
 # Design
 
-## Quartalsbetrag
+## Ansparen im Quartal
 
-Beträge bleiben Monatsbeträge. Ein Quartal ist die Summe seiner drei Monatsbeträge, gesetzlich also 3 × 131,00 € = 393,00 €. Dadurch gelten eigene Beträge von Mandanten und Kunden ohne Umrechnung weiter.
+Beträge bleiben Monatsbeträge. Innerhalb eines Quartals sammeln sie sich an, gesetzlich also bis 3 × 131,00 € = 393,00 €. Dadurch gelten eigene Beträge von Mandanten und Kunden ohne Umrechnung weiter.
 
-- **Verfügbar ab dem ersten Tag.** Das Gesetz gewährt „bis zu 393 Euro“ je Kalendervierteljahr. Eine Rechnung über 393,00 € allein für Januar ist deshalb gedeckt.
-- **Vertragsmonate.** Nur Monate zwischen Leistungsbeginn und Vertragsende zählen. Wer am 15.02. beginnt, hat im ersten Quartal 262,00 €, verfügbar ab Februar.
+- **Gutschrift je Monat.** Januar 131,00 €, Februar 262,00 €, März 393,00 €, April wieder 131,00 €. So hat es der Auftraggeber am 28.12.2026 entschieden; es entspricht dem Änderungswunsch von Matthias vom 13.12.2026. Die erste Fassung stellte die 393,00 € ab dem ersten Tag des Quartals bereit und wurde vor dem 01.01.2027 ersetzt.
+- **Vertragsmonate.** Nur Monate zwischen Leistungsbeginn und Vertragsende zählen. Wer am 15.02. beginnt, hat im Februar 131,00 € und im März 262,00 €.
 - **Verfall.** Am Quartalsende verfällt der Rest. Er geht weder ins nächste Quartal noch ins nächste Jahr.
-- **Rest aus 2026.** Er folgt der bisherigen Regel: ältestes Geld zuerst, Verfall nach dem 30.06.2027.
+- **Rest aus 2026.** Er folgt der bisherigen Regel: ältestes Geld zuerst, Verfall nach dem 30.06.2027. Der Neubeginn am 01.04. betrifft ihn nicht.
 - **Festgelegter Übertrag.** Für 2027 bleibt er möglich. Für 2028 und später lehnt das System ihn ab, weil es keinen Rest gibt.
 
 ## Regeln als Daten
@@ -24,11 +24,11 @@ Verglichen werden erbrachte, nicht abgerechnete Einsätze mit dem heute verfügb
 
 ## Prognose
 
-Jedes Quartal ist ein eigener Topf. Übersteigen erbrachte und geplante Einsätze ein Quartal, ist der Rest negativ, auch wenn später Geld übrig bleibt. Sonst nennt die Prognose den Rest des vierten Quartals. Bereits abgerechnete Überschreitungen hat das Büro freigegeben; sie zählen nicht erneut.
+Jedes Quartal ist ein eigener Topf mit dem vollen Betrag seiner drei Monate, so wie die Prognose bis 2026 das ganze Jahr als einen Topf sieht. Übersteigen erbrachte und geplante Einsätze ein Quartal, ist der Rest negativ, auch wenn später Geld übrig bleibt. Sonst nennt die Prognose den Rest des vierten Quartals. Bereits abgerechnete Überschreitungen hat das Büro freigegeben; sie zählen nicht erneut.
 
 ## API
 
-Die Antwort bleibt abwärtskompatibel. `quarter` mit `cents`, `availableCents`, `lapsedCents` und `expiresOn` kommt in Quartalsjahren hinzu und fehlt sonst. `accruedCents` läuft in Quartalsjahren bis zum Ende des laufenden Quartals, die Monatszeilen behalten den Monatsanteil. `GET /budget-rates` nennt bei gesetzlichen Beträgen den Pflegegrad.
+Die Antwort bleibt abwärtskompatibel. `quarter` mit `cents`, `availableCents`, `lapsedCents` und `expiresOn` kommt in Quartalsjahren hinzu und fehlt sonst. `quarter.cents` ist der bis heute im Quartal angesparte Betrag. `accruedCents` summiert wie bisher die Monate bis heute. `GET /budget-rates` nennt bei gesetzlichen Beträgen den Pflegegrad.
 
 ## Datenschutz und Aufbewahrung
 

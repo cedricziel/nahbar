@@ -44,7 +44,7 @@ class BudgetAccountView extends StatelessWidget {
         _Line(
           'Anspruch ${account.year}',
           '${euro(account.accruedCents, precise: true)} '
-              '${quarter == null ? '(${euro(account.monthlyRateCents, precise: true)} je Monat)' : 'bis Quartalsende'}',
+              '(${euro(account.monthlyRateCents, precise: true)} je Monat)',
         ),
         if (quarter != null)
           _Line(
