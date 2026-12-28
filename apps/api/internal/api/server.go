@@ -312,7 +312,7 @@ func (s *Server) tenantTx(next http.Handler) http.Handler {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
-		caller := newCaller(claims.Claims, access)
+		caller := s.callerFor(claims.Claims, access)
 		if !deviceSessionValid(r.Context(), tx, caller) {
 			fail(w, http.StatusUnauthorized, "invalid or expired token")
 			return

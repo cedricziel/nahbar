@@ -34,6 +34,9 @@ type scopeInfo struct {
 func (s *Server) listPermissions(w http.ResponseWriter, _ *http.Request) {
 	items := make([]modulePermissions, 0, len(modules))
 	for _, m := range modules {
+		if s.withheld(m.Key) {
+			continue
+		}
 		group := modulePermissions{Key: m.Key, Name: m.Name, Permissions: []PermissionInfo{}}
 		for _, p := range permissions {
 			if p.Module != m.Key {
@@ -193,6 +196,11 @@ func (req *roleRequest) validate(existing *RoleInfo) (Grants, fieldErrors) {
 	f.ensure(req.Kind == kindStaff || req.Kind == kindClient, "kind", "invalid")
 	g, invalid := parseGrants(req.Permissions)
 	f.ensure(len(invalid) == 0, "permissions", "invalid")
+	if req.Kind == kindClient {
+		for permission := range g {
+			f.ensure(!chatPermission(permission), "permissions", "invalid")
+		}
+	}
 	return g, f
 }
 
@@ -222,6 +230,11 @@ func (s *Server) createRole(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "you may not grant these permissions")
 		return
 	}
+	held := Grants{}
+	if req.Kind == kindStaff {
+		held["chat.nutzen"] = ScopeAll
+	}
+	s.keepChatGrants(g, held)
 	role := RoleInfo{Key: req.Key, Name: req.Name, Kind: req.Kind, Permissions: g.grantStrings(), grants: g}
 	err := s.q(r).QueryRow(r.Context(), `
 		INSERT INTO roles (tenant_id, key, name, kind, permissions) VALUES ($1,$2,$3,$4,$5) RETURNING id::text`,
@@ -289,6 +302,7 @@ func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "you may not grant these permissions")
 		return
 	}
+	s.keepChatGrants(g, before.grants)
 	after := before
 	after.Name, after.Permissions, after.grants = req.Name, g.grantStrings(), g
 	if _, err := s.q(r).Exec(r.Context(), `UPDATE roles SET name=$1, permissions=$2, updated_at=now() WHERE id=$3`,

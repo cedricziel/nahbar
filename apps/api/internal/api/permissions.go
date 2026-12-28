@@ -64,6 +64,7 @@ var modules = []Module{
 	{Key: "kundendokumente", Name: "Kundendokumente", Requires: []string{"kern"}},
 	{Key: "assistent", Name: "Assistent", Requires: []string{"kern"}},
 	{Key: "webhooks", Name: "Webhooks", Requires: []string{"kern"}},
+	{Key: "chat", Name: "Chat", Requires: []string{"kern"}},
 }
 
 var (
@@ -138,6 +139,10 @@ var permissions = []Permission{
 	{Key: "kundendokumente.hochladen", Name: "Kundendokumente hochladen", Module: "kundendokumente"},
 
 	{Key: "webhooks.verwalten", Name: "Webhooks verwalten", Module: "webhooks"},
+
+	{Key: "chat.nutzen", Name: "Chat nutzen", Module: "chat"},
+	{Key: "chatraeume.verwalten", Name: "Chaträume verwalten", Module: "chat"},
+	{Key: "chatnachrichten.loeschen", Name: "Chatnachrichten löschen", Module: "chat"},
 }
 
 // Account kinds: a login is linked either to an employee or to a client.
@@ -188,6 +193,7 @@ var systemRoles = []SystemRole{
 		"mahnungen.lesen", "mahnungen.erstellen",
 		"buchhaltung.exportieren",
 		"kundendokumente.lesen", "kundendokumente.hochladen",
+		"chat.nutzen", "chatraeume.verwalten", "chatnachrichten.loeschen",
 	}},
 	{Key: "teamleitung", Name: "Teamleitung", Legacy: "teamlead", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:alle", "zugaenge.verwalten:team", "klienten.lesen:alle", "mitarbeitende.lesen:alle",
@@ -199,6 +205,7 @@ var systemRoles = []SystemRole{
 		"fahrten.lesen:team", "fahrten.korrigieren:team",
 		"fahrtkostenabrechnungen.lesen:team", "fahrtkostenabrechnungen.einreichen:team",
 		"fahrtkostenabrechnungen.freigeben:team",
+		"chat.nutzen", "chatraeume.verwalten",
 	}},
 	{Key: "betreuungskraft", Name: "Betreuungskraft", Legacy: "field", Kind: kindStaff, Grants: []string{
 		"uebersicht.lesen:eigene", "mitarbeitende.lesen:eigene", "feiertage.lesen",
@@ -206,7 +213,7 @@ var systemRoles = []SystemRole{
 		"anhaenge.lesen:eigene", "anhaenge.hochladen:eigene",
 		"abwesenheiten.lesen:eigene", "abwesenheiten.beantragen:eigene",
 		"fahrten.lesen:eigene", "fahrtkostenabrechnungen.lesen:eigene",
-		"fahrtkostenabrechnungen.einreichen:eigene",
+		"fahrtkostenabrechnungen.einreichen:eigene", "chat.nutzen",
 	}},
 	{Key: "kunde", Name: "Kunde", Legacy: "client", Kind: kindClient, Grants: []string{
 		"klienten.lesen:eigene", "bankverbindung.lesen", "einsaetze.lesen:eigene",
@@ -255,6 +262,8 @@ var (
 		"mandant.verwalten", "kilometersaetze.festlegen", "buchhaltung.einstellen",
 		"mahnwesen.einstellen", "datenschutz.verwalten", "kundenpreise.festlegen",
 	}
+	// Verwaltung gets every new permission except the ones listed here or above.
+	notForVerwaltung = []string{"chatnachrichten.loeschen"}
 )
 
 func allGrantsExcept(excluded ...string) Grants {
@@ -274,7 +283,7 @@ func roleGrants(r SystemRole) (Grants, error) {
 	case "geschaeftsfuehrung":
 		return allGrantsExcept(adminOnlyPermissions...), nil
 	case "verwaltung":
-		return allGrantsExcept(slices.Concat(adminOnlyPermissions, executivePermissions)...), nil
+		return allGrantsExcept(slices.Concat(adminOnlyPermissions, executivePermissions, notForVerwaltung)...), nil
 	}
 	g := Grants{}
 	for _, grant := range r.Grants {
@@ -334,6 +343,10 @@ func can(c *Caller, permission string) bool { return scopeOf(c, permission) != S
 // see the reduced client view of shared data. The kind follows the link, not
 // the role, so every other login, linked or not, is staff.
 func isClientAccount(c *Caller) bool { return c.ClientID != "" }
+
+// chatPermission reports whether permission belongs to the staff chat, which no
+// client role or client login may hold.
+func chatPermission(permission string) bool { return permissionByKey[permission].Module == "chat" }
 
 // scopedLater lists permissions that gained scopes after roles stored them
 // without one; such a stored grant reaches the whole tenant, as it did.

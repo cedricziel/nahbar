@@ -49,7 +49,7 @@ Büro-App: Seite `/chat` mit den Routen `/chat/:raum` und `/chat/:raum/:nachrich
 
 ## Deployment (Hive)
 
-Additive Migration, keine neuen Dienste, keine Änderung am Compose-Stack. Das Modul bleibt je Mandant abschaltbar. Rückweg: vorheriges Image starten; die Tabellen bleiben ungenutzt liegen.
+Additive Migration, keine neuen Dienste. Im Compose-Stack kommt nur die Variable `CHAT_ENABLED` hinzu (Standard: an). Mit `false` schaltet der Betreiber den Chat für die ganze Installation ab: Das Modul ist dann für alle Mandanten inaktiv und nicht wählbar, die Daten bleiben. Sonst bleibt das Modul je Mandant abschaltbar. Rückweg: vorheriges Image starten; die Tabellen bleiben ungenutzt liegen.
 
 ## Risiken
 

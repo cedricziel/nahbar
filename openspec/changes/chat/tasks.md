@@ -6,8 +6,8 @@
 
 ## 2. Räume und Rechte
 
-- [ ] 2.1 Modul `chat` und die drei Berechtigungen im Katalog, Löschrecht für die Verwaltung ausgenommen, `chat.nutzen` in bestehenden eigenen Rollen ergänzt; Verifikation: Test der Standardrechte je Systemrolle, Story-Test „Eigene Rolle des Mandanten“, Sicherheitssuite besteht
-- [ ] 2.2 Migration für Räume, ausgewählte Personen, Nachrichten, Reaktionen und Lesestand, Raum „Allgemein“ für bestehende und neue Mandanten, Inhalte und Lesestand vom Änderungsprotokoll ausgeschlossen; Verifikation: Migrationstest, `TestEveryTenantTableIsTrackedOrExempt`, Story-Test „Gelöschter Text im Änderungsprotokoll“
+- [x] 2.1 Modul `chat` und die drei Berechtigungen im Katalog, Löschrecht für die Verwaltung ausgenommen, `chat.nutzen` in bestehenden eigenen Rollen ergänzt; Verifikation: Test der Standardrechte je Systemrolle, Story-Test „Eigene Rolle des Mandanten“, Sicherheitssuite besteht
+- [x] 2.2 Migration für Räume, ausgewählte Personen, Nachrichten, Reaktionen und Lesestand, Raum „Allgemein“ für bestehende und neue Mandanten, Inhalte und Lesestand vom Änderungsprotokoll ausgeschlossen; Verifikation: Migrationstest, `TestEveryTenantTableIsTrackedOrExempt`, Story-Test „Gelöschter Text im Änderungsprotokoll“
 - [ ] 2.3 Routen zum Anlegen, Ändern und Archivieren mit berechneter Mitgliedschaft; Verifikation: Story-Tests zu „Räume mit automatischer Mitgliedschaft“ und „Räume anlegen und verwalten“
 
 ## 3. Nachrichten
@@ -31,7 +31,7 @@
 
 ## 6. Verifikation und Auslieferung
 
-Erster Deploy erst nach Abschnitt 5: Das Modul ist danach für alle Mandanten aktiv.
+Erster Deploy erst nach Abschnitt 5: Das Modul ist danach für alle Mandanten aktiv. Der Betreiber kann den Chat mit `CHAT_ENABLED=false` für die ganze Installation abschalten.
 
 - [ ] 6.1 E2E-Ablauf Raum anlegen, schreiben, antworten, löschen; Verifikation: `verify.sh --unit --stories`, `flutter test`, `openspec validate --all` und `make score-ratchet` bestehen
 - [ ] 6.2 Deploy auf Hive durch den Orchestrator und URL melden (https://nahbar.58lab.org); Verifikation: `/readyz` zeigt den Commit

@@ -18,10 +18,14 @@ type ModuleState struct {
 	Active   bool     `json:"active"`
 }
 
-func moduleStates(disabled []string) []ModuleState {
-	active := activeModules(disabled)
+// moduleStates is the catalog as the tenant may switch it.
+func (s *Server) moduleStates(disabled []string) []ModuleState {
+	active := s.activeModules(disabled)
 	out := make([]ModuleState, 0, len(modules))
 	for _, m := range modules {
+		if s.withheld(m.Key) {
+			continue
+		}
 		out = append(out, ModuleState{
 			Key: m.Key, Name: m.Name, Requires: append([]string{}, m.Requires...),
 			Enabled: !slices.Contains(disabled, m.Key), Active: slices.Contains(active, m.Key),
@@ -31,7 +35,7 @@ func moduleStates(disabled []string) []ModuleState {
 }
 
 func (s *Server) listModules(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"items": moduleStates(claimsFrom(r.Context()).DisabledModules)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.moduleStates(claimsFrom(r.Context()).DisabledModules)})
 }
 
 // switchModule turns a module of the caller's tenant on or off. Switching off
@@ -40,7 +44,7 @@ func (s *Server) listModules(w http.ResponseWriter, r *http.Request) {
 func (s *Server) switchModule(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "key")
 	module, ok := moduleByKey[key]
-	if !ok {
+	if !ok || s.withheld(key) {
 		fail(w, http.StatusNotFound, "module not found")
 		return
 	}
@@ -56,7 +60,7 @@ func (s *Server) switchModule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	disabled := claimsFrom(r.Context()).DisabledModules
-	active := activeModules(disabled)
+	active := s.activeModules(disabled)
 	var blocking []string
 	if *req.Enabled {
 		for _, req := range module.Requires {
@@ -94,5 +98,5 @@ func (s *Server) switchModule(w http.ResponseWriter, r *http.Request) {
 		action = "enable"
 	}
 	s.audit(r, action, "module", "", nil, map[string]any{"module": key})
-	writeJSON(w, http.StatusOK, map[string]any{"items": moduleStates(next)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.moduleStates(next)})
 }
