@@ -31,6 +31,8 @@ func TestSuggestMappingKnowsGermanHeaderVariants(t *testing.T) {
 		{"employees", []string{"Gesamtlohn €/Std.", "Zulage § 45b"}, map[string]string{"hourlyWage": "Gesamtlohn €/Std.", "allowance45b": "Zulage § 45b"}},
 		{"clients", []string{"Entlastungsbetrag genutzt", "Entlastungsbetrag (€/Monat)"},
 			map[string]string{"reliefInUse": "Entlastungsbetrag genutzt", "reliefAmount": "Entlastungsbetrag (€/Monat)"}},
+		{"clients", []string{"Pflegegrad", "Pflegegrad seit", "Restbudget § 45b"},
+			map[string]string{"careLevel": "Pflegegrad", "careLevelSince": "Pflegegrad seit", "reliefRest2026": "Restbudget § 45b"}},
 		{"clients", []string{"Leistungsart"}, map[string]string{"careServiceType": "Leistungsart"}},
 		{"clients", []string{"Leistung"}, map[string]string{"careServiceType": "Leistung"}},
 		{"clients", []string{"Betreuungsart"}, map[string]string{"careServiceType": "Betreuungsart"}},
