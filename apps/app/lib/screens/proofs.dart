@@ -8,6 +8,7 @@ import '../filter_bar.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'assignment_defaults.dart';
 
 /// Where the service proofs of a month still lack the client's signature, with
 /// the note that the signature is on paper instead.
@@ -27,7 +28,7 @@ class ProofsPage extends StatefulWidget {
 class _ProofsPageState extends State<ProofsPage> {
   late final AppState _app = widget.state ?? appState;
   late DateTime _month = widget.initialMonth ?? _currentMonth();
-  List<CareProof>? _proofs;
+  ProofsToCheck? _proofs;
   Object? _error;
   int _loads = 0;
 
@@ -50,7 +51,7 @@ class _ProofsPageState extends State<ProofsPage> {
       _error = null;
     });
     try {
-      final proofs = await _app.missingSignatures(_month);
+      final proofs = await _app.proofsToCheck(_month);
       if (mounted && load == _loads) setState(() => _proofs = proofs);
     } on ApiError catch (error) {
       if (mounted && load == _loads) setState(() => _error = error);
@@ -85,9 +86,23 @@ class _ProofsPageState extends State<ProofsPage> {
     await _load();
   }
 
+  Future<void> _setAssignmentDefaults() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => AssignmentDefaultsDialog(state: _app, month: _month),
+    );
+    if (saved != true || !mounted) return;
+    showNotice(
+      context,
+      'Voreinstellung der Abtretung gespeichert.',
+      kind: NoticeKind.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final proofs = _proofs;
+    final proofs = _proofs?.open;
+    final withdrawn = _proofs?.assignmentWithdrawn ?? const <CareProof>[];
     return SingleChildScrollView(
       padding: context.pagePadding,
       child: Column(
@@ -96,9 +111,25 @@ class _ProofsPageState extends State<ProofsPage> {
           PageHeader(
             title: 'Unterschriften',
             subtitle: 'Wo im Monat die Unterschrift der Kunden fehlt',
-            actions: [MonthStepper(month: _month, onChanged: _setMonth)],
+            actions: [
+              MonthStepper(month: _month, onChanged: _setMonth),
+              if (_app.can('klienten.bearbeiten'))
+                AppButton.secondary(
+                  label: 'Abtretung voreinstellen',
+                  onPressed: _setAssignmentDefaults,
+                ),
+            ],
           ),
           const SizedBox(height: 18),
+          if (withdrawn.isNotEmpty) ...[
+            WarningNotice(
+              '${withdrawn.map((p) => p.clientName).join(', ')}: Bei der '
+              'Unterschrift nicht gewählt, abgerechnet wird weiter an die '
+              'Pflegekasse. Bitte klären.',
+              title: 'Abtretung Entlastungsleistung (§ 45b) fehlt',
+            ),
+            const SizedBox(height: 18),
+          ],
           if (_error case final error?)
             LoadError(
               title: 'Die Unterschriften konnten nicht geladen werden.',

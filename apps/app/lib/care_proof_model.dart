@@ -21,6 +21,25 @@ enum ProofStatus {
   };
 }
 
+/// The assignments (Abtretungen) a client gives with the signature under a
+/// month, or the preselection for them.
+typedef Assignments = ({bool entlastung, bool verhinderung});
+
+Assignments? _assignmentsOf(dynamic data) => data is! Map
+    ? null
+    : (
+        entlastung: data['entlastung'] == true,
+        verhinderung: data['verhinderung'] == true,
+      );
+
+/// The proofs of a month the office has to look at: those that lack the
+/// signature, and those whose client took the § 45b assignment out although
+/// she is billed to the Pflegekasse.
+typedef ProofsToCheck = ({
+  List<CareProof> open,
+  List<CareProof> assignmentWithdrawn,
+});
+
 /// The service proof (Leistungsnachweis) of one client for one month.
 class CareProof {
   CareProof({
@@ -32,6 +51,7 @@ class CareProof {
     this.unsignedVisitIds = const [],
     this.signedAt,
     this.paperAt,
+    this.assignmentDefaults,
   });
 
   CareProof.fromJson(Json data)
@@ -45,7 +65,8 @@ class CareProof {
       ],
       signedAt = DateTime.tryParse(data['signedAt'] as String? ?? '')
           ?.toLocal(),
-      paperAt = DateTime.tryParse(data['paperAt'] as String? ?? '')?.toLocal();
+      paperAt = DateTime.tryParse(data['paperAt'] as String? ?? '')?.toLocal(),
+      assignmentDefaults = _assignmentsOf(data['assignmentDefaults']);
 
   final String clientId;
   final String clientName;
@@ -63,6 +84,10 @@ class CareProof {
 
   /// When the office noted the signature as present on paper, if it did.
   final DateTime? paperAt;
+
+  /// What is preselected when the client signs the month; null from a server
+  /// that does not take a choice yet.
+  final Assignments? assignmentDefaults;
 
   int get signedVisits => visitCount - unsignedVisitIds.length;
 

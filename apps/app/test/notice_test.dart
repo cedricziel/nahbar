@@ -11,16 +11,19 @@ class _PaperProofs extends AppState {
   bool _onPaper = false;
 
   @override
-  Future<List<CareProof>> missingSignatures(DateTime month) async => [
-    if (!_onPaper)
-      CareProof(
-        clientId: 'c1',
-        clientName: 'Erika Muster',
-        month: month,
-        visitCount: 1,
-        unsignedVisitIds: const ['v1'],
-      ),
-  ];
+  Future<ProofsToCheck> proofsToCheck(DateTime month) async => (
+    assignmentWithdrawn: const <CareProof>[],
+    open: [
+      if (!_onPaper)
+        CareProof(
+          clientId: 'c1',
+          clientName: 'Erika Muster',
+          month: month,
+          visitCount: 1,
+          unsignedVisitIds: const ['v1'],
+        ),
+    ],
+  );
 
   @override
   Future<void> setPaperSignature(

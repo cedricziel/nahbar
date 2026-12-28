@@ -6,7 +6,9 @@ import 'package:nahbar/access.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/care_proof_model.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/screens/proofs.dart';
+import 'package:nahbar/search_select.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/me.dart';
@@ -41,6 +43,9 @@ class _Backend {
   /// The clients whose signature the office noted on paper.
   final noted = <String>{};
 
+  /// The clients who took the § 45b assignment out.
+  var withdrawn = const <Map<String, dynamic>>[];
+
   AppState state() {
     final dio = Dio();
     dio.interceptors.add(
@@ -72,7 +77,36 @@ class _Backend {
                     for (final p in _open)
                       if (!noted.contains(p['clientId'])) p,
                   ],
+                  'assignmentWithdrawn': withdrawn,
                 }),
+              );
+            case 'GET /clients':
+              return handler.resolve(
+                ok({
+                  'items': [
+                    {
+                      'id': 'c1',
+                      'firstName': 'Maria',
+                      'lastName': 'Fischer',
+                      'birthDate': '1940-01-01',
+                    },
+                  ],
+                }),
+              );
+            case 'GET /clients/c1/care-proof':
+              return handler.resolve(
+                ok({
+                  ..._open.first,
+                  'assignmentDefaults': {
+                    'entlastung': true,
+                    'verhinderung': false,
+                  },
+                }),
+              );
+            case 'PUT /clients/c1/assignment-defaults':
+              requests.add(request);
+              return handler.resolve(
+                ok({'entlastung': true, 'verhinderung': true}),
               );
             case 'PUT /clients/c1/care-proof/paper':
               requests.add(request);
@@ -96,11 +130,15 @@ class _Backend {
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
-  Future<_Backend> pump(WidgetTester tester, double width) async {
+  Future<_Backend> pump(
+    WidgetTester tester,
+    double width, {
+    List<Map<String, dynamic>> withdrawn = const [],
+  }) async {
     tester.view.physicalSize = Size(width, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final backend = _Backend();
+    final backend = _Backend()..withdrawn = withdrawn;
     final state = backend.state();
     addTearDown(state.dispose);
     await tester.runAsync(() => state.connect('nicole@matthias.de', 'pw'));
@@ -148,6 +186,50 @@ void main() {
     expect(backend.requests.map((r) => r.method).skip(3), ['DELETE', 'GET']);
     expect(find.text('Maria Fischer'), findsOneWidget);
   });
+
+  for (final width in [320.0, 1280.0]) {
+    // Story: abtretung-bei-unterschrift: Voreinstellung auf der Seite Unterschriften
+    testWidgets('the office presets the assignments at ${width.toInt()} px', (
+      tester,
+    ) async {
+      final backend = await pump(tester, width);
+      await tester.tap(find.text('Abtretung voreinstellen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SearchSelect<Client>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Maria Fischer').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abtretung Verhinderungspflege'));
+      await tester.pump();
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(backend.requests.last.method, 'PUT');
+      expect(backend.requests.last.data, {
+        'verhinderung': true,
+      }, reason: 'an untouched § 45b keeps following the declaration');
+      expect(
+        find.text('Voreinstellung der Abtretung gespeichert.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('names a withdrawn assignment at ${width.toInt()} px', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        width,
+        withdrawn: [
+          {..._open.first, 'clientName': 'Hans Meier'},
+        ],
+      );
+
+      expect(find.textContaining('Hans Meier: Bei der'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('says so when nothing is missing', (tester) async {
     final backend = await pump(tester, 320);
@@ -214,6 +296,20 @@ void main() {
       expect(sent.last.path, '/visits/v1/client-signature');
       expect(sent.last.data, {'signatureData': 'data:image/png;base64,AA=='});
       expect(visit.signature, isTrue);
+    });
+
+    test('the month signature carries the chosen assignments', () async {
+      await api.signCareProof(
+        'c1',
+        DateTime(2026, 11),
+        'data:image/png;base64,AA==',
+        assignments: (entlastung: false, verhinderung: true),
+      );
+
+      expect(sent.last.data['assignments'], {
+        'entlastung': false,
+        'verhinderung': true,
+      });
     });
 
     test('the month signature names the month', () async {
