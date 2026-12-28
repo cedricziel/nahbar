@@ -36,7 +36,15 @@ class NewRoomDialog extends StatefulWidget {
     required this.people,
     required this.roles,
     required this.onCreate,
+    this.initial,
+    this.general = false,
   });
+
+  /// The room as it is, to change it; null creates one.
+  final ChatRoomDraft? initial;
+
+  /// „Allgemein“ keeps its name and stays for everyone.
+  final bool general;
 
   /// Who creates the room.
   final ChatPerson me;
@@ -49,13 +57,18 @@ class NewRoomDialog extends StatefulWidget {
 }
 
 class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
-  final _name = TextEditingController();
-  final _purpose = TextEditingController();
+  late final _name = TextEditingController(text: widget.initial?.name);
+  late final _purpose = TextEditingController(text: widget.initial?.purpose);
 
   /// Unset until chosen, so that no room is open to everyone by accident.
-  ChatMembership? _membership;
-  var _roleKeys = <String>[];
-  var _personIds = <String>[];
+  late ChatMembership? _membership = widget.initial?.membership;
+  late var _roleKeys = [...?widget.initial?.roleKeys];
+  late var _personIds = [
+    for (final id in widget.initial?.personIds ?? const <String>[])
+      if (id != widget.me.id) id,
+  ];
+
+  bool get _editing => widget.initial != null;
 
   @override
   void dispose() {
@@ -68,6 +81,9 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
     for (final person in widget.people)
       if (person.id != widget.me.id) person,
   ];
+
+  /// Those of them who can take part just now.
+  Iterable<ChatPerson> get _active => _others.where((p) => !p.inactive);
 
   bool get _complete =>
       _name.text.trim().isNotEmpty &&
@@ -90,17 +106,17 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
     final (meIncluded, others, later) = switch (membership) {
       ChatMembership.all => (
         true,
-        _others.length,
+        _active.length,
         'Neue Mitarbeitende kommen automatisch dazu.',
       ),
       ChatMembership.roles => (
         _holdsChosenRole(widget.me),
-        _others.where(_holdsChosenRole).length,
+        _active.where(_holdsChosenRole).length,
         'Wer eine dieser Rollen erhält, kommt automatisch dazu.',
       ),
       ChatMembership.people => (
         true,
-        _personIds.length,
+        _active.where((p) => _personIds.contains(p.id)).length,
         'Neue Mitarbeitende kommen hier nicht automatisch dazu.',
       ),
     };
@@ -108,6 +124,23 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
     final people = count == 1 ? '1 Person ist' : '$count Personen sind';
     final me = meIncluded ? 'du eingeschlossen' : 'du nicht eingeschlossen';
     return '$people sofort dabei, $me. $later';
+  }
+
+  /// Opening a room to everyone shows them what was written before.
+  Future<void> _save() async {
+    final before = widget.initial?.membership;
+    if (before != null &&
+        before != ChatMembership.all &&
+        _membership == ChatMembership.all &&
+        !await confirmAction(
+          context,
+          title: 'Raum für alle öffnen?',
+          message: 'Alle Mitarbeitenden sehen dann den bisherigen Verlauf.',
+          confirmLabel: 'Für alle öffnen',
+        )) {
+      return;
+    }
+    if (mounted) await _create();
   }
 
   Future<void> _create() => submit(const {}, () {
@@ -127,12 +160,12 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: 'Neuer Raum',
-    saveLabel: 'Raum anlegen',
+    title: _editing ? 'Raum ändern' : 'Neuer Raum',
+    saveLabel: _editing ? 'Speichern' : 'Raum anlegen',
     saving: saving,
     error: error,
     canSave: _complete,
-    onSave: _create,
+    onSave: _save,
     children: [
       // What is being sent stays as it is until the answer is there.
       ExcludeFocus(
@@ -154,6 +187,7 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
       _name,
       'Name',
       errorText: fieldError('name'),
+      enabled: !widget.general,
       onChanged: (_) => setState(() {}),
     ),
     textField(
@@ -173,7 +207,9 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
               for (final membership in ChatMembership.values)
                 RadioListTile<ChatMembership>(
                   value: membership,
-                  enabled: !saving,
+                  enabled:
+                      !saving &&
+                      (!widget.general || membership == ChatMembership.all),
                   contentPadding: EdgeInsets.zero,
                   title: Text(membership.label),
                 ),
@@ -195,7 +231,11 @@ class _NewRoomDialogState extends State<NewRoomDialog> with SaveFlow {
         // The role tells people of one name apart.
         options: {
           for (final person in _others)
-            person.id: [person.name, ?person.role].join(' · '),
+            person.id: [
+              person.name,
+              ?person.role,
+              if (person.inactive) 'Inaktiv',
+            ].join(' · '),
         },
         selected: _personIds,
         fixed: ['${widget.me.name} (du)'],

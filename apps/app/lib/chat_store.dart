@@ -241,6 +241,41 @@ class ChatStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<ChatCandidates> candidates() => api.candidates();
+
+  /// Creates the room and returns its id once the list holds it.
+  Future<String> createRoom(ChatRoomDraft room) async {
+    final id = await api.createRoom(room);
+    await loadRooms();
+    return id;
+  }
+
+  Future<void> updateRoom(String roomId, ChatRoomDraft room) =>
+      _thenReload(roomId, api.updateRoom(roomId, room));
+
+  Future<void> setSelection(String roomId, List<String> personIds) =>
+      _thenReload(roomId, api.setSelection(roomId, personIds));
+
+  Future<void> takeOver(String roomId) =>
+      _thenReload(roomId, api.takeOver(roomId));
+
+  Future<void> archive(String roomId) =>
+      _thenReload(roomId, api.archive(roomId));
+
+  /// A changed room shows in the list, and its history holds a new note.
+  Future<void> _thenReload(String roomId, Future<void> change) async {
+    await change;
+    for (final conversation in _conversations.values) {
+      if (conversation.key.roomId == roomId) {
+        conversation
+          .._gone = false
+          ..refresh(poll: true).ignore();
+      }
+    }
+    await loadRooms();
+    _schedule();
+  }
+
   /// The visits to offer for linking: last week to four weeks ahead.
   Future<List<ChatVisitView>> linkableVisits() {
     final today = _now();

@@ -119,8 +119,47 @@ class FakeChatApi implements ChatApi {
   Future<void> mute(String roomId, bool muted) async =>
       _call('mute $roomId $muted');
 
+  var memberList = <ChatPerson>[];
+  var offered = const ChatCandidates();
+  final drafts = <ChatRoomDraft>[];
+  List<String>? selection;
+
   @override
-  Future<List<ChatPerson>> members(String roomId) async => const [];
+  Future<List<ChatPerson>> members(String roomId) async {
+    _call('members $roomId');
+    return memberList;
+  }
+
+  @override
+  Future<ChatCandidates> candidates() async {
+    _call('candidates');
+    return offered;
+  }
+
+  @override
+  Future<String> createRoom(ChatRoomDraft room) async {
+    _call('create ${room.name}');
+    drafts.add(room);
+    return 'new';
+  }
+
+  @override
+  Future<void> updateRoom(String roomId, ChatRoomDraft room) async {
+    _call('update $roomId');
+    drafts.add(room);
+  }
+
+  @override
+  Future<void> setSelection(String roomId, List<String> personIds) async {
+    _call('selection $roomId');
+    selection = personIds;
+  }
+
+  @override
+  Future<void> takeOver(String roomId) async => _call('takeover $roomId');
+
+  @override
+  Future<void> archive(String roomId) async => _call('archive $roomId');
 
   @override
   Future<List<ChatVisitView>> visits(DateTime first, DateTime last) async =>

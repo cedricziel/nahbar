@@ -10,12 +10,15 @@ import 'support/me.dart';
 const _at = '2026-12-01T08:00:00Z';
 
 /// Answers like the API, signed in as [role].
-FakeApi _server({String role = 'office', List<Object> visits = const []}) {
-  final sent = <String, Object?>{};
+FakeApi _server({
+  String role = 'office',
+  Map<String, Object?>? sent,
+  List<Object> visits = const [],
+}) {
   return FakeApi((request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
-    sent[key] = request.data;
+    sent?[key] = request.data;
     return switch (key) {
       'POST /auth/login' => {'token': 'token'},
       'GET /me' => {
@@ -172,6 +175,33 @@ void main() {
 
     final client = await _signIn(_server(role: 'kunde'));
     expect(client.chatStore, isNull);
+  });
+
+  test('rooms are written with the fields their membership takes', () async {
+    final sent = <String, Object?>{};
+    final state = await _signIn(_server(sent: sent));
+    final api = state.chatStore!.api;
+
+    await api.updateRoom(
+      'r',
+      const ChatRoomDraft(
+        name: 'Nacht',
+        purpose: 'Übergaben',
+        membership: ChatMembership.roles,
+        roleKeys: ['pdl'],
+      ),
+    );
+    expect(sent['PATCH /chat/rooms/r'], {
+      'name': 'Nacht',
+      'purpose': 'Übergaben',
+      'kind': 'rollen',
+      'roleKeys': ['pdl'],
+    });
+
+    await api.setSelection('r', ['u']);
+    expect(sent['PATCH /chat/rooms/r'], {
+      'userIds': ['u'],
+    });
   });
 
   test('a visit awaiting replanning is not offered to link', () async {
