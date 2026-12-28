@@ -15,6 +15,7 @@ import 'use_cases/form_dialog/form_dialog.dart';
 import 'use_cases/filter_bar/month_stepper.dart';
 import 'use_cases/nahbar_table/nahbar_table.dart';
 import 'use_cases/planning_board/planning_board.dart';
+import 'use_cases/record_tabs/record_tabs.dart';
 import 'use_cases/screens/visit_besonderheiten.dart';
 import 'use_cases/signature_dialog/signature_dialog.dart';
 import 'use_cases/search_select/search_select.dart';
@@ -53,6 +54,7 @@ import 'use_cases/year_planner/year_planner.dart';
 /// The whole tree: one folder per home file of the inventory, one component
 /// per inventory name, one use case per variant and state.
 final List<WidgetbookNode> catalog = [
+  home('record_tabs.dart', [recordTabs()]),
   home('widgets.dart', [
     pageHeader(),
     sectionCard(),
