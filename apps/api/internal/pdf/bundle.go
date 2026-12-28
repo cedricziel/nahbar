@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"runtime"
 
 	"github.com/go-pdf/fpdf"
 	"github.com/go-pdf/fpdf/contrib/gofpdi"
@@ -25,11 +26,12 @@ func Bundle(parts []Part) ([]byte, error) {
 	doc.SetAutoPageBreak(false, 0)
 	doc.SetCreator("Matthias API", true)
 	importer := gofpdi.NewImporter()
+	var sources []*source
 	for i, part := range parts {
 		switch part.ContentType {
 		case "application/pdf":
-			if pages, ok := readablePages(part.Data); ok {
-				appendPDF(doc, importer, part.Data, pages)
+			if sizes, ok := readablePages(part.Data); ok {
+				sources = append(sources, appendPDF(doc, importer, part.Data, sizes)...)
 				continue
 			}
 		case "image/jpeg", "image/png":
@@ -44,32 +46,55 @@ func Bundle(parts []Part) ([]byte, error) {
 	if err := doc.Output(&buf); err != nil {
 		return nil, err
 	}
+	runtime.KeepAlive(sources)
 	return buf.Bytes(), nil
 }
 
-// readablePages parses the whole PDF once on its own, because the importer
-// panics on input it cannot read and would leave the bundle half written.
-func readablePages(data []byte) (pages int, ok bool) {
+// readablePages parses the whole PDF once on its own and returns the boxes of
+// its pages. The importer panics on input it cannot read and would otherwise
+// leave the bundle half written.
+func readablePages(data []byte) (sizes map[int]map[string]map[string]float64, ok bool) {
 	defer func() {
 		if recover() != nil {
-			pages, ok = 0, false
+			sizes, ok = nil, false
 		}
 	}()
 	probe := realgofpdi.NewImporter()
 	var rs io.ReadSeeker = bytes.NewReader(data)
 	probe.SetSourceStream(&rs)
-	pages = probe.GetNumPages()
+	pages := probe.GetNumPages()
 	for p := 1; p <= pages; p++ {
 		probe.ImportPage(p, "/MediaBox")
 	}
-	return pages, pages > 0
+	return probe.GetPageSizes(), pages > 0
 }
 
-func appendPDF(doc *fpdf.Fpdf, importer *gofpdi.Importer, data []byte, pages int) {
-	var rs io.ReadSeeker = bytes.NewReader(data)
-	for p := 1; p <= pages; p++ {
-		tpl := importer.ImportPageFromStream(doc, &rs, p, "/MediaBox")
-		size := importer.GetPageSizes()[p]["/MediaBox"]
+// source is a PDF the importer reads from. The importer remembers a source by
+// the address of its reader, so Bundle keeps every source until it is done: a
+// freed address could be reused and bring up the pages of another document.
+type source struct{ reader io.ReadSeeker }
+
+func appendPDF(doc *fpdf.Fpdf, importer *gofpdi.Importer, data []byte, sizes map[int]map[string]map[string]float64) (sources []*source) {
+	open := func(data []byte) *source {
+		src := &source{bytes.NewReader(data)}
+		sources = append(sources, src)
+		return src
+	}
+	original := open(data)
+	first := sizes[1]["/MediaBox"]
+	resized := map[[2]float64]*source{{first["w"], first["h"]}: original}
+	for p := 1; p <= len(sizes); p++ {
+		size := sizes[p]["/MediaBox"]
+		format := [2]float64{size["w"], size["h"]}
+		from, ok := resized[format]
+		if !ok {
+			from = original
+			if copied, ok := withPageBox(data, first, size); ok {
+				from = open(copied)
+			}
+			resized[format] = from
+		}
+		tpl := importer.ImportPageFromStream(doc, &from.reader, p, "/MediaBox")
 		w, h := size["w"]*25.4/72, size["h"]*25.4/72
 		orientation := "P"
 		if w > h {
@@ -78,6 +103,24 @@ func appendPDF(doc *fpdf.Fpdf, importer *gofpdi.Importer, data []byte, pages int
 		doc.AddPageFormat(orientation, fpdf.SizeType{Wd: min(w, h), Ht: max(w, h)})
 		importer.UseImportedTemplate(doc, tpl, 0, 0, w, h)
 	}
+	return sources
+}
+
+// withPageBox gives every page of the PDF that has the box from the box to
+// instead. The importer cuts all pages to the box of the first one, so a page
+// of another format is read from such a copy. It only knows the way our own
+// PDFs write a box and reports false when there is nothing to replace.
+func withPageBox(data []byte, from, to map[string]float64) ([]byte, bool) {
+	box := func(size map[string]float64) []byte {
+		return fmt.Appendf(nil, "/MediaBox [0 0 %.2f %.2f]", size["w"], size["h"])
+	}
+	old, wanted := box(from), box(to)
+	// The PDF finds its objects by offset, so the length must stay.
+	if len(wanted) > len(old) || !bytes.Contains(data, old) {
+		return nil, false
+	}
+	wanted = append(wanted, bytes.Repeat([]byte(" "), len(old)-len(wanted))...)
+	return bytes.ReplaceAll(data, old, wanted), true
 }
 
 func readableImage(part Part) (string, bool) {

@@ -1872,7 +1872,7 @@ class AppState extends ChangeNotifier implements ImportService {
     return correctVisitTimes(demo, start: start, end: end, reason: reason);
   }
 
-  Future<List<BillingRunGroup>> billingRunPreview(DateTime month) =>
+  Future<BillingRunPreview> billingRunPreview(DateTime month) =>
       _api.billingRunPreview(month);
 
   /// Whether the session may generate and issue a month's invoices at once.
@@ -1903,6 +1903,14 @@ class AppState extends ChangeNotifier implements ImportService {
       'payer': payerKey,
       'format': zip ? 'zip' : 'pdf',
     },
+    receiveTimeout: slowRequest,
+  );
+
+  /// Saves the digitally signed service proofs of [month] across all payers
+  /// as one PDF.
+  Future<void> downloadSignedProofs(DateTime month) => download(
+    '/invoices/billing-run/proofs.pdf',
+    query: {'month': apiMonth(month)},
     receiveTimeout: slowRequest,
   );
 

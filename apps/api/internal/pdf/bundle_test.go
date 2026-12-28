@@ -1,11 +1,16 @@
 package pdf
 
 import (
+	"bytes"
+	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"testing"
 
 	"matthias/api/internal/pdf/pdftest"
+
+	"github.com/go-pdf/fpdf"
 )
 
 var pageObject = regexp.MustCompile(`/Type\s*/Page[^s]`)
@@ -41,6 +46,49 @@ func TestBundleKeepsEveryPageInOrder(t *testing.T) {
 	for _, s := range []string{"RE-2030-0007", "Leistungsnachweis", "Maria Fischer"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("bundle text lacks %q", s)
+		}
+	}
+}
+
+// A proof has a landscape and a portrait page; each keeps its own format, and
+// each document its own text however many there are.
+func TestBundleKeepsMixedPageFormats(t *testing.T) {
+	mixed := func(name string) []byte {
+		doc := fpdf.New("P", "mm", "A4", "")
+		doc.AddUTF8FontFromBytes(fontFamily, "", fontRegular)
+		doc.SetFont(fontFamily, "", 12)
+		for _, orientation := range []string{"L", "P"} {
+			doc.AddPageFormat(orientation, fpdf.SizeType{Wd: 210, Ht: 297})
+			doc.Text(20, 15, name+" "+orientation)
+		}
+		var buf bytes.Buffer
+		if err := doc.Output(&buf); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	var parts []Part
+	var want []pdftest.Item
+	for i := range 30 {
+		data := mixed(fmt.Sprintf("Person %d", i))
+		parts = append(parts, Part{Title: "Leistungsnachweis", ContentType: "application/pdf", Data: data})
+		for _, item := range pdftest.Placed(data) {
+			item.Page += 2 * i
+			want = append(want, item)
+		}
+	}
+	out, err := Bundle(parts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := pdftest.Placed(out)
+	if len(got) != len(want) {
+		t.Fatalf("bundle shows %d texts, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i].Text != want[i].Text || got[i].Page != want[i].Page ||
+			math.Abs(got[i].X-want[i].X) > 0.1 || math.Abs(got[i].Y-want[i].Y) > 0.1 {
+			t.Fatalf("text %d is %+v, want %+v", i, got[i], want[i])
 		}
 	}
 }

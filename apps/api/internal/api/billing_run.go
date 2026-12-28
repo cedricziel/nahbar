@@ -286,7 +286,12 @@ func (s *Server) billingRunPreview(w http.ResponseWriter, r *http.Request) {
 	if g, ok := byKey[privatePayer]; ok {
 		groups = append(groups, g)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"month": m.Key, "groups": groups})
+	_, proofs, err := e.signedProofs(localDay(m.Start))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load service proofs")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"month": m.Key, "groups": groups, "proofs": proofs})
 }
 
 type payerInfo struct{ Name, Type string }

@@ -1397,15 +1397,13 @@ class ApiClient {
     ),
   );
 
-  Future<List<BillingRunGroup>> billingRunPreview(DateTime month) async => [
-    for (final g in jsonRows(
-      (await _request(
-        '/invoices/billing-run',
-        query: {'month': apiMonth(month)},
-      ))['groups'],
-    ))
-      BillingRunGroup.fromJson(g),
-  ];
+  Future<BillingRunPreview> billingRunPreview(DateTime month) async =>
+      BillingRunPreview.fromJson(
+        await _request(
+          '/invoices/billing-run',
+          query: {'month': apiMonth(month)},
+        ),
+      );
 
   /// Generates and issues the clients' invoices of [month]; a run over many
   /// clients takes longer than an ordinary request.

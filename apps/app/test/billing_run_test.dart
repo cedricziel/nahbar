@@ -15,6 +15,7 @@ import 'support/me.dart';
 
 const _preview = {
   'month': '2026-11',
+  'proofs': {'signed': 10, 'unsigned': 2},
   'groups': [
     {
       'payerKey': 'aok',
@@ -62,12 +63,15 @@ const _preview = {
 };
 
 class _Backend {
-  _Backend({this.permissions});
+  _Backend({this.permissions, this.preview = _preview});
+
+  final Map<String, dynamic> preview;
 
   /// Overrides the office permissions of `/me`.
   final List<String>? permissions;
   final runs = <Object?>[];
   final bundles = <Map<String, dynamic>>[];
+  final proofs = <Map<String, dynamic>>[];
   final saved = <Download>[];
 
   AppState state() {
@@ -99,7 +103,7 @@ class _Backend {
                 }),
               );
             case 'GET /invoices/billing-run':
-              return handler.resolve(ok(_preview));
+              return handler.resolve(ok(preview));
             case 'POST /invoices/billing-run':
               runs.add(request.data);
               return handler.resolve(
@@ -124,6 +128,16 @@ class _Backend {
                       'reason': 'unsigned_visits',
                       'message': '1 Einsatz ohne Unterschrift.',
                     },
+                  ],
+                }),
+              );
+            case 'GET /invoices/billing-run/proofs.pdf':
+              proofs.add(request.queryParameters);
+              return handler.resolve(
+                ok(Uint8List.fromList([37, 80, 68, 70]), {
+                  'content-type': ['application/pdf'],
+                  'content-disposition': [
+                    'attachment; filename="Leistungsnachweise_2026-11.pdf"',
                   ],
                 }),
               );
@@ -219,6 +233,91 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  const signedProofs = 'Unterschriebene Leistungsnachweise (PDF)';
+
+  for (final width in [320.0, 1280.0]) {
+    // Story: monatsabrechnung: Sammel-PDF im Abrechnungslauf
+    testWidgets('names who did not sign digitally before saving the signed '
+        'proofs at ${width.toInt()} px', (tester) async {
+      final backend = _Backend();
+      await pump(tester, backend, width);
+
+      expect(find.text('10 Kunden mit digitaler Unterschrift'), findsOne);
+      expect(
+        find.text('2 Kunden ohne digitale Unterschrift fehlen im PDF'),
+        findsOne,
+      );
+      await tester.ensureVisible(find.text(signedProofs));
+      await tester.tap(find.text(signedProofs));
+      await tester.pumpAndSettle();
+
+      expect(backend.proofs, [
+        {'month': '2026-11'},
+      ]);
+      expect(backend.saved.single.name, 'Leistungsnachweise_2026-11.pdf');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a month without open invoices still offers the signed proofs', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      _Backend(
+        preview: {
+          'month': '2026-11',
+          'groups': [],
+          'proofs': {'signed': 1, 'unsigned': 0},
+        },
+      ),
+      1280,
+    );
+
+    expect(find.text('Nichts offen'), findsOne);
+    expect(find.text('1 Kunde mit digitaler Unterschrift'), findsOne);
+    expect(find.textContaining('ohne digitale Unterschrift'), findsNothing);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text(signedProofs),
+              matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('without a signed proof there is nothing to download', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      _Backend(
+        preview: {
+          'month': '2026-11',
+          'groups': [],
+          'proofs': {'signed': 0, 'unsigned': 3},
+        },
+      ),
+      1280,
+    );
+
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(
+              of: find.text(signedProofs),
+              matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
 
   testWidgets('a blocked client can be added to the run', (tester) async {
     final backend = _Backend();

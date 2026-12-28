@@ -79,6 +79,7 @@ var userMessages = map[string]userMessage{
 	"client has assignment billing but no payer":                            {"", "Für die Abrechnung per Abtretung fehlt beim Kunden die Pflegekasse."},
 	"clientIds must list up to 500 clients":                                 {"", "Bitte zwischen einem und 500 Kunden für die Abrechnung auswählen."},
 	"format must be pdf or zip":                                             {"", "Bitte PDF oder ZIP als Format wählen."},
+	"no signed service proofs in this month":                                {"", "In diesem Monat gibt es keinen digital unterschriebenen Leistungsnachweis."},
 	"no issued invoices for this payer and month":                           {"", "Für diesen Kostenträger gibt es in diesem Monat keine ausgestellten Rechnungen."},
 	"payer must be a payer id or private":                                   {"", "Bitte einen Kostenträger oder die Selbstzahler auswählen."},
 	"clientId is required":                                                  {"", "Bitte einen Kunden auswählen."},
