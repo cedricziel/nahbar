@@ -85,3 +85,4 @@ Der Katalogdialog SHALL die Abrechnungsart und, bei Leistungen nach Zeit, eine A
 
 - **WHEN** Nicole das PDF einer Rechnung mit vier Anfahrtspauschalen zu 5,00 € öffnet
 - **THEN** steht dort „Anfahrtspauschale“, „4 Einsätze“, „5,00 €“ und „20,00 €“, und keine Stundenangabe für diese Position
+
