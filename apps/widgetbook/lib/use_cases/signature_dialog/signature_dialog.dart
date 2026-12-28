@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nahbar/assignment_choice.dart';
-import 'package:nahbar/care_proof_model.dart';
 import 'package:nahbar/signature_dialog.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -15,20 +13,6 @@ WidgetbookComponent showSignatureDialogComponent() =>
         'Leer',
         (_) => capped(
           const SignatureDialog(title: _title, message: _message),
-          maxWidth: 520,
-        ),
-      ),
-      useCase(
-        'mit Auswahl',
-        (_) => capped(
-          Interactive<Assignments>(
-            initial: (entlastung: true, verhinderung: false),
-            builder: (_, value, set) => SignatureDialog(
-              title: _title,
-              message: _message,
-              choice: AssignmentChoice(initial: value, onChanged: set),
-            ),
-          ),
           maxWidth: 520,
         ),
       ),

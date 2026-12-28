@@ -206,6 +206,8 @@ class _ClientDialogState extends State<ClientDialog>
   late final intake = IntakeDraft(widget.existing?.intake);
   late final careDemand = CareDemandDraft(widget.existing?.careDemand);
   late String reliefKey = widget.existing?.reliefKey ?? 'unknown';
+  late bool verhinderungInUse = widget.existing?.verhinderungInUse ?? false;
+  late bool umwandlungInUse = widget.existing?.umwandlungInUse ?? false;
   late DateTime? birthDate = widget.existing?.birthDate;
   late int careLevel = widget.existing?.careLevel ?? 2;
   late String status = widget.existing?.status ?? 'active';
@@ -331,6 +333,8 @@ class _ClientDialogState extends State<ClientDialog>
         'false' => false,
         _ => null,
       },
+      verhinderungInUse: verhinderungInUse,
+      umwandlungInUse: umwandlungInUse,
       usedCents: widget.existing?.usedCents ?? 0,
       status: status,
       plannedHours: widget.existing?.plannedHours ?? 0,
@@ -508,6 +512,20 @@ class _ClientDialogState extends State<ClientDialog>
           },
           errorText: fieldError('reliefInUse'),
           onChanged: (v) => setState(() => reliefKey = v ?? reliefKey),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Verhinderungspflege genutzt'),
+          value: verhinderungInUse,
+          onChanged: (v) => setState(() => verhinderungInUse = v ?? false),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Umwandlungsanspruch genutzt'),
+          value: umwandlungInUse,
+          onChanged: (v) => setState(() => umwandlungInUse = v ?? false),
         ),
         dropdownField<String>(
           label: 'Status',

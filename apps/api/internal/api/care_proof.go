@@ -44,12 +44,6 @@ type CareProof struct {
 	SignedAt       *time.Time      `json:"signedAt,omitempty"`
 	PaperAt        *time.Time      `json:"paperAt,omitempty"`
 	LockedAt       *time.Time      `json:"lockedAt,omitempty"`
-	// Assignments is what the client chose with the month's signature, absent
-	// when she was not asked; AssignmentDefaults preselects the next choice.
-	Assignments        *Assignments `json:"assignments,omitempty"`
-	AssignmentDefaults Assignments  `json:"assignmentDefaults"`
-	// billedToPayer says that the client's invoices go to her Kostenträger.
-	billedToPayer bool
 	// outages of the visit count: an outage has no visit to sign, so only the
 	// month's signature or the paper note covers it.
 	outages int
@@ -65,12 +59,6 @@ func (p CareProof) derivedStatus() string {
 		return proofSigned
 	}
 	return proofOpen
-}
-
-// assignmentWithdrawn says that the client took the § 45b assignment out while
-// her invoices still go to the Kostenträger.
-func (p CareProof) assignmentWithdrawn() bool {
-	return p.billedToPayer && p.Assignments != nil && !p.Assignments.Entlastung
 }
 
 // parseProofMonth reads YYYY-MM as the first day of that month in local time,
@@ -108,9 +96,7 @@ func (e actionEnv) careProofs(month time.Time, clientID, scopePermission string)
 	rows, err := e.Q.Query(e.Ctx, `
 		SELECT c.id::text, c.first_name || ' ' || c.last_name,
 		       COALESCE(m.counted, 0), COALESCE(m.outages, 0), COALESCE(m.unsigned, '[]'),
-		       p.signed_at, p.paper_at, p.locked_at,
-		       p.assignment_entlastung, p.assignment_verhinderung, c.billing_mode='assignment',
-		       `+assignmentDefaults+`
+		       p.signed_at, p.paper_at, p.locked_at
 		FROM clients c `+join+` (
 			SELECT v.client_id,
 			       count(*) FILTER (WHERE v.status='completed' OR (`+outageVisit+`))::int AS counted,
@@ -132,12 +118,9 @@ func (e actionEnv) careProofs(month time.Time, clientID, scopePermission string)
 	for rows.Next() {
 		p := CareProof{Month: month.Format("2006-01")}
 		var unsigned string
-		var entlastung, verhinderung *bool
-		if err := rows.Scan(&p.ClientID, &p.ClientName, &p.VisitCount, &p.outages, &unsigned, &p.SignedAt, &p.PaperAt, &p.LockedAt,
-			&entlastung, &verhinderung, &p.billedToPayer, &p.AssignmentDefaults.Entlastung, &p.AssignmentDefaults.Verhinderung); err != nil {
+		if err := rows.Scan(&p.ClientID, &p.ClientName, &p.VisitCount, &p.outages, &unsigned, &p.SignedAt, &p.PaperAt, &p.LockedAt); err != nil {
 			return nil, err
 		}
-		p.Assignments = chosenAssignments(entlastung, verhinderung)
 		if err := json.Unmarshal([]byte(unsigned), &p.UnsignedVisits); err != nil {
 			return nil, err
 		}
@@ -209,8 +192,7 @@ func (s *Server) getCareProof(w http.ResponseWriter, r *http.Request) {
 }
 
 // listCareProofs shows where signatures are missing in a month: the clients
-// in the caller's scope whose proof is still open. It also names those who took
-// the § 45b assignment out although they are billed to the Kostenträger.
+// in the caller's scope whose proof is still open.
 func (s *Server) listCareProofs(w http.ResponseWriter, r *http.Request) {
 	month, ok := parseProofMonth(r.URL.Query().Get("month"))
 	if !ok {
@@ -223,17 +205,12 @@ func (s *Server) listCareProofs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]CareProof, 0, len(proofs))
-	withdrawn := []CareProof{}
 	for _, p := range proofs {
-		if p.assignmentWithdrawn() {
-			withdrawn = append(withdrawn, p)
-		}
 		if p.Status == proofOpen && p.VisitCount > 0 {
 			items = append(items, p)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"month": month.Format("2006-01"), "items": items, "total": len(items),
-		"assignmentWithdrawn": withdrawn})
+	writeJSON(w, http.StatusOK, map[string]any{"month": month.Format("2006-01"), "items": items, "total": len(items)})
 }
 
 type signRequest struct {
@@ -243,8 +220,8 @@ type signRequest struct {
 type signMonthRequest struct {
 	Month         string `json:"month"`
 	SignatureData string `json:"signatureData"`
-	// Assignments is missing from app versions that do not ask for it.
-	Assignments *assignmentsRequest `json:"assignments"`
+	// Assignments is a choice older app versions still send; it is ignored.
+	Assignments json.RawMessage `json:"assignments"`
 }
 
 func (s *Server) signVisitAsClient(w http.ResponseWriter, r *http.Request) {
@@ -379,13 +356,6 @@ func (e actionEnv) signCareProof(clientID string, req signMonthRequest) (CarePro
 	if refusal != nil {
 		return CareProof{}, refusal
 	}
-	var choice assignmentsRequest
-	if req.Assignments != nil {
-		choice = *req.Assignments
-		if choice.Entlastung == nil || choice.Verhinderung == nil {
-			return CareProof{}, refuse(http.StatusBadRequest, "invalid payload")
-		}
-	}
 	proof, _, err := e.careProof(clientID, month, "")
 	if err != nil {
 		return CareProof{}, refuse(http.StatusInternalServerError, "could not load service proof")
@@ -396,23 +366,25 @@ func (e actionEnv) signCareProof(clientID string, req signMonthRequest) (CarePro
 	case proof.VisitCount == 0:
 		return CareProof{}, refuse(http.StatusConflict, "no completed visits in this month")
 	}
+	lines, err := e.assignmentLines([]string{clientID}, month)
+	if err != nil {
+		return CareProof{}, refuse(http.StatusInternalServerError, "could not load assignment declarations")
+	}
 	var id string
 	err = e.Q.QueryRow(e.Ctx, `
-		INSERT INTO care_proofs (tenant_id, client_id, month, signed_at, signature_data, assignment_entlastung, assignment_verhinderung)
-		VALUES ($1,$2,$3::date,now(),$4,$5,$6)
+		INSERT INTO care_proofs (tenant_id, client_id, month, signed_at, signature_data, assignment_lines)
+		VALUES ($1,$2,$3::date,now(),$4,$5)
 		ON CONFLICT (tenant_id, client_id, month) DO UPDATE SET signed_at=now(), signature_data=$4,
-			assignment_entlastung=$5, assignment_verhinderung=$6
+			assignment_lines=$5, assignment_entlastung=NULL, assignment_verhinderung=NULL
 		WHERE care_proofs.locked_at IS NULL
-		RETURNING id::text`, c.TenantID, clientID, month.Format(dayLayout), signature,
-		choice.Entlastung, choice.Verhinderung).Scan(&id)
+		RETURNING id::text`, c.TenantID, clientID, month.Format(dayLayout), signature, lines[clientID]).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CareProof{}, refuse(http.StatusConflict, "month is locked")
 	}
 	if err != nil {
 		return CareProof{}, refuse(http.StatusInternalServerError, "could not save the signature")
 	}
-	e.audit("sign_month", "care_proof", id, nil, map[string]any{"clientId": clientID, "month": req.Month,
-		"assignments": req.Assignments})
+	e.audit("sign_month", "care_proof", id, nil, map[string]any{"clientId": clientID, "month": req.Month})
 	return e.reloadProof(clientID, month)
 }
 
@@ -601,7 +573,6 @@ func (s *Server) releaseMonth(w http.ResponseWriter, r *http.Request) {
 // caller's scope, or refuses and names what is open. Checking and locking share
 // one transaction, serialised per tenant and month.
 func (e actionEnv) releaseMonth(monthKey string) (map[string]any, *actionError) {
-	c := e.Claims
 	month, ok := parseProofMonth(monthKey)
 	if !ok {
 		return nil, refuse(http.StatusBadRequest, "month must be YYYY-MM")
@@ -632,12 +603,7 @@ func (e actionEnv) releaseMonth(monthKey string) (map[string]any, *actionError) 
 		return nil, refuse(http.StatusInternalServerError, "could not load visits")
 	}
 	if len(toLock) > 0 {
-		if _, err := e.Q.Exec(e.Ctx, `
-			INSERT INTO care_proofs (tenant_id, client_id, month, locked_at, locked_by)
-			SELECT $1, id, $3::date, now(), $4 FROM unnest($2::text[]::uuid[]) id
-			ON CONFLICT (tenant_id, client_id, month) DO UPDATE SET locked_at=now(), locked_by=$4
-			WHERE care_proofs.locked_at IS NULL`,
-			c.TenantID, toLock, month.Format(dayLayout), c.UserID); err != nil {
+		if err := e.lockMonth(toLock, month); err != nil {
 			return nil, refuse(http.StatusInternalServerError, "could not lock the month")
 		}
 	}

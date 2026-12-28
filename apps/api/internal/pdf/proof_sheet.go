@@ -307,9 +307,13 @@ func drawProofSheet(doc *fpdf.Fpdf, p Provider, proof ServiceProof, sh proofShee
 	if perService := billedPerService(all); perService != "" {
 		notes = append([]string{perService}, notes...)
 	}
-	for i, note := range notes {
-		doc.SetXY(sheetMargin, base+6+float64(i)*4.2)
-		doc.CellFormat(120, 4, note, "", 0, "L", false, 0, "")
+	y = base + 6
+	for _, note := range notes {
+		for _, line := range doc.SplitText(note, 297-2*sheetMargin) {
+			doc.SetXY(sheetMargin, y)
+			doc.CellFormat(297-2*sheetMargin, 4, line, "", 0, "L", false, 0, "")
+			y += 4.2
+		}
 	}
 }
 
@@ -339,12 +343,6 @@ const (
 	contractEntlastung   = "§ 45b SGB XI"
 	contractVerhinderung = "Verhinderungspflege § 39 SGB XI"
 	contractPrivate      = "Privat"
-)
-
-// How the proof names the assignments a client chooses with the month's signature.
-const (
-	AssignmentEntlastung   = "Entlastungsbetrag (§ 45b SGB XI)"
-	AssignmentVerhinderung = "Verhinderungspflege (§ 39 SGB XI)"
 )
 
 // ContractBasis names the Vertragsgrundlage of a document: "Privat" when the
@@ -436,8 +434,8 @@ func agreementNotes(proof ServiceProof) []string {
 }
 
 // releaseNotes are the lines under the grid: the add-on agreements, then how
-// the month was released: the client's signatures, the month's signature with
-// the assignments chosen with it, the paper note.
+// the month was released: the client's signatures, the month's signature,
+// the paper note, and last the assignments.
 func releaseNotes(proof ServiceProof) []string {
 	notes := agreementNotes(proof)
 	signed, counted := 0, 0
@@ -456,13 +454,10 @@ func releaseNotes(proof ServiceProof) []string {
 	if !proof.MonthSignedOn.IsZero() {
 		notes = append(notes, "Monatsunterschrift vom "+proof.MonthSignedOn.Format("02.01.2006"))
 	}
-	if len(proof.Assignments) > 0 {
-		notes = append(notes, "Abtretung: "+strings.Join(proof.Assignments, ", "))
-	}
 	if !proof.PaperNoteOn.IsZero() {
 		notes = append(notes, "Unterschrift auf Papier vermerkt am "+proof.PaperNoteOn.Format("02.01.2006"))
 	}
-	return notes
+	return append(notes, proof.Assignments...)
 }
 
 // day is the calendar day of the visit, read from its Date.

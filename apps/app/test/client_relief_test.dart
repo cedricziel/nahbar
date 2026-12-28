@@ -163,4 +163,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(current().reliefInUse, isFalse);
   });
+
+  for (final width in [320.0, 1280.0]) {
+    // Story: budgetkaskade: Genutzte Budgets im Kundenformular
+    testWidgets('${width.toInt()} px: the dialog saves the other budgets in '
+        'use', (tester) async {
+      final id = appState.clients.first.id;
+      Client current() => appState.clients.firstWhere((c) => c.id == id);
+      Future<void> open() => pumpHost(
+        tester,
+        (context) => showClientDialog(context, existing: current()),
+        size: Size(width, 900),
+      );
+      Finder box(String label) => find.widgetWithText(CheckboxListTile, label);
+      bool? checked(String label) =>
+          tester.widget<CheckboxListTile>(box(label)).value;
+
+      await open();
+      await tester.ensureVisible(box('Verhinderungspflege genutzt'));
+      await tester.tap(box('Verhinderungspflege genutzt'));
+      await tester.pump();
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      expect(clientToJson(current())['verhinderungInUse'], isTrue);
+      expect(clientToJson(current())['umwandlungInUse'], isFalse);
+
+      await open();
+      expect(checked('Verhinderungspflege genutzt'), isTrue);
+      expect(checked('Umwandlungsanspruch genutzt'), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

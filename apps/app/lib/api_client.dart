@@ -1281,48 +1281,21 @@ class ApiClient {
   Future<CareProof> signCareProof(
     String clientId,
     DateTime month,
-    String signatureData, {
-    Assignments? assignments,
-  }) async => CareProof.fromJson(
+    String signatureData,
+  ) async => CareProof.fromJson(
     await _request(
       '/clients/$clientId/care-proof/signature',
-      data: {
-        'month': apiMonth(month),
-        'signatureData': signatureData,
-        if (assignments != null)
-          'assignments': {
-            'entlastung': assignments.entlastung,
-            'verhinderung': assignments.verhinderung,
-          },
-      },
+      data: {'month': apiMonth(month), 'signatureData': signatureData},
     ),
   );
 
-  /// Sets which assignments are preselected when the client signs a month; an
-  /// omitted one stays as it is.
-  Future<void> setAssignmentDefaults(
-    String clientId, {
-    bool? entlastung,
-    bool? verhinderung,
-  }) => _request(
-    '/clients/$clientId/assignment-defaults',
-    method: 'PUT',
-    data: {'entlastung': ?entlastung, 'verhinderung': ?verhinderung},
-  );
-
-  /// The service proofs of [month] the office has to look at.
-  Future<ProofsToCheck> proofsToCheck(DateTime month) async {
+  /// The service proofs of [month] that lack the signature.
+  Future<List<CareProof>> openProofs(DateTime month) async {
     final data = await _request(
       '/care-proofs',
       query: {'month': apiMonth(month)},
     );
-    List<CareProof> proofs(String key) => [
-      for (final p in jsonRows(data[key])) CareProof.fromJson(p),
-    ];
-    return (
-      open: proofs('items'),
-      assignmentWithdrawn: proofs('assignmentWithdrawn'),
-    );
+    return [for (final p in jsonRows(data['items'])) CareProof.fromJson(p)];
   }
 
   /// Notes, or with [paper] false withdraws the note, that the client's

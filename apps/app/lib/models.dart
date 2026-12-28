@@ -178,6 +178,8 @@ class Client {
     this.careDemand,
     this.careSlots = const [],
     this.reliefInUse,
+    this.verhinderungInUse = false,
+    this.umwandlungInUse = false,
     this.reliefEntitlementCents,
     this.intake = const ClientIntake(),
     this.hasPhoto = false,
@@ -222,6 +224,8 @@ class Client {
   /// Whether the client uses the Entlastungsbetrag for this service; null
   /// while it is not recorded.
   final bool? reliefInUse;
+  final bool verhinderungInUse;
+  final bool umwandlungInUse;
 
   /// The monthly Entlastungsbetrag the API reports; null in the offline demo.
   final int? reliefEntitlementCents;
@@ -366,6 +370,8 @@ class Client {
     careDemand: careDemand,
     careSlots: careSlots,
     reliefInUse: reliefInUse,
+    verhinderungInUse: verhinderungInUse,
+    umwandlungInUse: umwandlungInUse,
     reliefEntitlementCents: reliefEntitlementCents,
     intake: intake,
     hasPhoto: hasPhoto,
