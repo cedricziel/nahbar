@@ -269,6 +269,17 @@ void main() {
     expect(find.byKey(const Key('absent-today')), findsNothing);
   });
 
+  // Story: kundenakte: Budget-Warnungen am Ende des Dashboards
+  testWidgets('the budget warnings come last', (tester) async {
+    final env = (await tester.runAsync(_connect))!;
+    await _pump(tester, env.state, 1280);
+
+    final warnings = tester.getTopLeft(find.text('Budget-Warnungen').last).dy;
+    for (final title in ['Auslastung im Team', 'Heute im Einsatz']) {
+      expect(warnings, greaterThan(tester.getTopLeft(find.text(title)).dy));
+    }
+  });
+
   group('a tenant without data', () {
     // Story: reporting: Keine Daten
     for (final width in [320.0, 1280.0]) {

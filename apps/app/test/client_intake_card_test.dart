@@ -38,7 +38,8 @@ Future<void> _openPage(WidgetTester tester, double width) async {
       home: Scaffold(
         body: ListenableBuilder(
           listenable: appState,
-          builder: (_, _) => ClientDetailPage(clientId: 'c-meier'),
+          builder: (_, _) =>
+              ClientDetailPage(clientId: 'c-meier', tab: 'stammdaten'),
         ),
       ),
     ),

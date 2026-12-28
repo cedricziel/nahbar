@@ -181,8 +181,10 @@ GoRouter createRouter(String initialLocation) => GoRouter(
         ),
         GoRoute(
           path: '/clients/:id',
-          builder: (_, state) =>
-              ClientDetailPage(clientId: state.pathParameters['id']!),
+          builder: (_, state) => ClientDetailPage(
+            clientId: state.pathParameters['id']!,
+            tab: state.uri.queryParameters['tab'],
+          ),
         ),
         GoRoute(path: '/employees', builder: (_, _) => const EmployeesPage()),
         GoRoute(

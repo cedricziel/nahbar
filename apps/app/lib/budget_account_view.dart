@@ -128,3 +128,22 @@ class _Line extends StatelessWidget {
     ),
   );
 }
+
+/// One line on a client's budget, a warning from 80 % on; for places where the
+/// client is chosen or glanced at.
+class ClientBudgetHint extends StatelessWidget {
+  const ClientBudgetHint(this.client, {super.key});
+  final Client client;
+
+  @override
+  Widget build(BuildContext context) {
+    final available = client.account.availableCents;
+    final text =
+        'Budget ${client.account.year}: '
+        '${euro(available < 0 ? 0 : available, precise: true)} verfügbar, '
+        '${client.budgetPercent.toStringAsFixed(0)} % verbraucht';
+    return client.budgetPercent >= 80
+        ? WarningNotice(text, icon: Icons.account_balance_wallet_outlined)
+        : Text(text, style: context.smallText);
+  }
+}

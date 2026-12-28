@@ -408,7 +408,9 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: buildNahbarTheme(),
-            home: const Scaffold(body: ClientDetailPage(clientId: 'c1')),
+            home: const Scaffold(
+              body: ClientDetailPage(clientId: 'c1', tab: 'budgets'),
+            ),
           ),
         );
         await tester.pumpAndSettle();

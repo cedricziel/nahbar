@@ -943,10 +943,14 @@ class ApiClient {
   Future<List<Visit>> visits() => _list('/visits', visitFromJson);
 
   /// Visits planned from [first] to [last], both calendar days inclusive.
-  Future<List<Visit>> visitsBetween(DateTime first, DateTime last) => _list(
+  Future<List<Visit>> visitsBetween(
+    DateTime first,
+    DateTime last, {
+    String? clientId,
+  }) => _list(
     '/visits',
     visitFromJson,
-    query: {'from': apiDate(first), 'to': apiDate(last)},
+    query: {'from': apiDate(first), 'to': apiDate(last), 'clientId': ?clientId},
   );
   Future<List<Trip>> trips() => _list('/trips', tripFromJson);
   Future<({List<MileageRate> items, int current})> mileageRates() async {

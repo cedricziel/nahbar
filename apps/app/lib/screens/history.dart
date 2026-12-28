@@ -6,8 +6,24 @@ import '../app_state.dart';
 import '../buttons.dart';
 import '../changes_model.dart';
 import '../models.dart';
+import '../record_tabs.dart';
 import '../theme.dart';
 import '../widgets.dart';
+
+/// The "Verlauf" tab of a record, for [RecordTabs].
+RecordTab historyTab(
+  BuildContext context, {
+  required String entity,
+  required String entityId,
+  AppState? state,
+}) => RecordTab(
+  id: 'verlauf',
+  label: 'Verlauf',
+  child: SingleChildScrollView(
+    padding: context.pagePadding,
+    child: EntityHistoryView(entity: entity, entityId: entityId, state: state),
+  ),
+);
 
 /// Adds the "Verlauf" tab to a record's detail page for office and pdl. Other
 /// roles get [overview] alone, because the API refuses them the history.
@@ -30,46 +46,13 @@ class HistoryTabs extends StatelessWidget {
   final AppState? state;
 
   @override
-  Widget build(BuildContext context) {
-    if (!(state ?? appState).canViewChangeLog) return overview;
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          Container(
-            color: context.colors.surface,
-            child: TabBar(
-              labelColor: context.colors.teal,
-              unselectedLabelColor: context.colors.muted,
-              indicatorColor: context.colors.teal,
-              dividerColor: context.colors.border,
-              tabs: [
-                Tab(text: 'Übersicht'),
-                Tab(text: 'Verlauf'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              // Swiping would fight the horizontal scrolling of wide tables.
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                overview,
-                SingleChildScrollView(
-                  padding: context.pagePadding,
-                  child: EntityHistoryView(
-                    entity: entity,
-                    entityId: entityId,
-                    state: state,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RecordTabs(
+    tabs: [
+      RecordTab(id: 'uebersicht', label: 'Übersicht', child: overview),
+      if ((state ?? appState).canViewChangeLog)
+        historyTab(context, entity: entity, entityId: entityId, state: state),
+    ],
+  );
 }
 
 /// Shows [entity]'s history in a dialog, for records without a detail page.

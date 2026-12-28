@@ -187,6 +187,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Kontakte'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kontakte'));
+        await tester.pumpAndSettle();
+
         expect(
           find.textContaining('Angehörigenweg 7, 41460 Neuss'),
           findsOneWidget,

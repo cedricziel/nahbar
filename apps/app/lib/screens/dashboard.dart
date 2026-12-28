@@ -401,60 +401,16 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             const SizedBox(height: AppSpacing.lg),
           ],
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth > 1000;
-              final chart = SectionCard(
-                title: 'Auslastung im Team',
-                subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
-                action: StatusChip(monthDe(_query.month), context.colors.teal),
-                child: UtilizationChart(
-                  rows: _rows,
-                  mode: UtilizationMode.percent,
-                  limit: 8,
-                  onShowAll: () => context.go(_utilizationRoute),
-                ),
-              );
-              final warnings = SectionCard(
-                title: 'Budget-Warnungen',
-                subtitle: 'Kunden ab 80 % Verbrauch',
-                action: AppButton.tertiary(
-                  label: 'Alle',
-                  onPressed: () => context.go('/budgets'),
-                ),
-                child: Column(
-                  children: [
-                    for (final w in summary.budgetWarnings.take(4))
-                      _BudgetWarningRow(w),
-                    if (summary.budgetWarnings.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'Keine Warnungen – alle Budgets im grünen Bereich.',
-                          style: context.smallText,
-                        ),
-                      ),
-                  ],
-                ),
-              );
-              if (!wide) {
-                return Column(
-                  children: [
-                    chart,
-                    const SizedBox(height: AppSpacing.lg),
-                    warnings,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: chart),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(flex: 2, child: warnings),
-                ],
-              );
-            },
+          SectionCard(
+            title: 'Auslastung im Team',
+            subtitle: 'Ist-Stunden im Verhältnis zum Monats-Soll',
+            action: StatusChip(monthDe(_query.month), context.colors.teal),
+            child: UtilizationChart(
+              rows: _rows,
+              mode: UtilizationMode.percent,
+              limit: 8,
+              onShowAll: () => context.go(_utilizationRoute),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           LayoutBuilder(
@@ -541,6 +497,30 @@ class _DashboardPageState extends State<DashboardPage> {
                 ],
               );
             },
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          // Last: budgets matter while planning a client, less at the start.
+          SectionCard(
+            title: 'Budget-Warnungen',
+            subtitle: 'Kunden ab 80 % Verbrauch',
+            action: AppButton.tertiary(
+              label: 'Alle',
+              onPressed: () => context.go('/budgets'),
+            ),
+            child: Column(
+              children: [
+                for (final w in summary.budgetWarnings.take(4))
+                  _BudgetWarningRow(w),
+                if (summary.budgetWarnings.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'Keine Warnungen – alle Budgets im grünen Bereich.',
+                      style: context.smallText,
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.xl),
           Text(

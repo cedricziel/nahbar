@@ -5,6 +5,7 @@ import '../access.dart';
 import '../api_client.dart';
 import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
+import '../budget_account_view.dart';
 import '../buttons.dart';
 import '../care_demand_model.dart';
 import '../filter_bar.dart';
@@ -560,6 +561,8 @@ void showAssignmentDialog(
                         careSlot = null;
                       }),
               ),
+              const SizedBox(height: AppSpacing.xs),
+              ClientBudgetHint(client),
               const SizedBox(height: 10),
               if (client.slots.length > 1) ...[
                 dropdownField<CareSlot?>(
