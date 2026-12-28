@@ -594,23 +594,33 @@ class ApiClient {
     return days.isEmpty ? null : days.last;
   }
 
-  /// Starts the caller's work day from `home` or `office`. The key makes a
+  /// Sends a queued start or end of the caller's work day. Its key makes a
   /// second tap or a retry harmless.
-  Future<WorkDay> startWorkDay(String startOrt, String key) async =>
+  Future<WorkDay> sendWorkDay(QueuedMutation mutation, DateTime now) async =>
       workDayFromJson(
         await _request(
-          '/work-days/start',
-          data: {'startOrt': startOrt},
-          headers: {'Idempotency-Key': key},
+          mutation.path,
+          data: mutation.workDayBody(now),
+          headers: {'Idempotency-Key': mutation.key},
         ),
       );
 
-  Future<WorkDay> endWorkDay(String id, String key) async => workDayFromJson(
-    await _request(
-      '/work-days/$id/end',
-      data: {},
-      headers: {'Idempotency-Key': key},
-    ),
+  /// Corrects a work day; times and start place left out keep their value.
+  Future<void> correctWorkDay(
+    String id, {
+    DateTime? startedAt,
+    DateTime? endedAt,
+    String? startOrt,
+    required String reason,
+  }) => _request(
+    '/work-days/$id',
+    method: 'PUT',
+    data: {
+      if (startedAt != null) 'startedAt': startedAt.toUtc().toIso8601String(),
+      if (endedAt != null) 'endedAt': endedAt.toUtc().toIso8601String(),
+      'startOrt': ?startOrt,
+      'reason': reason,
+    },
   );
 
   Future<List<ClientAbsence>> clientAbsences(String clientId) =>

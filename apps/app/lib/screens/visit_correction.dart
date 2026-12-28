@@ -113,34 +113,24 @@ Widget _reasonField(
   decoration: const InputDecoration(labelText: 'Grund'),
 );
 
-/// Shows [dialog] and confirms with [done] in a snackbar once it saved.
-Future<bool> _show(BuildContext context, Widget dialog, String done) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (_) => dialog,
-  );
-  if (saved ?? false)
-    showNotice(context, done, kind: NoticeKind.success, messenger: messenger);
-  return saved ?? false;
-}
-
-Future<void> showVisitTimesDialog(BuildContext context, Visit visit) => _show(
-  context,
-  _TimesDialog(
-    label: '${visit.clientName} · ${visit.serviceName}',
-    start: visit.actualStart ?? visit.start,
-    end: visit.actualEnd ?? visit.end,
-    save: (start, end, reason, lockedMonthReason) => appState.correctVisitTimes(
-      visit,
-      start: start,
-      end: end,
-      reason: reason,
-      lockedMonthReason: lockedMonthReason,
-    ),
-  ),
-  'Zeiten korrigiert.',
-);
+Future<void> showVisitTimesDialog(BuildContext context, Visit visit) =>
+    showSavedDialog(
+      context,
+      _TimesDialog(
+        label: '${visit.clientName} · ${visit.serviceName}',
+        start: visit.actualStart ?? visit.start,
+        end: visit.actualEnd ?? visit.end,
+        save: (start, end, reason, lockedMonthReason) =>
+            appState.correctVisitTimes(
+              visit,
+              start: start,
+              end: end,
+              reason: reason,
+              lockedMonthReason: lockedMonthReason,
+            ),
+      ),
+      'Zeiten korrigiert.',
+    );
 
 /// The correction the day review offers the team lead; it takes back the
 /// release of [visit]. [start] and [end] propose other times than the recorded
@@ -151,7 +141,7 @@ Future<bool> showReviewTimesDialog(
   AppState? state,
   DateTime? start,
   DateTime? end,
-}) => _show(
+}) => showSavedDialog(
   context,
   _TimesDialog(
     label: '${visit.clientName} · ${visit.serviceName}',
@@ -175,14 +165,17 @@ Future<void> showVisitCancelDialog(
   BuildContext context,
   Visit visit, {
   required bool missed,
-}) => _show(
+}) => showSavedDialog(
   context,
   _CancelDialog(visit, missed: missed),
   missed ? 'Einsatz als nicht stattgefunden markiert.' : 'Einsatz abgesagt.',
 );
 
-Future<void> showManualVisitDialog(BuildContext context) =>
-    _show(context, const _ManualVisitDialog(), 'Einsatz nachgetragen.');
+Future<void> showManualVisitDialog(BuildContext context) => showSavedDialog(
+  context,
+  const _ManualVisitDialog(),
+  'Einsatz nachgetragen.',
+);
 
 class _TimesDialog extends StatefulWidget {
   const _TimesDialog({

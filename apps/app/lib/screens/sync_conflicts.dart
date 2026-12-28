@@ -121,12 +121,14 @@ class _ConflictCardState extends State<_ConflictCard> {
               mutation.clientName,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
-            Text(
-              mutation.action == VisitAction.statementSignature
-                  ? '${mutation.actionLabel} · Abrechnung ${monthDe(mutation.visitStart)}'
-                  : '${mutation.actionLabel} · Einsatz ${day.format(mutation.visitStart)}',
-              style: TextStyle(fontSize: 11, color: context.colors.muted),
-            ),
+            Text(switch (mutation.action) {
+              VisitAction.statementSignature =>
+                '${mutation.actionLabel} · Abrechnung ${monthDe(mutation.visitStart)}',
+              VisitAction.workDayStart || VisitAction.workDayEnd =>
+                '${mutation.actionLabel} · Start ${day.format(mutation.visitStart)}',
+              _ =>
+                '${mutation.actionLabel} · Einsatz ${day.format(mutation.visitStart)}',
+            }, style: TextStyle(fontSize: 11, color: context.colors.muted)),
             const SizedBox(height: 8),
             Text(conflict.reasonLabel, style: const TextStyle(fontSize: 13)),
             if (_open) ...[
@@ -148,7 +150,7 @@ class _ConflictCardState extends State<_ConflictCard> {
                   payload['filename'] as String? ?? '',
                   style: const TextStyle(fontSize: 12),
                 )
-              else ...[
+              else if (!mutation.isWorkDay) ...[
                 if (mutation.action == VisitAction.checkOut)
                   Text(
                     payload['signatureData'] == null
