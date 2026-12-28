@@ -158,4 +158,4 @@ Aktueller Stand: `https://nahbar.58lab.org` ist live; im LAN zusätzlich `http:/
 - Gerätebindung für MCP-Schlüssel; Rate-Limit und IP-Allow-List sind umgesetzt.
 - Offline-Sync mit Idempotenzschlüsseln und Konfliktliste.
 - DTA-/Kassen-Schnittstellen, Lohn- und Finanzbuchhaltung, rechtlich qualifizierte Signatur.
-- OSRM-Container; aktuell greift die API auf den Haversine-Fallback zurück, wenn `OSRM_URL` leer ist.
+- Fahrtstrecken sind ohne den Dienst `osrm` geschätzt; Einrichtung in [Routing einrichten](docs/betrieb/routing-einrichten.md).

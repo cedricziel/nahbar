@@ -1,10 +1,13 @@
 package travel
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +92,44 @@ func TestOSRMReportsFailures(t *testing.T) {
 				t.Fatal("expected an error")
 			}
 		})
+	}
+}
+
+// Story: routing-dienst: Ziel jenseits der Landesgrenze
+func TestOSRMRejectsARouteThatEndsAtTheEdgeOfTheMap(t *testing.T) {
+	for name, tc := range map[string]struct {
+		snap string
+		want string
+	}{
+		"road nearby":     {"40.2", SourceRouting},
+		"outside the map": {"322048.5", SourceEstimate},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"code":"Ok","routes":[{"distance":4231.5}],"waypoints":[{"distance":3.1},{"distance":` + tc.snap + `}]}`))
+			}))
+			defer srv.Close()
+			got, ok := Calculator{Router: OSRM{BaseURL: srv.URL}}.Distance(context.Background(), duesseldorf, neuss)
+			if !ok || got.Source != tc.want {
+				t.Fatalf("got %+v, want source %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// Story: routing-dienst: Routing-Dienst nicht erreichbar
+func TestUnreachableOSRMLogsNoCoordinates(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(before)
+	got, ok := Calculator{Router: OSRM{BaseURL: srv.URL}}.Distance(context.Background(), duesseldorf, neuss)
+	if !ok || got.Source != SourceEstimate {
+		t.Fatalf("got %+v, want an estimate", got)
+	}
+	if !strings.Contains(logged.String(), "estimate") || strings.Contains(logged.String(), "6.77") || strings.Contains(logged.String(), "/route/") {
+		t.Fatalf("the log must name the fallback without coordinates: %s", logged.String())
 	}
 }

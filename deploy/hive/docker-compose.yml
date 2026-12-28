@@ -126,6 +126,117 @@ services:
       timeout: 5s
       retries: 12
 
+  # Routing on our own road map, off unless the profile "routing" is active and
+  # OSRM_URL points to http://osrm:5000 (see docs/betrieb/routing-einrichten.md).
+  # The three services share the volume osrm-map and depend on nothing, so a
+  # download or a preparation that takes long or fails never holds up the API.
+  #
+  # osrm-download fetches a new map when the current one is older than
+  # OSRM_MAP_MAX_AGE_DAYS; a failed preparation is tried again after a day.
+  osrm-download:
+    image: ghcr.io/cedricziel/nahbar-api:${IMAGE_TAG:-main}
+    profiles: [routing]
+    restart: unless-stopped
+    init: true
+    working_dir: /map
+    environment:
+      MAP_URL: ${OSRM_MAP_URL:-https://download.geofabrik.de/europe/germany/nordrhein-westfalen-latest.osm.pbf}
+      MAX_AGE_DAYS: ${OSRM_MAP_MAX_AGE_DAYS:-30}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        while :; do
+          if [ ! -e map.osm.pbf ] && [ -z "$$(find . -maxdepth 1 -name failed -mmin -1440)" ] &&
+            [ -z "$$(find . -maxdepth 1 -name fresh -mtime "-$$MAX_AGE_DAYS")" ]; then
+            echo "downloading the map"
+            if wget -nv -O part.pbf "$$MAP_URL" && wget -nv -O part.md5 "$$MAP_URL.md5" &&
+              [ "$$(md5sum < part.pbf | cut -c1-32)" = "$$(cut -c1-32 part.md5)" ]; then
+              mv part.pbf map.osm.pbf
+              echo "map downloaded"
+            else
+              echo "map download failed, the current map stays in use" >&2
+            fi
+            rm -f part.pbf part.md5
+          fi
+          sleep 3600
+        done
+    volumes:
+      - osrm-map:/map
+
+  # Turns a downloaded map into routing data next to the current data and
+  # switches only when all steps succeeded.
+  osrm-prepare:
+    image: &osrm-image ghcr.io/project-osrm/osrm-backend:26.11.0-debian@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+    profiles: [routing]
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    working_dir: /map
+    mem_limit: ${OSRM_PREPARE_MEMORY:-8g}
+    cpus: ${OSRM_PREPARE_CPUS:-2}
+    environment:
+      THREADS: ${OSRM_PREPARE_CPUS:-2}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        while :; do
+          if [ -e map.osm.pbf ]; then
+            rm -rf next failed
+            mkdir next
+            if ln map.osm.pbf next/map.osm.pbf &&
+              osrm-extract -t "$$THREADS" -p /opt/car.lua next/map.osm.pbf &&
+              osrm-partition -t "$$THREADS" next/map.osrm &&
+              osrm-customize -t "$$THREADS" next/map.osrm; then
+              rm next/map.osm.pbf
+              data="data-$$(date +%Y%m%d%H%M%S)"
+              mv next "$$data"
+              ln -sfn "$$data" switch && mv -T switch current
+              touch fresh
+              for old in data-*; do [ "$$old" = "$$data" ] || rm -rf "$$old"; done
+              echo "map ready: $$data"
+            else
+              touch failed
+              rm -rf next
+              echo "map preparation failed, the current map stays in use" >&2
+            fi
+            rm -f map.osm.pbf
+          fi
+          sleep 60
+        done
+    volumes:
+      - osrm-map:/map
+
+  # Answers routes to the API inside this network only: no published port, and
+  # no request log, because a request holds the coordinates of two addresses.
+  osrm:
+    image: *osrm-image
+    profiles: [routing]
+    restart: unless-stopped
+    init: true
+    working_dir: /map
+    environment:
+      DISABLE_ACCESS_LOGGING: "1"
+    command:
+      - /bin/sh
+      - -c
+      - |
+        [ -e current ] || echo "waiting for the first map"
+        while [ ! -e current ]; do sleep 10; done
+        data="$$(readlink current)"
+        osrm-routed --algorithm mld "$$data/map.osrm" &
+        while kill -0 "$$!" 2>/dev/null; do
+          if [ "$$(readlink current)" != "$$data" ]; then
+            echo "new map, restarting"
+            exit 0
+          fi
+          sleep 10
+        done
+        exit 1
+    volumes:
+      - osrm-map:/map:ro
+
   web:
     image: ghcr.io/cedricziel/nahbar-web:${IMAGE_TAG:-main}
     pull_policy: always
@@ -192,3 +303,5 @@ networks:
 volumes:
   pgdata:
   backup-status:
+  # Road map and routing data; can be rebuilt at any time and needs no backup.
+  osrm-map:
