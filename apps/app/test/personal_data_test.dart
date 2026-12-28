@@ -210,13 +210,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('retention periods keep billing records at least ten years', (
+  testWidgets('retention periods keep billing records at least eight years', (
     tester,
   ) async {
     final state = _live({
       'GET /tenant': (_) => {
         'careRecordRetentionYears': 3,
-        'billingRecordRetentionYears': 10,
+        'billingRecordRetentionYears': 8,
       },
       'PUT /tenant/retention': (request) => {
         'careRecordRetentionYears':
@@ -235,11 +235,11 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('retention-billing')),
-      '5',
+      '7',
     );
     await tester.tap(find.text('Speichern'));
     await settle(tester);
-    expect(find.text('Mindestens 10, höchstens 30 Jahre.'), findsOneWidget);
+    expect(find.text('Mindestens 8, höchstens 30 Jahre.'), findsOneWidget);
     expect(_requests.where((r) => r.method == 'PUT'), isEmpty);
 
     await tester.enterText(find.byKey(const ValueKey('retention-care')), '5');
