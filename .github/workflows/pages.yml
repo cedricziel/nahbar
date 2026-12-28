@@ -2,7 +2,8 @@ name: Handbook
 # The handbook is generated from the catalog, the specs and the story tests
 # (scripts/handbook.py), so a change to any of them rebuilds it. The component
 # catalog (apps/widgetbook) is built with it and published under /widgetbook/.
-# Pull requests only prove that both build; main publishes them to GitHub Pages.
+# Pull requests only prove that the handbook builds (the widgetbook job in ci.yml
+# builds the catalog); main publishes both to GitHub Pages.
 on:
   push:
     branches: [main]
@@ -26,8 +27,6 @@ on:
       - scripts/handbook.py
       - apps/api/internal/e2etest/**
       - apps/app/integration_test/**
-      - apps/app/lib/**
-      - apps/widgetbook/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 concurrency:
@@ -53,11 +52,13 @@ jobs:
       - run: python3 -m mkdocs build --strict -f docs/handbook/mkdocs.yml
         env:
           NO_MKDOCS_2_WARNING: "1"
-      - uses: subosito/flutter-action@v2
+      - if: github.event_name != 'pull_request'
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.50.4"
           cache: true
       - name: Build the component catalog
+        if: github.event_name != 'pull_request'
         working-directory: apps/widgetbook
         run: |
           flutter pub get
@@ -67,6 +68,7 @@ jobs:
             --dart-define=OTEL=false
           tool/check_build.sh build/web
       - name: Publish the catalog under /widgetbook/
+        if: github.event_name != 'pull_request'
         run: cp -R apps/widgetbook/build/web .handbook/site/widgetbook
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5

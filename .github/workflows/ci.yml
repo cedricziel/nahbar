@@ -13,7 +13,32 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # Decides which suites a pull request can break. Pushes to main run them all:
+  # every main commit gets images, and a queued main run can be superseded, so a
+  # narrowed run there could leave an earlier merge untested.
+  # The jobs below test for != 'false', so they still run if this job fails; a
+  # skipped required check would count as passed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      api: ${{ steps.scope.outputs.api }}
+      app: ${{ steps.scope.outputs.app }}
+    steps:
+      # The checkout is the merge commit, so its first parent is the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - run: scripts/ci-scope-test.sh
+      - id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/paths"
+          scripts/ci-scope.sh < "$RUNNER_TEMP/paths" | tee -a "$GITHUB_OUTPUT"
   backend:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -62,6 +87,8 @@ jobs:
           E2E_BASE_URL=http://127.0.0.1:18080 go test -tags e2e -count=1 -v ./internal/e2etest/ \
             || { tail -n 100 "$RUNNER_TEMP/api.log"; exit 1; }
   flutter:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -87,6 +114,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   widgetbook:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -109,6 +138,8 @@ jobs:
       - name: The build holds no API target and no demo login
         run: tool/check_build.sh build/web
   stories:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -186,7 +217,12 @@ jobs:
           python3 scripts/story-coverage.py --root "$RUNNER_TEMP/base" --json "$RUNNER_TEMP/base.json" > /dev/null
           python3 scripts/story-coverage.py --ratchet "$RUNNER_TEMP/base.json" > /dev/null
   docker:
-    needs: [backend, flutter]
+    needs: [changes, backend, flutter]
+    # An app-only change skips the backend job; a failed one still stops here.
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.code != 'false'
+      && needs.flutter.result == 'success'
+      && (needs.backend.result == 'success' || needs.backend.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

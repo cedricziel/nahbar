@@ -136,7 +136,7 @@ openspec validate mvp-prototyp --strict
 
 ## CI & Deployment
 
-[CI](.github/workflows/ci.yml) prüft API, Flutter und OpenSpec, baut die Images `ghcr.io/cedricziel/nahbar-api` und `ghcr.io/cedricziel/nahbar-web`, testet sie mit einem Compose-Smoke-Test und veröffentlicht sie bei jedem Push auf `main` mit den Tags `<Commit-SHA>`, `main` und `latest`. Ein Deploy aus GitHub gibt es nicht: Die Runner erreichen Hive im LAN nicht. Hive zieht die Images selbst.
+[CI](.github/workflows/ci.yml) prüft API, Flutter und OpenSpec, baut die Images `ghcr.io/cedricziel/nahbar-api` und `ghcr.io/cedricziel/nahbar-web`, testet sie mit einem Compose-Smoke-Test und veröffentlicht sie bei jedem Push auf `main` mit den Tags `<Commit-SHA>`, `main` und `latest`. In Pull Requests laufen nur die Suiten, die eine Änderung treffen kann ([`scripts/ci-scope.sh`](scripts/ci-scope.sh)): Reine Spec- und Doku-Änderungen überspringen API-, Flutter- und Docker-Jobs, reine App-Änderungen den API-Job. Auf `main` läuft immer alles. Ein Deploy aus GitHub gibt es nicht: Die Runner erreichen Hive im LAN nicht. Hive zieht die Images selbst.
 
 ## Deployment
 
