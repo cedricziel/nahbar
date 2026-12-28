@@ -5,10 +5,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_mapping.dart';
 
-enum VisitAction { checkIn, checkOut, attachment, statementSignature, notes }
+enum VisitAction {
+  checkIn,
+  checkOut,
+  attachment,
+  statementSignature,
+  notes,
+  shoppingTrip,
+}
 
-/// A check-in, check-out, attachment or travel statement signature captured on
-/// the device and not yet acknowledged by the server. For a
+/// A check-in, check-out, attachment, shopping trip or travel statement
+/// signature captured on the device and not yet acknowledged by the server. For a
 /// [VisitAction.statementSignature], [visitId] is the id of the statement,
 /// [clientName] names it and [visitStart] is its month. [key] is the Idempotency-Key: it is minted once, so every retry
 /// of the same capture is recognised by the server as a duplicate.
@@ -47,15 +54,22 @@ class QueuedMutation {
     VisitAction.attachment => '/visits/$visitId/attachments',
     VisitAction.statementSignature => '/travel-statements/$visitId/sign',
     VisitAction.notes => '/visits/$visitId/notes',
+    VisitAction.shoppingTrip => '/visits/$visitId/shopping-trips',
   };
 
   /// The notes are a replacement of one field, so they go out as PUT.
   String get method => action == VisitAction.notes ? 'PUT' : 'POST';
 
-  /// What goes over the wire. The notes endpoint takes the text alone; the
-  /// timestamp stays on the device for the overlay and the conflict list.
-  Json get body =>
-      action == VisitAction.notes ? {'notes': payload['notes']} : payload;
+  /// What goes over the wire. The notes and the shopping trip go without the
+  /// timestamp; it stays on the device for the overlay and the conflict list.
+  Json get body => switch (action) {
+    VisitAction.notes => {'notes': payload['notes']},
+    VisitAction.shoppingTrip => {
+      'distanceKm': payload['distanceKm'],
+      'companyCar': payload['companyCar'],
+    },
+    _ => payload,
+  };
 
   String get actionLabel => switch (action) {
     VisitAction.checkIn => 'Einsatz starten',
@@ -64,6 +78,7 @@ class QueuedMutation {
       payload['kind'] == 'voice' ? 'Sprachmemo senden' : 'Foto senden',
     VisitAction.statementSignature => 'Unterschrift senden',
     VisitAction.notes => 'Besonderheit senden',
+    VisitAction.shoppingTrip => 'Einkaufsfahrt senden',
   };
 
   Json toJson() => {

@@ -973,6 +973,10 @@ Trip tripFromJson(Json row) => Trip(
   source: row.text('distanceSource'),
   status: row.text('status'),
   serverAmountCents: row.integer('amountCents'),
+  statementId: row.text('statementId'),
+  visitId: row.text('visitId'),
+  shopping: row.text('kind') == 'shopping',
+  companyCar: row['companyCar'] == true,
 );
 
 MileageRate mileageRateFromJson(Json row) => MileageRate(

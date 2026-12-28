@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../buttons.dart';
-import '../models.dart' show monthDe;
+import '../models.dart' show monthDe, shoppingTripText;
 import '../app_state.dart';
 import '../offline_queue.dart';
 import '../theme.dart';
@@ -138,7 +138,15 @@ class _ConflictCardState extends State<_ConflictCard> {
                 ),
               if (notes.isNotEmpty)
                 Text(notes, style: const TextStyle(fontSize: 12)),
-              if (mutation.action == VisitAction.statementSignature)
+              if (mutation.action == VisitAction.shoppingTrip)
+                Text(
+                  shoppingTripText(
+                    (payload['distanceKm'] as num).toDouble(),
+                    payload['companyCar'] == true,
+                  ),
+                  style: context.smallText,
+                )
+              else if (mutation.action == VisitAction.statementSignature)
                 const Text(
                   'Unterschrift erfasst',
                   style: TextStyle(fontSize: 12),
