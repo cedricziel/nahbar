@@ -66,6 +66,9 @@ const permissionModules = {
   'kundendokumente.hochladen': 'kundendokumente',
   'webhooks.verwalten': 'webhooks',
   'module.verwalten': 'kern',
+  'chat.nutzen': 'chat',
+  'chatraeume.verwalten': 'chat',
+  'chatnachrichten.loeschen': 'chat',
 };
 
 /// The modules of the catalog in apps/api/internal/api/permissions.go with
@@ -121,6 +124,11 @@ const moduleCatalog = {
     name: 'Assistent',
     requires: ['kern'],
     description: 'Chat-Assistent und MCP-Schnittstelle',
+  ),
+  'chat': (
+    name: 'Chat',
+    requires: ['kern'],
+    description: 'Räume für Absprachen der Mitarbeitenden',
   ),
   'webhooks': (
     name: 'Webhooks',
@@ -332,7 +340,8 @@ List<String> systemRolePermissions(String key) => switch (key) {
   'verwaltung' => [
     for (final p in permissionModules.keys)
       if (!_adminOnlyPermissions.contains(p) &&
-          !_executivePermissions.contains(p))
+          !_executivePermissions.contains(p) &&
+          p != 'chatnachrichten.loeschen')
         p,
   ],
   _ => _systemRoleGrants[key] ?? const [],
@@ -421,6 +430,9 @@ const _systemRoleGrants = {
     'buchhaltung.exportieren',
     'kundendokumente.lesen',
     'kundendokumente.hochladen',
+    'chat.nutzen',
+    'chatraeume.verwalten',
+    'chatnachrichten.loeschen',
   ],
   'teamleitung': [
     'uebersicht.lesen:alle',
@@ -447,6 +459,8 @@ const _systemRoleGrants = {
     'fahrtkostenabrechnungen.lesen:team',
     'fahrtkostenabrechnungen.einreichen:team',
     'fahrtkostenabrechnungen.freigeben:team',
+    'chat.nutzen',
+    'chatraeume.verwalten',
   ],
   'betreuungskraft': [
     'uebersicht.lesen:eigene',
@@ -461,6 +475,7 @@ const _systemRoleGrants = {
     'fahrten.lesen:eigene',
     'fahrtkostenabrechnungen.lesen:eigene',
     'fahrtkostenabrechnungen.einreichen:eigene',
+    'chat.nutzen',
   ],
   'kunde': [
     'klienten.lesen:eigene',
