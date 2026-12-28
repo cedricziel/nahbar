@@ -68,15 +68,40 @@ final fixtureClientVisit = ChatVisitView(
 
 /// The people of the chat, invented like the demo data they come from. The
 /// reader is Petra.
-const chatPetra = ChatPerson(id: 'e-petra', name: 'Petra Lindner');
+const chatPetra = ChatPerson(
+  id: 'e-petra',
+  name: 'Petra Lindner',
+  roleKeys: ['betreuung'],
+);
 const chatNicole = ChatPerson(
   id: 'e-nicole',
   name: 'Nicole Hartmann',
   role: 'Teamleitung',
+  roleKeys: ['teamleitung'],
 );
-const chatThomas = ChatPerson(id: 'e-thomas', name: 'Thomas Klein');
-const chatAylin = ChatPerson(id: 'e-aylin', name: 'Aylin Demir');
-const chatFatima = ChatPerson(id: 'e-fatima', name: 'Fatima Yilmaz');
+const chatThomas = ChatPerson(
+  id: 'e-thomas',
+  name: 'Thomas Klein',
+  roleKeys: ['betreuung'],
+);
+const chatAylin = ChatPerson(
+  id: 'e-aylin',
+  name: 'Aylin Demir',
+  roleKeys: ['betreuung'],
+);
+const chatFatima = ChatPerson(
+  id: 'e-fatima',
+  name: 'Fatima Yilmaz',
+  roleKeys: ['betreuung'],
+);
+
+/// The staff roles a room can be for.
+const fixtureRoomRoles = {
+  'betreuung': 'Betreuungskraft',
+  'teamleitung': 'Teamleitung',
+  'pdl': 'Pflegedienstleitung',
+  'verwaltung': 'Verwaltung',
+};
 
 /// Every action, each answering with a snack bar.
 ChatActions fixtureActions(BuildContext context) => ChatActions(

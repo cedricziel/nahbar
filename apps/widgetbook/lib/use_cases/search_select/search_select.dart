@@ -104,4 +104,19 @@ WidgetbookComponent multiSearchSelect() => component('MultiSearchSelect', [
       ),
     ),
   ),
+  useCase(
+    'mit festem Eintrag',
+    (_) => Interactive<List<String>>(
+      initial: [annaBerger.id],
+      builder: (context, value, set) => capped(
+        MultiSearchSelect<String>(
+          label: 'Person suchen',
+          options: _clients(),
+          selected: value,
+          onChanged: set,
+          fixed: const ['Nicole Hartmann (du)'],
+        ),
+      ),
+    ),
+  ),
 ]);
