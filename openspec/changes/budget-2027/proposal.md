@@ -13,8 +13,10 @@ Quellen sind sekundär: VdK, pflege.de und dco-care.de. Matthias hat dieselben B
 
 ## What Changes
 
-- Der Entlastungsbetrag wird ab 2027 je Kalenderquartal gewährt, steht ab dem ersten Tag des Quartals ganz zur Verfügung und verfällt am Quartalsende. Aus 2027 geht nichts nach 2028 über.
+- Der Entlastungsbetrag wird ab 2027 je Kalenderquartal gewährt. Nahbar gibt ihn auf Wunsch von Matthias monatlich mit 131,00 € frei; Ungenutztes bleibt bis zum Quartalsende nutzbar und verfällt dann. Aus 2027 geht nichts nach 2028 über.
 - Verhinderungspflege hat ab 2027 einen Höchstbetrag je Pflegegrad.
+- Pflegegrad 1 behält den Entlastungsbetrag nur, wenn er vor dem 01.01.2027 bestand, und nur bis zum 30.06.2028. Dafür führt Nahbar das Datum „Pflegegrad seit“.
+- Der CSV-Import der Kunden übernimmt „Pflegegrad seit“ und das Restbudget § 45b aus 2026.
 - Beide Regeln sind Daten mit Gültigkeitsdatum. Eigene Beträge von Mandanten und Kunden gelten weiter. Jahre bis 2026 rechnen unverändert.
 - Prüfung beim Ausstellen, Warnungen und Prognose folgen der Quartalsregel.
 - Der Jahresüberblick nennt für Quartalsjahre zusätzlich Betrag, Rest, Verfallenes und Verfallstag des laufenden Quartals.
@@ -23,8 +25,7 @@ Quellen sind sekundär: VdK, pflege.de und dco-care.de. Matthias hat dieselben B
 Nicht-Ziele:
 
 - Überbrückungsbetrag („Notfallbudget“) von 3.539,00 €.
-- Umwandlungsanspruch nach § 45a SGB XI.
-- Neue Regeln für Pflegegrad 1. Der Entlastungsbetrag bleibt für PG 1 wie für alle anderen.
+- Umwandlungsanspruch nach § 45a SGB XI (siehe Change `budgetkaskade`).
 - Verlauf des Pflegegrads. Es zählt weiter der aktuelle Pflegegrad, auch für den Höchstbetrag des Jahres.
 - Mandantenbeträge je Pflegegrad. Ein eigener Betrag des Mandanten gilt für alle Pflegegrade ab 2.
 
@@ -32,9 +33,7 @@ Nicht-Ziele:
 
 1. Wann wird das Gesetz verkündet, und weicht der verkündete Text von den genannten Beträgen ab?
 2. Wird die Verhinderungspflege vom Überbrückungsbetrag abgezogen, und gilt er nur für Tagespflege?
-3. Wie funktioniert der Umwandlungsanspruch nach § 45a ab 2027?
-4. Neue Fälle mit PG 1 sollen ab 2027 nichts mehr erhalten, bestehende bis zum 30.06.2028. Die Quellen nennen verschiedene Beträge, und Nahbar kennt den Beginn des Pflegegrads nicht. Bis zur Klärung zeigt Nahbar für neue PG-1-Kunden daher möglicherweise zu viel Budget.
-5. Welcher Höchstbetrag gilt, wenn der Pflegegrad im Jahr wechselt?
+3. Welcher Höchstbetrag gilt, wenn der Pflegegrad im Jahr wechselt?
 
 ## Capabilities
 

@@ -2,7 +2,7 @@
 
 ### Requirement: Zusatzleistung automatisch abrechnen
 
-Eine Leistung „nach Zeit“ SHALL eine aktive pauschale Leistung als Zusatzleistung nennen können. Eine pauschale Leistung MUST keine Zusatzleistung haben. Beim Erzeugen einer Rechnung MUST das System für jeden abgerechneten Einsatz der Hauptleistung die Zusatzleistung genau einmal je eingesetzter Kraft berechnen, zu dem Betrag, der am Einsatztag für den Kunden gilt: dem Betrag seiner abweichenden Vereinbarung, sonst dem Katalogpreis. Je Betrag MUST eine Position mit Anzahl, Einzelpreis und Betrag entstehen. Ein Einsatz in Doppelbesetzung MUST die Zusatzleistung je Kraft auslösen, also zweimal, weil beide Kräfte anfahren. Ein Ausfall MUST die Zusatzleistung je eingeplanter Kraft auslösen; sie MUST wie der Ausfall dem Kunden privat berechnet werden und MUST den Entlastungsbetrag nicht mindern. Wird die Rechnung storniert, MUST die Zusatzleistung mit den Einsätzen wieder frei werden und bei der nächsten Rechnung zum dann geltenden Betrag neu entstehen. Rechnungen, die vor dem Festlegen der Zusatzleistung oder vor einer Änderung ihres Betrags erzeugt wurden, MUST unverändert bleiben.
+Eine Leistung „nach Zeit“ SHALL eine aktive pauschale Leistung als Zusatzleistung nennen können. Eine pauschale Leistung MUST keine Zusatzleistung haben. Beim Erzeugen einer Rechnung MUST das System für jeden abgerechneten Einsatz der Hauptleistung die Zusatzleistung genau einmal je eingesetzter Kraft berechnen, zu dem Betrag, der am Einsatztag für den Kunden gilt: dem Betrag seiner abweichenden Vereinbarung, sonst dem Katalogpreis. Je Betrag MUST eine Position mit Anzahl, Einzelpreis und Betrag entstehen. Ein Einsatz in Doppelbesetzung MUST die Zusatzleistung je Kraft auslösen, also zweimal, weil beide Kräfte anfahren. Ein Ausfall MUST die Zusatzleistung nur je Kraft auslösen, die bei der Absage schon losgefahren war; beim Erfassen einer Kundenabsage am Einsatztag MUST das Büro das je Kraft mit „schon losgefahren: ja/nein“ angeben. Ist die Kraft noch nicht losgefahren, MUST NOT eine Zusatzleistung entstehen. Die Zusatzleistung MUST wie der Ausfall dem Kunden privat berechnet werden und MUST den Entlastungsbetrag nicht mindern. Wird die Rechnung storniert, MUST die Zusatzleistung mit den Einsätzen wieder frei werden und bei der nächsten Rechnung zum dann geltenden Betrag neu entstehen. Rechnungen, die vor dem Festlegen der Zusatzleistung oder vor einer Änderung ihres Betrags erzeugt wurden, MUST unverändert bleiben.
 
 #### Scenario: Anfahrtspauschale zu jedem Einsatz
 
@@ -16,8 +16,13 @@ Eine Leistung „nach Zeit“ SHALL eine aktive pauschale Leistung als Zusatzlei
 
 #### Scenario: Ausfall ohne Pauschale
 
-- **WHEN** Frau Meier im März einen Einsatz „Unterstützung im Alltag“ bei Petra kurzfristig absagt und der Ausfall abgerechnet wird
+- **WHEN** Frau Meier im März einen Einsatz „Unterstützung im Alltag“ bei Petra an der Tür absagt, Petra also schon losgefahren war, und der Ausfall abgerechnet wird
 - **THEN** enthält die Ausfallrechnung an Frau Meier neben dem Ausfall die Position „Anfahrtspauschale“ mit Anzahl 1 und 5,00 €, und ihr Entlastungsbetrag sinkt dadurch nicht
+
+#### Scenario: Absage vor der Abfahrt
+
+- **WHEN** Frau Meier den Einsatz am Einsatztag absagt und Nicole „schon losgefahren: nein“ angibt
+- **THEN** enthält die Ausfallrechnung den Ausfall, aber keine Anfahrtspauschale
 
 #### Scenario: Preisänderung im Monat
 
@@ -67,7 +72,7 @@ Das Büro SHALL für einen Kunden und eine pauschale Leistung eine abweichende V
 
 #### Scenario: Vereinbarung bei Doppelbesetzung und Ausfall
 
-- **WHEN** Herr Meier 2,50 € vereinbart hat, Petra und eine Kollegin am 10. März gemeinsam bei ihm sind und er den Einsatz am 17. März kurzfristig absagt
+- **WHEN** Herr Meier 2,50 € vereinbart hat, Petra und eine Kollegin am 10. März gemeinsam bei ihm sind und er den Einsatz am 17. März absagt, als Petra schon losgefahren ist
 - **THEN** berechnet die Märzrechnung für den 10. März zweimal 2,50 €, und die Ausfallrechnung für den 17. März einmal 2,50 €
 
 #### Scenario: Ausgestellte Rechnung bleibt

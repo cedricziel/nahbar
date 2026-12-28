@@ -2,71 +2,43 @@
 
 ## Purpose
 
-Die Kundin entscheidet beim Unterschreiben des Monats, welche Abtretung sie gibt. Die Verwaltung gibt die Vorauswahl vor, und der Leistungsnachweis nennt, was gewählt wurde.
+Der Kunde unterschreibt die Abtretungserklärung einmal digital. Solange sie in den Stammdaten gültig ist, steht der Abtretungstext automatisch auf jedem Leistungsnachweis.
 
 ## ADDED Requirements
 
-### Requirement: Voreinstellung der Abtretung je Kunde
+### Requirement: Abtretungserklärung je Budget
 
-Das System MUST je Kunde eine Voreinstellung für „Abtretung Entlastungsleistung (§ 45b)“ und „Abtretung Verhinderungspflege“ führen. Solange die Verwaltung für § 45b nichts gesetzt hat, MUST die Voreinstellung gesetzt sein, wenn die Abtretungserklärung unterschrieben und an mindestens einem Tag des Monats gültig ist. Verhinderungspflege MUST ohne Einstellung nicht gesetzt sein.
+Das System MUST je Kunde und Budget (Entlastungsbetrag, Verhinderungspflege, Umwandlungsanspruch) eine Abtretungserklärung mit „gültig ab“ und optional „gültig bis“ führen. Nur wer Kunden bearbeiten darf, MUST sie anlegen und widerrufen können; ein Widerruf MUST „gültig bis“ setzen. Jede Änderung MUST protokolliert werden.
 
-#### Scenario: Vorauswahl aus der Abtretungserklärung
+#### Scenario: Widerruf in den Stammdaten
 
-- **WHEN** Frau Meier eine Abtretungserklärung hat, die am 1. November endet, und sie den Leistungsnachweis für November und für Dezember öffnet
-- **THEN** ist § 45b für November vorausgewählt und für Dezember nicht, und Verhinderungspflege in keinem der Monate
+- **WHEN** Nicole die Abtretung für den Entlastungsbetrag von Frau Meier zum 31. März widerruft
+- **THEN** ist sie für März gültig und für April nicht, und der Widerruf steht im Protokoll
 
-### Requirement: Verwaltung ändert die Voreinstellung
+### Requirement: Abtretungserklärung digital unterschreiben
 
-Nur wer Kunden bearbeiten darf, MUST die Voreinstellung dauerhaft setzen können. Die Änderung MUST protokolliert werden und MUST NOT die Abtretungserklärung oder die Abrechnungsart ändern.
+Der Kunde MUST die Abtretungserklärung in Nahbar unterschreiben können. Das System MUST Text, Budget, Unterschrift und Datum unveränderlich speichern und als PDF zum Ausdrucken liefern. Eine auf Papier unterschriebene Erklärung MUST weiter hochgeladen werden können.
 
-#### Scenario: Verwaltung setzt die Voreinstellung
+#### Scenario: Digital unterschreiben und ausdrucken
 
-- **WHEN** Nicole für Frau Meier § 45b herausnimmt und Verhinderungspflege setzt
-- **THEN** gilt diese Vorauswahl für Frau Meiers nächste Monatsunterschrift, die Änderung steht im Protokoll, und Abtretungserklärung und Abrechnungsart bleiben gleich
-
-#### Scenario: Voreinstellung auf der Seite Unterschriften
-
-- **WHEN** Nicole auf der Seite „Unterschriften“ „Abtretung voreinstellen“ öffnet, eine Kundin wählt und nur Verhinderungspflege setzt
-- **THEN** speichert das System Verhinderungspflege, und § 45b folgt weiter der Abtretungserklärung
-
-### Requirement: Auswahl bei der Monatsunterschrift
-
-Das System MUST der Kundin bei der Monatsunterschrift beide Abtretungen zur Auswahl anbieten, vorbelegt aus der Voreinstellung, und MUST ihre Auswahl mit der Unterschrift speichern. Eine spätere Änderung der Voreinstellung MUST NOT die gespeicherte Auswahl ändern. In einem gesperrten Monat MUST die Auswahl unveränderlich sein. Eine Unterschrift ohne Auswahl MUST weiter möglich sein und als „nicht gefragt“ gespeichert werden, unterscheidbar von „nein“.
-
-#### Scenario: Auswahl im Unterschriftsdialog
-
-- **WHEN** Frau Meier den Monat unterschreibt, § 45b vorausgewählt ist und sie § 45b herausnimmt und Verhinderungspflege setzt
-- **THEN** geht die Unterschrift mit genau dieser Auswahl an das System
-
-#### Scenario: Kundin ändert die Auswahl beim Unterschreiben
-
-- **WHEN** Frau Meier mit „nein“ zu § 45b und „ja“ zu Verhinderungspflege unterschreibt und Nicole danach die Voreinstellung ändert
-- **THEN** bleibt am Leistungsnachweis die Auswahl von Frau Meier, sie steht im Protokoll, und nach der Monatsfreigabe lehnt das System eine andere Auswahl ab
-
-#### Scenario: Ältere App fragt nicht
-
-- **WHEN** Frau Meier den Monat mit einer älteren App unterschreibt, die keine Auswahl anbietet
-- **THEN** nimmt das System die Unterschrift an und speichert zur Abtretung „nicht gefragt“
+- **WHEN** Frau Meier die Abtretung für den Entlastungsbetrag unterschreibt und die Pflegekasse sie bei Nicole anfordert
+- **THEN** lädt Nicole ein PDF mit Text, Unterschrift und Datum
 
 ### Requirement: Abtretung auf dem Leistungsnachweis
 
-Der Leistungsnachweis MUST unten die mit der Monatsunterschrift gewählten Abtretungen nennen und MUST NOT andere nennen. Ohne Monatsunterschrift, ohne gewählte Abtretung und bei „nicht gefragt“ MUST NOT eine solche Zeile erscheinen.
+Der Leistungsnachweis MUST für jedes vom Kunden genutzte Budget, dessen Abtretungserklärung an mindestens einem Tag des Monats gültig ist, diesen Text tragen: „Ich beauftrage die Pflegekasse, die mir zustehenden Leistungen nach § 45b SGB XI für den o. g. Zeitraum an die <Firma> zu zahlen.“ Bei Verhinderungspflege MUST „§ 39 SGB XI“, beim Umwandlungsanspruch „§ 45a SGB XI“ stehen. <Firma> MUST der Name aus den Betriebsdaten sein. Ohne gültige Erklärung MUST der Text fehlen. Bei der Monatsunterschrift MUST NOT eine Auswahl der Abtretung erscheinen. Festgeschriebene Nachweise MUST unverändert bleiben.
 
-#### Scenario: Gewählte Abtretung auf dem Nachweis
+#### Scenario: Text aus den Stammdaten
 
-- **WHEN** Frau Meier mit § 45b und ohne Verhinderungspflege unterschreibt und Nicole den Leistungsnachweis öffnet
-- **THEN** steht dort „Abtretung: Entlastungsbetrag (§ 45b SGB XI)“ und keine Abtretung der Verhinderungspflege; vor der Unterschrift und nach einer Unterschrift ohne Auswahl steht dort keine Abtretung
+- **WHEN** Frau Meier gültige Erklärungen für Entlastungsbetrag und Verhinderungspflege hat, beide Budgets nutzt und die Betriebsdaten „T.i.G. Tag in Gemeinschaft GmbH“ nennen
+- **THEN** steht der Text einmal mit „§ 45b SGB XI“ und einmal mit „§ 39 SGB XI“ auf dem Nachweis, je mit „T.i.G. Tag in Gemeinschaft GmbH“
 
-#### Scenario: Nur Gewähltes wird gedruckt
+#### Scenario: Keine Erklärung hinterlegt
 
-- **WHEN** der Leistungsnachweis mit keiner, einer oder beiden Abtretungen gedruckt wird
-- **THEN** nennt er genau die gewählten, und ohne Auswahl fehlt die Zeile
+- **WHEN** für Frau Meier keine Abtretungserklärung hinterlegt ist
+- **THEN** enthält der Leistungsnachweis keinen Abtretungstext
 
-### Requirement: Hinweis bei herausgenommener Abtretung
+#### Scenario: Keine Auswahl beim Unterschreiben
 
-Das System MUST der Verwaltung auf der Seite „Unterschriften“ für den Monat die Kundinnen nennen, die § 45b bei der Unterschrift nicht gewählt haben, obwohl an ihre Pflegekasse abgerechnet wird. Die Auswahl MUST NOT ändern, an wen abgerechnet wird.
-
-#### Scenario: Hinweis bei herausgenommener Abtretung
-
-- **WHEN** Frau Meier, deren Rechnungen an die Pflegekasse gehen, ohne § 45b unterschreibt
-- **THEN** nennt die Seite „Unterschriften“ sie mit einem Hinweis, und ihre Abrechnungsart bleibt gleich; eine Kundin, die nicht gefragt wurde, erscheint dort nicht
+- **WHEN** Frau Meier den Monat unterschreibt
+- **THEN** zeigt der Dialog keine Auswahl zur Abtretung

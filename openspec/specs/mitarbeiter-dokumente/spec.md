@@ -46,12 +46,17 @@ Für ein Führungszeugnis SHALL das Büro statt einer Datei „nur eingesehen“
 
 ### Requirement: Prüfabstand je Dokumentart
 
-Jeder Mandant SHALL je Dokumentart einen Prüfabstand in Monaten (1 bis 120) oder keinen festlegen können. Ohne eigene Einstellung MUST für Führerschein, Führungszeugnis und Erste Hilfe je 24 Monate gelten, für alle anderen Arten keiner. Die Wiedervorlage eines Dokuments MUST sein „gültig bis“ sein, wenn eingetragen, sonst das Prüfdatum plus Prüfabstand, sonst keine. Ein geänderter Prüfabstand MUST sofort für alle Dokumente ohne „gültig bis“ gelten.
+Jeder Mandant SHALL je Dokumentart einen Prüfabstand in Monaten (1 bis 120) oder keinen festlegen können. Ohne eigene Einstellung MUST für Führerschein, Führungszeugnis, Erste Hilfe und Infektionsschutz je 24 Monate gelten, für alle anderen Arten keiner. Die Wiedervorlage eines Dokuments MUST sein „gültig bis“ sein, wenn eingetragen, sonst das Prüfdatum plus Prüfabstand, sonst keine. Ein geänderter Prüfabstand MUST sofort für alle Dokumente ohne „gültig bis“ gelten.
 
 #### Scenario: Führerschein alle 18 Monate
 
 - **WHEN** Matthias den Prüfabstand für Führerscheine auf 18 Monate stellt
 - **THEN** wird die Wiedervorlage von Petras Führerschein mit Prüfdatum 1. März 2026 der 1. September 2027
+
+#### Scenario: Infektionsschutz nach zwei Jahren
+
+- **WHEN** Matthias keinen eigenen Abstand gesetzt hat und Petras Belehrung zum Infektionsschutz am 1. März 2026 geprüft wurde
+- **THEN** ist die Wiedervorlage der 1. März 2028
 
 #### Scenario: Personalausweis mit Ablaufdatum
 

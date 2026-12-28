@@ -118,48 +118,34 @@ Zieht Nicole einen Einsatz einer Serie in eine andere Zelle, SHALL Nahbar die Se
 - **WHEN** Nicole am 10. Januar 2027 einen Eintrag verschieben will und „ab 4. Januar 2027“ wählt
 - **THEN** lehnt Nahbar das mit dem Hinweis „Das Datum muss nach dem Beginn der aktiven Serie, innerhalb ihrer Laufzeit und nicht in der Vergangenheit liegen.“ ab, und die Serie bleibt unverändert
 
-### Requirement: Vorschläge nach Zeit und Weg
+### Requirement: Angaben je Zelle ohne Rangfolge
 
-Nimmt Nicole eine Bedarfskarte auf, SHALL Nahbar jede Zelle der Tafel bewerten. Jede vorgeschlagene Zelle MUST ihre Gründe nennen: Stammkraft, bevorzugt, die passende Uhrzeit („passt 10:15–12:15“), den Umweg („+4 km Umweg“), die Reststunden bis zum Soll („3 Std. bis Soll“) und frühere Einsätze beim Kunden. Der Umweg ist die Mehrstrecke zwischen vorigem und nächstem Halt der Tour. Fehlt eine Position, MUST der Grund „Weg unbekannt“ lauten. Ausgeschlossene Kräfte, nicht verfügbare Wochentage, Zellen mit Konflikt und Zellen ohne passende Lücke MUST NOT vorgeschlagen werden.
+Nimmt Nicole eine Bedarfskarte auf, SHALL Nahbar jede Zelle der Tafel prüfen und mögliche Zellen gleichrangig hervorheben. Jede mögliche Zelle MUST zeigen: ob die Kraft den Kunden kennt (Stammkraft, bevorzugt oder Zahl früherer Einsätze), die passende Uhrzeit („passt 10:15–12:15“), den Umweg („+4 km Umweg“) und die freien Stunden bis zum Soll („3 Std. bis Soll“). Nahbar MUST NOT eine Rangfolge, einen besten Vorschlag oder eine Vorauswahl zeigen; im Listenmodus MUST die Reihenfolge alphabetisch nach Kraft und dann nach Tag sein. Die Teamleitung entscheidet. Fehlt eine Position, MUST „Weg unbekannt“ stehen. Ausgeschlossene Kräfte, nicht verfügbare Wochentage, Zellen mit Konflikt und Zellen ohne passende Lücke MUST gesperrt sein und den Grund nennen. Teamleitungen MUST nur Kräfte ihres Teams sehen. Die Angaben MUST bei 30 Kräften und zehn Tagen in unter einer Sekunde vorliegen.
 
-#### Scenario: Vorschläge mit Gründen
+#### Scenario: Angaben ohne Rangfolge
 
-- **WHEN** Petra (20 Wochenstunden, Ist A und B je 17) dienstags 08:00–10:00 bei Frau Meier ist, die Strecken Frau Meier–Helga Schneider 6 km, Helga Schneider–Petras Wohnort 5 km und Frau Meier–Petras Wohnort 7 km betragen, Sandras dienstags freier Tag 14 km Umweg bedeutet und Nicole die Karte „Helga Schneider · vormittags“ aufnimmt
-- **THEN** sind die ersten beiden Vorschläge Petras Dienstag in Woche A und in Woche B, je mit „passt 10:15–12:15“, „+4 km Umweg“ und „3 Std. bis Soll“, und Sandras Dienstag steht dahinter mit „+14 km Umweg“
+- **WHEN** Sandra Stammkraft von Helga Schneider ist, Petra den kleineren Umweg hat und Nicole die Karte „Helga Schneider · vormittags“ aufnimmt
+- **THEN** sind mögliche Zellen beider Kräfte gleich hervorgehoben, Sandras mit „Stammkraft“, beide mit Umweg und Stunden bis Soll, und im Listenmodus steht Petra vor Sandra
 
 #### Scenario: Weg unbekannt
 
 - **WHEN** für Helga Schneider keine Position gespeichert ist und Nicole ihre Karte aufnimmt
-- **THEN** nennen die Vorschläge statt eines Umwegs „Weg unbekannt“ und sind nach Reststunden bis Soll geordnet
+- **THEN** steht in den möglichen Zellen statt eines Umwegs „Weg unbekannt“
 
 #### Scenario: Ausgeschlossen, nicht verfügbar oder belegt
 
 - **WHEN** Helga Schneider Kathrin ausschließt, Melanie freitags nicht verfügbar ist, Claudia mittwochs von 08:00 bis 18:00 eingeplant ist und Matthias die Karte „Helga Schneider · vormittags“ aufnimmt
-- **THEN** enthalten die Vorschläge keine Zelle von Kathrin, keinen Freitag von Melanie und keinen Mittwoch von Claudia, und Claudias Mittwoch nennt als Grund der Sperre „kein freies Zeitfenster zwischen 10:00 und 13:00“
+- **THEN** sind Kathrins Zellen, Melanies Freitag und Claudias Mittwoch gesperrt, und Claudias Mittwoch nennt „kein freies Zeitfenster zwischen 10:00 und 13:00“
 
-### Requirement: Reihenfolge der Vorschläge
+#### Scenario: Teamleitung sieht ihr Team
 
-Die Vorschläge MUST so geordnet sein: Stammkraft, dann bevorzugte Kräfte, dann die übrigen; innerhalb dieser Gruppen Zellen ohne Warnung vor Zellen mit Warnung, dann weniger Umweg, dann mehr Reststunden bis Soll, dann mehr frühere Einsätze beim Kunden. Teamleitungen MUST nur Kräfte ihres Teams vorgeschlagen bekommen. Die Vorschläge MUST bei 30 Kräften und zehn Tagen in unter einer Sekunde vorliegen.
-
-#### Scenario: Stammkraft zuerst
-
-- **WHEN** der Bedarfseinsatz „vormittags“ von Helga Schneider die Stammkraft Sandra hat und Petra den kleineren Umweg hätte
-- **THEN** steht Sandras beste Zelle an erster Stelle mit dem Grund „Stammkraft“, vor Petras Zellen
-
-#### Scenario: Über dem Soll nachrangig
-
-- **WHEN** Claudia (20 Wochenstunden) in beiden Wochen 20 Stunden eingeplant hat, dienstags eine passende Lücke mit 2 km Umweg hat, Petras Dienstag 4 km Umweg bedeutet und Matthias die Karte „Helga Schneider · vormittags“ aufnimmt
-- **THEN** steht Petras Dienstag vor Claudias Dienstag, und Claudias Zelle trägt eine Warnung zu den Wochenstunden
-
-#### Scenario: Teamleitung bekommt ihr Team vorgeschlagen
-
-- **WHEN** Petra und Sandra in Nicoles Team A sind, Claudia in Team B, und zuerst Nicole, dann Matthias die Karte „Helga Schneider · vormittags“ aufnimmt
-- **THEN** nennen Nicoles Vorschläge nur Zellen von Petra und Sandra, und Matthias' Vorschläge auch Zellen von Claudia
+- **WHEN** Petra und Sandra in Nicoles Team A sind, Claudia in Team B, und zuerst Nicole, dann Matthias die Karte aufnimmt
+- **THEN** zeigt Nahbar Nicole nur Zellen von Petra und Sandra, Matthias auch die von Claudia
 
 #### Scenario: Antwortzeit bei voller Tafel
 
 - **WHEN** die Tafel 30 Kräfte mit je drei Einsätzen an jedem der zehn Werktage zeigt und Nicole eine Karte aufnimmt
-- **THEN** liegen die Vorschläge für alle Zellen in unter einer Sekunde vor
+- **THEN** liegen die Angaben für alle Zellen in unter einer Sekunde vor
 
 ### Requirement: Rechte auf der Planungstafel
 
