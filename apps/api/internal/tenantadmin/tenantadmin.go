@@ -16,9 +16,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"matthias/api/internal/addressbook"
 	"matthias/api/internal/db"
 	"matthias/api/internal/fieldcheck"
 	"matthias/api/internal/passwordlink"
+	"matthias/api/internal/travel"
 )
 
 var (
@@ -153,6 +155,9 @@ func Create(ctx context.Context, pool *pgxpool.Pool, values Values, admin Admin,
 			Scan(&t.ID, &t.Slug, &t.Name, &t.CreatedAt); err != nil {
 			return err
 		}
+		if err := addressbook.Office.Refresh(ctx, tx, t.ID, t.ID, addressbook.Place{}, travel.Point{}); err != nil {
+			return err
+		}
 		var userID string
 		// users.role office makes the users_default_role trigger grant the buero role.
 		err := tx.QueryRow(ctx, `
@@ -238,6 +243,10 @@ func Edit(ctx context.Context, pool *pgxpool.Pool, ref string, values Values) (t
 		if err != nil {
 			return err
 		}
+		place, err := addressbook.Office.Load(ctx, tx, found.ID, found.ID)
+		if err != nil {
+			return err
+		}
 		columns, args := values.columns()
 		sets := make([]string, len(columns))
 		for i, column := range columns {
@@ -249,6 +258,9 @@ func Edit(ctx context.Context, pool *pgxpool.Pool, ref string, values Values) (t
 			return ErrSlugTaken
 		}
 		if err != nil {
+			return err
+		}
+		if err := addressbook.Office.Refresh(ctx, tx, found.ID, found.ID, place, travel.Point{}); err != nil {
 			return err
 		}
 		t, err = findTenant(ctx, tx, found.ID)

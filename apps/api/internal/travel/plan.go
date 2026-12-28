@@ -77,17 +77,17 @@ func PlanDay(ctx context.Context, calc Calculator, home, office Place, stops []S
 	return legs
 }
 
-// nearest picks home or office, whichever is closer to target. On a tie, or
-// when neither distance is known, home wins and ok is false for the latter.
+// nearest picks home or office, whichever is closer to target; on a tie home
+// wins. The closer one is only known when both positions are: with one missing
+// the known distance may be the longer one, so ok is false.
 func nearest(ctx context.Context, calc Calculator, home, office Place, target Point) (Place, Distance, bool) {
-	homeDist, homeOK := calc.Distance(ctx, home.Point, target)
-	officeDist, officeOK := calc.Distance(ctx, office.Point, target)
-	switch {
-	case officeOK && (!homeOK || officeDist.Km < homeDist.Km):
-		return office, officeDist, true
-	case homeOK:
-		return home, homeDist, true
-	default:
-		return home, Distance{}, false
+	if !home.Valid() || !office.Valid() || !target.Valid() {
+		return Place{Label: home.Label}, Distance{}, false
 	}
+	homeDist, _ := calc.Distance(ctx, home.Point, target)
+	officeDist, _ := calc.Distance(ctx, office.Point, target)
+	if officeDist.Km < homeDist.Km {
+		return office, officeDist, true
+	}
+	return home, homeDist, true
 }

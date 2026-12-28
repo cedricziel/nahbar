@@ -107,7 +107,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 
 const tenantSelect = `
 	SELECT id::text, name, slug, street, zip, city, phone, email, tax_id, ik_number,
-	       logo_url, office_address, office_lat, office_lng,
+	       logo_url, office_address, office_lat, office_lng, geo_status,
 	       account_holder, iban, bic, bank_name, invoice_footer, payment_term_days, payment_term_payer_days,
 	       care_record_retention_years, billing_record_retention_years, device_approval,
 	       full_time_weekly_hours::float8, vacation_carryover_cutoff_month, vacation_carryover_cutoff_day
@@ -117,7 +117,7 @@ func (s *Server) loadTenant(r *http.Request, id string) (Tenant, error) {
 	var t Tenant
 	err := s.q(r).QueryRow(r.Context(), tenantSelect, id).
 		Scan(&t.ID, &t.Name, &t.Slug, &t.Street, &t.Zip, &t.City, &t.Phone, &t.Email,
-			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng,
+			&t.TaxID, &t.IKNumber, &t.LogoURL, &t.OfficeAddress, &t.OfficeLat, &t.OfficeLng, &t.PositionStatus,
 			&t.AccountHolder, &t.IBAN, &t.BIC, &t.BankName, &t.InvoiceFooter, &t.PaymentTermDays, &t.PayerPaymentTermDays,
 			&t.CareRecordRetentionYears, &t.BillingRecordRetentionYears, &t.DeviceApproval, &t.FullTimeWeeklyHours,
 			&t.VacationCarryoverCutoffMonth, &t.VacationCarryoverCutoffDay)

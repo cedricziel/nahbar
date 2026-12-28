@@ -96,6 +96,7 @@ var routes = []route{
 	{Method: "DELETE", Pattern: "/api/v1/import/presets/{id}"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}", Kind: "client"},
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}", Roles: officePDL, Kind: "client"},
+	{Method: "PUT", Pattern: "/api/v1/clients/{id}/position", Roles: officePDL, Kind: "client"},
 	{Method: "PUT", Pattern: "/api/v1/clients/{id}/assignment-defaults", Roles: officePDL, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/proof.pdf", Roles: []string{"office", "pdl", "client"}, Kind: "client"},
 	{Method: "GET", Pattern: "/api/v1/clients/{id}/budget-account", Roles: []string{"office", "pdl", "teamlead", "client"}, Kind: "client"},
@@ -141,6 +142,7 @@ var routes = []route{
 	{Method: "POST", Pattern: "/api/v1/import/employees/preview", Roles: officePDL},
 	{Method: "POST", Pattern: "/api/v1/import/employees", Roles: officePDL},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}", Kind: "employee"},
+	{Method: "PUT", Pattern: "/api/v1/employees/{id}/position", Roles: officePDL, Kind: "employee"},
 	{Method: "PUT", Pattern: "/api/v1/employees/{id}", Roles: officePDL, Kind: "employee"},
 	{Method: "GET", Pattern: "/api/v1/employees/personnel-sheets.csv", Roles: office},
 	{Method: "GET", Pattern: "/api/v1/employees/{id}/personnel-sheet.pdf", Roles: office, Kind: "employee"},
@@ -174,6 +176,7 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/tenant/vacation-carryover-cutoff", Roles: []string{"office"}},
 	{Method: "GET", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
+	{Method: "PUT", Pattern: "/api/v1/tenant/position", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/profile", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/device-approval", Roles: []string{"office"}},
 

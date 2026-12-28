@@ -12,11 +12,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+
+	"matthias/api/internal/addressbook"
+	"matthias/api/internal/travel"
 )
 
 var clientSelect = `
 	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level, c.care_level_since,
-	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
+	       c.street, c.zip, c.city, c.lat, c.lng, c.geo_status, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
 	       c.notes, c.care_hints, c.contacts::text, c.insurance_number, c.identifier, c.archived_at, c.anonymized_at,
@@ -45,8 +48,8 @@ type clientRequest struct {
 	Street                  string    `json:"street"`
 	Zip                     string    `json:"zip"`
 	City                    string    `json:"city"`
-	Lat                     float64   `json:"lat"`
-	Lng                     float64   `json:"lng"`
+	Lat                     float64   `json:"lat,omitzero"`
+	Lng                     float64   `json:"lng,omitzero"`
 	Phone                   string    `json:"phone"`
 	Email                   string    `json:"email"`
 	PayerID                 *string   `json:"payerId"`
@@ -221,11 +224,15 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not create client")
 		return
 	}
+	if err := addressbook.Client.Refresh(r.Context(), s.q(r), c.TenantID, id, addressbook.Place{}, req.point()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not look up the address")
+		return
+	}
 	if err := s.writeFlatCareDemand(r, id, req.CareDemand); err != nil {
 		fail(w, http.StatusInternalServerError, "could not create care demand")
 		return
 	}
-	s.audit(r, "create", "client", id, nil, req)
+	s.audit(r, "create", "client", id, nil, req.withoutPosition())
 	item, _ := s.loadClient(r, id)
 	writeJSON(w, http.StatusCreated, item)
 }
@@ -249,6 +256,11 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	if current.ArchivedAt != nil {
 		fail(w, http.StatusConflict, "an archived client is read-only")
+		return
+	}
+	place, err := addressbook.Client.Load(r.Context(), s.q(r), c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
 		return
 	}
 	before := current.request()
@@ -306,6 +318,10 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not update client")
 		return
 	}
+	if err := addressbook.Client.Refresh(r.Context(), s.q(r), c.TenantID, id, place, req.point()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not look up the address")
+		return
+	}
 	// A client with several Einsätze has no single flat demand: a form that sends none keeps them all.
 	keepSlots := req.CareDemand == nil && len(current.CareSlots) > 1
 	if !keepSlots && !sameDemand(current.CareDemand, req.CareDemand) {
@@ -318,7 +334,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.audit(r, "update", "client", id, before, req)
+	s.audit(r, "update", "client", id, before.withoutPosition(), req.withoutPosition())
 	resp := clientResponse{}
 	if end != nil && (current.EndDate == nil || !current.EndDate.Equal(*end)) {
 		if resp.ContractEnd, err = s.endPlanningAtContractEnd(r, id, *end); err != nil {
@@ -329,6 +345,14 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	resp.Client, _ = s.loadClient(r, id)
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (req clientRequest) point() travel.Point { return travel.Point{Lat: req.Lat, Lng: req.Lng} }
+
+// withoutPosition is the request as the audit trail may keep it.
+func (req clientRequest) withoutPosition() clientRequest {
+	req.Lat, req.Lng = 0, 0
+	return req
 }
 
 // request converts a stored client back into the shape accepted by PUT.
@@ -499,7 +523,7 @@ func scanClient(row interface{ Scan(...any) error }) (Client, error) {
 	var intake ClientIntake
 	err := row.Scan(append([]any{
 		&item.ID, &item.FirstName, &item.LastName, &item.BirthDate, &item.CareLevel, &item.CareLevelSince,
-		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.Phone, &item.Email,
+		&item.Street, &item.Zip, &item.City, &item.Lat, &item.Lng, &item.PositionStatus, &item.Phone, &item.Email,
 		&item.PayerID, &item.PayerName, &item.BillingMode, &item.AssignmentSigned,
 		&item.AssignmentValidFrom, &item.AssignmentValidUntil, &item.BudgetCents, &item.VerhinderungBudgetCents, &item.ReliefInUse, &item.Status, &item.StartDate, &item.EndDate,
 		&item.Notes, &item.CareHints, &contacts, &item.InsuranceNumber, &item.Identifier, &item.ArchivedAt, &item.AnonymizedAt, &item.PlannedHours, &item.ActualHours,
@@ -676,7 +700,7 @@ func bothWished(preferred, excluded []string) bool {
 const employeeSelect = `
 	SELECT e.id::text, e.first_name, e.last_name, e.email, e.phone, e.employment_type,
 	       e.weekly_hours, e.vacation_days, e.vacation_carryover, e.qualifications::text,
-	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.start_date, e.exit_date, e.contract_end, e.active,
+	       e.team, e.location, e.home_address, e.home_lat, e.home_lng, e.geo_status, e.start_date, e.exit_date, e.contract_end, e.active,
 	       e.archived_at, e.anonymized_at, e.unavailable_weekdays::int[], e.planning_note, e.max_weekly_hours::float8,
 	       COALESCE((SELECT ROUND(SUM(EXTRACT(EPOCH FROM (v.planned_end-v.planned_start))/3600.0))
 	                 FROM visits v WHERE v.employee_id=e.id AND v.tenant_id=e.tenant_id
@@ -703,8 +727,8 @@ type employeeRequest struct {
 	Team              string          `json:"team"`
 	Location          string          `json:"location"`
 	HomeAddress       string          `json:"homeAddress"`
-	HomeLat           float64         `json:"homeLat"`
-	HomeLng           float64         `json:"homeLng"`
+	HomeLat           float64         `json:"homeLat,omitzero"`
+	HomeLng           float64         `json:"homeLng,omitzero"`
 	StartDate         string          `json:"startDate"`
 	ExitDate          *string         `json:"exitDate"`
 	ContractEnd       *string         `json:"contractEnd"`
@@ -861,8 +885,12 @@ func (s *Server) createEmployee(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if err := addressbook.Employee.Refresh(r.Context(), s.q(r), c.TenantID, id, addressbook.Place{}, req.point()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not look up the address")
+		return
+	}
 	req.Personnel = nil
-	s.audit(r, "create", "employee", id, nil, req)
+	s.audit(r, "create", "employee", id, nil, req.withoutPosition())
 	item, _ := s.employeeByID(r, id)
 	writeJSON(w, http.StatusCreated, item)
 }
@@ -885,6 +913,11 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 	if current.ArchivedAt != nil {
 		fail(w, http.StatusConflict, "an archived employee is read-only")
+		return
+	}
+	place, err := addressbook.Employee.Load(r.Context(), s.q(r), c.TenantID, id)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load employee")
 		return
 	}
 	before := current.request()
@@ -950,8 +983,12 @@ func (s *Server) updateEmployee(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if err := addressbook.Employee.Refresh(r.Context(), s.q(r), c.TenantID, id, place, req.point()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not look up the address")
+		return
+	}
 	req.Personnel = nil
-	s.audit(r, "update", "employee", id, before, req)
+	s.audit(r, "update", "employee", id, before.withoutPosition(), req.withoutPosition())
 	resp := employeeResponse{}
 	if exit != nil && (current.ExitDate == nil || !current.ExitDate.Equal(*exit)) {
 		if resp.ExitPlanning, err = s.endPlanningAtExit(r, id, *exit); err != nil {
@@ -991,6 +1028,16 @@ func (s *Server) endPlanningAtExit(r *http.Request, employeeID string, exit time
 		  AND `+afterExitSQL("planned_start", "$3::date"),
 		tenantID, employeeID, exit).Scan(&out.VisitsNeedingSubstitute)
 	return out, err
+}
+
+func (req employeeRequest) point() travel.Point {
+	return travel.Point{Lat: req.HomeLat, Lng: req.HomeLng}
+}
+
+// withoutPosition is the request as the audit trail may keep it.
+func (req employeeRequest) withoutPosition() employeeRequest {
+	req.HomeLat, req.HomeLng = 0, 0
+	return req
 }
 
 // request converts a stored employee back into the shape accepted by PUT.
@@ -1068,7 +1115,7 @@ func scanEmployee(row interface{ Scan(...any) error }) (Employee, error) {
 	var quals string
 	err := row.Scan(&item.ID, &item.FirstName, &item.LastName, &item.Email, &item.Phone, &item.EmploymentType,
 		&item.WeeklyHours, &item.VacationDays, &item.VacationCarryover, &quals, &item.Team, &item.Location,
-		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.StartDate, &item.ExitDate, &item.ContractEnd, &item.Active,
+		&item.HomeAddress, &item.HomeLat, &item.HomeLng, &item.PositionStatus, &item.StartDate, &item.ExitDate, &item.ContractEnd, &item.Active,
 		&item.ArchivedAt, &item.AnonymizedAt, &item.UnavailableWeekdays, &item.PlanningNote, &item.MaxWeeklyHours,
 		&item.PlannedHours, &item.ActualHours)
 	if err != nil {

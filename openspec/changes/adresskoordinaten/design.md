@@ -21,8 +21,9 @@ Postleitzahl und Ortsteil fehlen. Die Gemeinde ergibt sich deshalb aus dem Ort d
 - **Laden als eigener Befehl.** `/app/addresses` lädt die Datei, rechnet nach WGS84 um und ersetzt das Verzeichnis in einer Transaktion. Auf Hive läuft er bei jedem Deploy als eigener Dienst und tut nichts, solange der Bestand jünger als 90 Tage ist. Die API wartet nicht darauf. An die Quelle geht nur der Abruf der Datei.
 - **Strenge Suche.** Schreibweisen wie „Str.“ und „Straße“, Bindestriche und Umlaute werden angeglichen. Eine unbekannte Hausnummer wird nicht durch eine benachbarte ersetzt. Liegen die Treffer mehr als 100 m auseinander, ist die Adresse mehrdeutig.
 - **Postleitzahl vor Ortsname.** Eine Postleitzahl außerhalb der NRW-Bereiche schließt die Suche aus. Sonst fände „06108 Halle“ das westfälische Halle.
-- **Stand statt Sonderwert.** `geo_status` steht neben den Koordinaten. Nur `found` und `manual` gelten als bekannte Position. Die alte Vorgabe in Düsseldorf und 0,0 haben den Stand `open` und zählen damit als unbekannt, ohne dass Bestandsdaten umgeschrieben werden.
-- **Migration.** Additiv. Koordinaten, die weder 0,0 noch die alte Vorgabe sind, hat jemand ausdrücklich gesetzt; sie erhalten `manual`. Keine Fahrt ändert sich.
+- **Unbekannt heißt überall 0,0.** `geo_status` steht neben den Koordinaten und nennt den Grund: `open`, `found`, `manual`, `not_found`, `ambiguous` oder `outside`. Bei `found` und `manual` stehen echte Koordinaten, bei jedem anderen Stand steht 0,0. Fahrten und Planungstafel werten 0,0 schon heute als unbekannt und brauchen keine zweite Prüfung.
+- **Migration.** Die alte Vorgabe in Düsseldorf wird zu 0,0 mit dem Stand `open`. Koordinaten anonymisierter Personen werden gelöscht. Alle übrigen Koordinaten hat jemand ausdrücklich gesetzt; sie erhalten `manual`. Keine gespeicherte Fahrt ändert sich.
+- **Wohnort nur als Stand.** Die API nennt bei Mitarbeitenden den Stand der Position, nicht die Koordinaten. Diese verrieten die private Anschrift auch Personen ohne Leserecht für die Personalakte.
 - **Adresse der Mitarbeitenden.** Maßgeblich ist die private Anschrift aus der Personalakte. Fehlt sie, gilt das ältere Freitextfeld.
 - **Adresse des Büros.** Maßgeblich ist die Anschrift in den Stammdaten des Trägers.
 
