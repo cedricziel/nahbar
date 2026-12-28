@@ -1,7 +1,6 @@
 package budget
 
 import (
-	"maps"
 	"sort"
 	"time"
 )
@@ -116,11 +115,7 @@ func (in Input) yearPool(year, carry int, extra map[YM]int) (entitlement, rest i
 // were released and do not count.
 func (in Input) quarterPools(year, carry int, extra map[YM]int) (entitlement, rest int) {
 	billed, _, _ := in.runYear(year, carry, true)
-	in.EntlastungUsed = maps.Clone(in.EntlastungUsed)
-	for m, cents := range extra {
-		in.EntlastungUsed[m] += cents
-	}
-	rows, _, _ := in.runYear(year, carry, true)
+	rows, _, _ := in.withUse(extra).runYear(year, carry, true)
 	short := 0
 	for i, row := range rows {
 		entitlement += row.AccruedCents + row.FromCarryOverCents

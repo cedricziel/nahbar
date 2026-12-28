@@ -445,14 +445,17 @@ func (s *Server) setBudgetRate(w http.ResponseWriter, r *http.Request) {
 // ClientBudget is the current year's account of a client as of today, plus
 // completed visits that are not billed yet (see budget.OpenUse).
 type ClientBudget struct {
-	Year                       int     `json:"year"`
-	MonthlyRateCents           int     `json:"monthlyRateCents"`
-	AccruedCents               int     `json:"accruedCents"`
-	BilledCents                int     `json:"billedCents"`
-	CarryOverRemainingCents    int     `json:"carryOverRemainingCents"`
-	CarryOverExpiresOn         string  `json:"carryOverExpiresOn"`
-	AvailableCents             int     `json:"availableCents"`
-	PendingCents               int     `json:"pendingCents"`
+	Year                    int    `json:"year"`
+	MonthlyRateCents        int    `json:"monthlyRateCents"`
+	AccruedCents            int    `json:"accruedCents"`
+	BilledCents             int    `json:"billedCents"`
+	CarryOverRemainingCents int    `json:"carryOverRemainingCents"`
+	CarryOverExpiresOn      string `json:"carryOverExpiresOn"`
+	AvailableCents          int    `json:"availableCents"`
+	PendingCents            int    `json:"pendingCents"`
+	// OverdrawnCents is the part of the unbilled visits that was not yet
+	// released in their service month (see budget.Overdrawn).
+	OverdrawnCents             int     `json:"overdrawnCents"`
 	Percent                    float64 `json:"percent"`
 	VerhinderungYearlyCents    int     `json:"verhinderungYearlyCents"`
 	VerhinderungAvailableCents int     `json:"verhinderungAvailableCents"`
@@ -537,11 +540,12 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 	}
 	out := make(map[string]ClientBudget, len(inputs))
 	for id, in := range inputs {
-		a := budget.Compute(*in, today.Year(), today)
+		a, open := budget.Compute(*in, today.Year(), today), unbilled[id].byMonth()
 		b := ClientBudget{
 			Year: a.Year, MonthlyRateCents: a.MonthlyRateCents, AccruedCents: a.AccruedCents, BilledCents: a.BilledCents,
 			CarryOverRemainingCents: a.CarryOverRemainingCents, CarryOverExpiresOn: a.CarryOverExpiresOn,
-			AvailableCents: a.AvailableCents, PendingCents: budget.OpenUse(*in, unbilled[id].byMonth(), today), Quarter: a.Quarter,
+			AvailableCents: a.AvailableCents, Quarter: a.Quarter,
+			PendingCents: budget.OpenUse(*in, open, today), OverdrawnCents: budget.Overdrawn(*in, open, today),
 			VerhinderungYearlyCents: a.Verhinderung.YearlyCents, VerhinderungAvailableCents: a.Verhinderung.AvailableCents,
 			Forecast: forecasts[id],
 		}
@@ -550,6 +554,9 @@ func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []
 			b.Percent = round1(float64(b.PendingCents) / float64(b.AvailableCents) * 100)
 		case b.PendingCents > 0:
 			b.Percent = 100
+		}
+		if b.OverdrawnCents > 0 {
+			b.Percent = max(b.Percent, 100)
 		}
 		out[id] = b
 	}

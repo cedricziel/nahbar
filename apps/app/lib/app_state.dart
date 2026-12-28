@@ -1155,7 +1155,12 @@ class AppState extends ChangeNotifier implements ImportService {
       clients
           .where((c) => c.status == 'active' && c.budgetPercent >= 80)
           .map(
-            (c) => BudgetWarning(c.name, c.account.availableCents, c.usedCents),
+            (c) => BudgetWarning(
+              c.name,
+              c.account.availableCents,
+              c.usedCents,
+              c.budgetPercent,
+            ),
           )
           .toList()
         ..sort((a, b) => b.percent.compareTo(a.percent));

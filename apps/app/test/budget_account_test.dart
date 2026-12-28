@@ -28,19 +28,20 @@ const _budget2026 = {
   'verhinderungAvailableCents': 253900,
 };
 
-/// February 2027: 100,00 € of the first quarter are billed.
+/// February 2027: 100,00 € are billed, 262,00 € are released, and 50,00 € are
+/// left from 2026.
 const _budget2027 = {
   'year': 2027,
   'monthlyRateCents': 13100,
   'accruedCents': 26200,
   'billedCents': 10000,
-  'carryOverRemainingCents': 0,
+  'carryOverRemainingCents': 5000,
   'carryOverExpiresOn': '2027-06-30',
-  'availableCents': 16200,
+  'availableCents': 21200,
   'verhinderungYearlyCents': 165000,
   'verhinderungAvailableCents': 165000,
   'quarter': {
-    'cents': 26200,
+    'cents': 39300,
     'availableCents': 16200,
     'lapsedCents': 0,
     'expiresOn': '2027-03-31',
@@ -168,28 +169,51 @@ void main() {
       appState = await _state(tester, 'office', budget: _budget2027);
       await _pump(tester, width, BudgetsPage(state: appState));
 
-      expect(find.text('${_eur(13100)} / Monat'), findsOne);
+      final release = '${_eur(13100)} je Monat, ${_eur(39300)} im Quartal';
+      final rest = '${_eur(5000)} Rest aus 2026 verfallen am 30.06.2027';
+      void expectAccount() {
+        expect(find.text('${_eur(21200)} verfügbar'), findsOne);
+        expect(find.text(release), findsOne);
+        expect(
+          find.text('${_eur(16200)} verfügbar, verfällt am 31.03.2027'),
+          findsOne,
+        );
+        expect(find.text(rest), findsOne);
+        expect(find.text('Rest aus 2026'), findsOne);
+        expect(find.textContaining('Übertrag aus'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(find.text(release), findsOne);
+      expect(find.byTooltip(rest), findsOne);
+      expect(find.textContaining('Rest aus 2026 bis 30.06.'), findsOne);
       expect(find.textContaining('PG 3: ${euro(165000)}'), findsOne);
       expect(find.textContaining('verfällt am 31.03.2027'), findsWidgets);
       for (final old in ['Folgejahres', 'Gemeinsamer']) {
         expect(find.textContaining(old), findsNothing);
       }
+      expect(tester.takeException(), isNull);
 
       await _pump(
         tester,
         width,
         const ClientDetailPage(clientId: 'c1', tab: 'budgets'),
       );
+      expectAccount();
 
-      expect(
-        find.text(
-          'noch ${_eur(16200)} von ${_eur(26200)}, verfällt am 31.03.2027',
-        ),
-        findsOne,
-      );
-      expect(find.text('${_eur(26200)} (${_eur(13100)} je Monat)'), findsOne);
-      expect(find.text('Übertrag aus 2026'), findsNothing);
-      expect(tester.takeException(), isNull);
+      final own = await _state(tester, 'client', budget: _budget2027);
+      await _pump(tester, width, ClientHomePage(state: own));
+      expectAccount();
     });
   }
+
+  testWidgets('visits beyond their month count as overdrawn', (tester) async {
+    final state = await _state(
+      tester,
+      'office',
+      budget: {..._budget2027, 'overdrawnCents': 100},
+    );
+    expect(state.clients.single.budgetPercent, 100);
+    expect(state.clients.single.budgetLabel, 'Überschritten');
+  });
 }

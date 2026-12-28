@@ -241,6 +241,7 @@ BudgetSummary budgetSummaryFromJson(Json row) => BudgetSummary(
     ),
     _ => null,
   },
+  overdrawnCents: row.integer('overdrawnCents'),
   forecast: row['forecast'] is Json
       ? _budgetForecastFromJson(row['forecast'] as Json)
       : null,
@@ -1209,6 +1210,7 @@ DashboardSummary dashboardSummaryFromJson(Json body) => DashboardSummary(
         w.text('clientName'),
         w.integer('budgetCents'),
         w.integer('usedCents'),
+        w.decimal('percent'),
       ),
   ],
   teams: _strings(body['teams']),

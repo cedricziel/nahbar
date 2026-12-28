@@ -262,8 +262,13 @@ class Client {
       budget ??
       BudgetSummary.estimate(budgetCents ?? demoMonthlyCents, DateTime.now());
 
-  /// Share of the available Entlastungsbetrag that unbilled visits take.
-  double get budgetPercent => usagePercent(usedCents, account.availableCents);
+  /// Share of the available Entlastungsbetrag that unbilled visits take; at
+  /// least 100 when some exceed what was released in their service month.
+  double get budgetPercent {
+    final percent = usagePercent(usedCents, account.availableCents);
+    return account.overdrawnCents > 0 && percent < 100 ? 100 : percent;
+  }
+
   int get remainingCents => account.availableCents - usedCents;
 
   String get budgetLabel => budgetUsageLabel(budgetPercent);
@@ -1990,11 +1995,16 @@ class ExpiringQualification {
 /// A client whose unbilled visits ([usedCents]) reach 80 % of the
 /// Entlastungsbetrag available today ([budgetCents]).
 class BudgetWarning {
-  BudgetWarning(this.clientName, this.budgetCents, this.usedCents);
+  BudgetWarning(
+    this.clientName,
+    this.budgetCents,
+    this.usedCents,
+    this.percent,
+  );
   final String clientName;
   final int budgetCents;
   final int usedCents;
-  double get percent => usagePercent(usedCents, budgetCents);
+  final double percent;
 }
 
 /// The state of a budget at [percent] use, in words.
@@ -2028,6 +2038,7 @@ class BudgetSummary {
     this.verhinderungYearlyCents = 0,
     this.verhinderungAvailableCents = 0,
     this.quarter,
+    this.overdrawnCents = 0,
     this.forecast,
   });
 
@@ -2058,20 +2069,28 @@ class BudgetSummary {
   /// quarter's end (from 2027); null in earlier years.
   final BudgetQuarter? quarter;
 
+  /// The part of the unbilled visits that was not yet released in their
+  /// service month; always 0 in monthly years.
+  final int overdrawnCents;
+
   /// Outlook to 31 December; null for those who may not see it, for private
   /// clients and offline.
   final BudgetForecast? forecast;
 
+  /// „Übertrag aus 2025“, or „Rest aus 2026“ beside the quarterly amount.
+  String get carryOverLabel =>
+      '${quarter == null ? 'Übertrag' : 'Rest'} aus ${year - 1}';
+
   /// „87,00 € Übertrag aus 2025 verfallen am 30.06.2026“, or null without one.
   String? get carryOverNotice =>
       carryOverRemainingCents > 0 && carryOverExpiresOn != null
-      ? '${euro(carryOverRemainingCents, precise: true)} Übertrag aus ${year - 1} '
+      ? '${euro(carryOverRemainingCents, precise: true)} $carryOverLabel '
             'verfallen am ${dateDe(carryOverExpiresOn!)}'
       : null;
 }
 
-/// The Entlastungsbetrag saved in the current quarter so far, [cents], and
-/// what is left of it; the rest lapses on [expiresOn].
+/// The Entlastungsbetrag of the current quarter, [cents], and what is released
+/// so far and unused; the rest lapses on [expiresOn].
 class BudgetQuarter {
   const BudgetQuarter({
     required this.cents,
@@ -2085,6 +2104,11 @@ class BudgetQuarter {
   /// What lapsed at the ends of the year's earlier quarters.
   final int lapsedCents;
   final DateTime expiresOn;
+
+  /// „131,00 € je Monat, 393,00 € im Quartal“
+  static String releaseLabel(int monthlyCents, int quarterCents) =>
+      '${euro(monthlyCents, precise: true)} je Monat, '
+      '${euro(quarterCents, precise: true)} im Quartal';
 
   /// „verfällt am 31.03.2027“
   String get lapseLabel => 'verfällt am ${dateDe(expiresOn)}';
