@@ -2,6 +2,7 @@ package api
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -47,13 +48,10 @@ func (e *itEnv) privateRoom(t *testing.T, fx tenantFx, token, name string, peopl
 	return e.createRoom(t, token, map[string]any{"name": name, "kind": "personen", "userIds": ids})
 }
 
+// memberNames lists the members of the room who can take part.
 func (e *itEnv) memberNames(t *testing.T, token, room string) []string {
 	t.Helper()
-	names := []string{}
-	for _, m := range items(t, e.expect(t, 200, "GET", chatRoomsPath+"/"+room+"/members", token, nil)) {
-		names = append(names, m["name"].(string))
-	}
-	return names
+	return slices.DeleteFunc(e.membership(t, token, room), func(name string) bool { return strings.HasSuffix(name, " (inactive)") })
 }
 
 // Story: chat: Raum mit ausgewählten Personen

@@ -28,6 +28,7 @@ var userMessages = map[string]userMessage{
 	"chat room not found":                                                   {"", "Diesen Raum gibt es nicht."},
 	"not a member of this chat room":                                        {"", "Sie sind in diesem Raum nicht Mitglied."},
 	"the general chat room stays for everyone":                              {"general_room", "„Allgemein“ bleibt für alle Mitarbeitenden und lässt sich weder umbenennen noch archivieren."},
+	"the chat room is archived":                                             {"room_archived", "Der Raum ist archiviert und lässt sich nicht mehr ändern."},
 	"the chat room still has a manager":                                     {"room_has_manager", "Ein Mitglied kann den Raum noch verwalten."},
 	"could not load chat rooms":                                             {"", "Die Räume konnten nicht geladen werden."},
 	"could not load chat room":                                              {"", "Der Raum konnte nicht geladen werden."},

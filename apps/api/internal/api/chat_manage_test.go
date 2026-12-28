@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"slices"
+	"sync"
 	"testing"
+	"time"
 )
 
 // roomNotes are the notes a room keeps about its membership, as
@@ -12,7 +16,7 @@ func (e *itEnv) roomNotes(t *testing.T, room string) string {
 	return e.scalar(t, `
 		SELECT coalesce(string_agg(concat_ws(' ', m.event, nullif(m.event_membership, ''), 'by', a.name,
 			(SELECT string_agg(u.name, ',' ORDER BY u.name) FROM users u WHERE u.id = ANY(m.event_user_ids))),
-			'; ' ORDER BY m.created_at, m.event), '')
+			'; ' ORDER BY m.seq), '')
 		FROM chat_messages m JOIN users a ON a.id = m.author_id WHERE m.room_id = $1`, room)
 }
 
@@ -34,7 +38,7 @@ func TestChatRoomWithoutAManagerIsTakenOver(t *testing.T) {
 	if taken["isMember"] != true || taken["kind"] != "personen" {
 		t.Errorf("after the takeover %v", taken)
 	}
-	if got := e.memberNames(t, leitung, room); !slices.Equal(got, []string{"field", "leitung"}) {
+	if got := e.membership(t, leitung, room); !slices.Equal(got, []string{"field", "leitung", "teamlead (inactive)"}) {
 		t.Errorf("members %v", got)
 	}
 	if got, want := e.roomNotes(t, room), "taken_over by leitung leitung"; got != want {
@@ -93,19 +97,117 @@ func TestChatRoomKeepsNotesAboutItsMembers(t *testing.T) {
 
 	// A selection needs to be named; switching back would otherwise empty the room.
 	e.expect(t, 422, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"kind": "personen"})
+
+	// Those who lose the room with the switch are in no other note.
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"kind": "personen", "userIds": []string{e.chatUser(t, fx, "field")}})
+	want += "; membership_changed personen by pdl field,pdl"
+	if got := e.roomNotes(t, room); got != want {
+		t.Errorf("notes %q, want %q", got, want)
+	}
 }
 
-func TestSavingASelectionKeepsThoseWhoCannotSignIn(t *testing.T) {
+// membership lists the members token sees, marking those who cannot take part.
+func (e *itEnv) membership(t *testing.T, token, room string) []string {
+	t.Helper()
+	names := []string{}
+	for _, m := range items(t, e.expect(t, 200, "GET", chatRoomsPath+"/"+room+"/members", token, nil)) {
+		name := m["name"].(string)
+		if m["inactive"] == true {
+			name += " (inactive)"
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+func TestSelectedPeopleWhoCannotSignInStayVisibleToManagersUntilRemoved(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	pdl := fx.Tokens["pdl"]
 	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field", "teamlead")
-	e.exec(t, `UPDATE users SET active=false WHERE id=$1`, e.chatUser(t, fx, "teamlead"))
+	blocked := e.chatUser(t, fx, "teamlead")
+	e.exec(t, `UPDATE users SET active=false WHERE id=$1`, blocked)
 
+	if got := e.membership(t, pdl, room); !slices.Equal(got, []string{"field", "pdl", "teamlead (inactive)"}) {
+		t.Errorf("a manager sees %v", got)
+	}
+	if got := e.membership(t, fx.Tokens["field"], room); !slices.Equal(got, []string{"field", "pdl"}) {
+		t.Errorf("another member sees %v", got)
+	}
+	// Named in the selection they stay; left out of it they go, with a note.
+	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"userIds": []string{e.chatUser(t, fx, "field"), blocked}})
+	if got := e.roomNotes(t, room); got != "" {
+		t.Errorf("notes %q after keeping everyone", got)
+	}
 	e.expect(t, 200, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"userIds": []string{}})
-	e.exec(t, `UPDATE users SET active=true WHERE id=$1`, e.chatUser(t, fx, "teamlead"))
-	if got := e.memberNames(t, pdl, room); !slices.Equal(got, []string{"pdl", "teamlead"}) {
-		t.Errorf("members after unblocking %v, want pdl and teamlead", got)
+	if got, want := e.roomNotes(t, room), "members_removed by pdl field,teamlead"; got != want {
+		t.Errorf("notes %q, want %q", got, want)
+	}
+	e.exec(t, `UPDATE users SET active=true WHERE id=$1`, blocked)
+	if got := e.membership(t, pdl, room); !slices.Equal(got, []string{"pdl"}) {
+		t.Errorf("members after unblocking %v, want pdl alone", got)
+	}
+}
+
+// Both requests touch the role and the room; neither may fail with a deadlock.
+func TestDeletingARoleWhileItsChatRoomChanges(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office, pdl := fx.Tokens["office"], fx.Tokens["pdl"]
+	for i := range 10 {
+		key := fmt.Sprintf("nacht%d", i)
+		e.newRole(t, office, key, "chat.nutzen")
+		roles := []string{"pdl", key}
+		room := e.createRoom(t, pdl, map[string]any{"name": key, "kind": "rollen", "roleKeys": roles})
+		var changed, deleted int
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			changed, _ = e.call(t, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"roleKeys": roles})
+		}()
+		go func() {
+			defer wg.Done()
+			deleted, _ = e.call(t, "DELETE", "/api/v1/roles/"+key, office, nil)
+		}()
+		wg.Wait()
+		// The change comes too late for the role in some rounds.
+		if deleted != 204 || changed != 200 && changed != 422 {
+			t.Fatalf("round %d: delete answers %d, change %d", i, deleted, changed)
+		}
+	}
+}
+
+// Read and mute state reference the room. Managing it must not wait for them.
+func TestChangingAChatRoomDoesNotWaitForItsReaders(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
+	ctx := context.Background()
+	reader, err := e.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reader.Rollback(ctx) }()
+	if _, err := reader.Exec(ctx, `INSERT INTO chat_read_states (tenant_id, room_id, user_id) VALUES ($1,$2,$3)`,
+		fx.ID, room, e.chatUser(t, fx, "field")); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan int, 1)
+	go func() {
+		status, _ := e.call(t, "PATCH", chatRoomsPath+"/"+room, pdl, map[string]any{"purpose": "Übergaben"})
+		done <- status
+	}()
+	select {
+	case status := <-done:
+		if status != 200 {
+			t.Errorf("status %d", status)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the change waits for someone's read state")
+		_ = reader.Rollback(ctx)
+		<-done
 	}
 }
 
@@ -155,6 +257,10 @@ func TestArchivedChatRoomStaysListed(t *testing.T) {
 	}
 	if got := e.rooms(t, fx.Tokens["field"])["Frühdienst"]; got["archived"] != true {
 		t.Errorf("the member sees %v, want it still listed", got)
+	}
+	// It stays as it was archived.
+	if got := e.expect(t, 409, "PATCH", chatRoomsPath+"/"+room, fx.Tokens["pdl"], map[string]any{"name": "Neu"})["reason"]; got != "room_archived" {
+		t.Errorf("refused as %v, want room_archived", got)
 	}
 }
 

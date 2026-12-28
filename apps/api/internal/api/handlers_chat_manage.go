@@ -13,12 +13,20 @@ import (
 // the request ends.
 func (s *Server) lockChatRoom(w http.ResponseWriter, r *http.Request) bool {
 	if id := chi.URLParam(r, "id"); mustUUID(id) {
-		if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM chat_rooms WHERE id=$1 FOR UPDATE`, id); err != nil {
+		if _, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM chat_rooms WHERE id=$1 FOR NO KEY UPDATE`, id); err != nil {
 			fail(w, http.StatusInternalServerError, "could not load chat room")
 			return false
 		}
 	}
 	return true
+}
+
+// lockChatRoomsNaming locks the rooms that name the role, for its deletion
+// before the role itself: a change of such a room locks it first and then the
+// role, so the other order would deadlock.
+func (s *Server) lockChatRoomsNaming(r *http.Request, role string) error {
+	_, err := s.q(r).Exec(r.Context(), `SELECT 1 FROM chat_rooms WHERE $1 = ANY(role_keys) ORDER BY id FOR NO KEY UPDATE`, role)
+	return err
 }
 
 // chatSelection are the people chosen for the room, whether or not they can
@@ -32,12 +40,11 @@ func (s *Server) chatSelection(r *http.Request, room string) ([]string, error) {
 }
 
 // selectChatPeople makes ids the selection of the room and reports who came and
-// went. Those who cannot sign in just now are not offered, so they stay.
+// went.
 func (s *Server) selectChatPeople(r *http.Request, room string, ids []string) (added, removed []string, err error) {
-	rows, err := s.q(r).Query(r.Context(), `DELETE FROM chat_room_members p
-		WHERE p.room_id = $2 AND NOT p.user_id = ANY($3::uuid[])
-			AND EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id AND `+chatEligible+`)
-		RETURNING p.user_id::text`, chatSystemRoles("chat.nutzen"), room, ids)
+	rows, err := s.q(r).Query(r.Context(), `DELETE FROM chat_room_members
+		WHERE room_id = $1 AND NOT user_id = ANY($2::uuid[])
+		RETURNING user_id::text`, room, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -63,6 +70,10 @@ func (s *Server) updateChatRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	before, ok := s.memberChatRoom(w, r)
 	if !ok {
+		return
+	}
+	if before.Archived {
+		fail(w, http.StatusConflict, "the chat room is archived")
 		return
 	}
 	var req chatRoomRequest
@@ -111,7 +122,7 @@ func (s *Server) applyChatRoom(r *http.Request, before chatRoomRow, room chatRoo
 		if _, err := s.addChatPeople(r, before.ID, room.People); err != nil {
 			return err
 		}
-		return s.noteChatRoom(r, before.ID, "membership_changed", room.Kind, nil)
+		return s.noteChatRoom(r, before.ID, "membership_changed", room.Kind, room.People)
 	}
 	switch {
 	case room.Kind == chatForRoles && !slices.Equal(before.RoleKeys, room.RoleKeys):
@@ -140,8 +151,7 @@ func (s *Server) takeOverChatRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := claimsFrom(r.Context())
-	if !can(c, "chat.nutzen") {
-		fail(w, http.StatusForbidden, "not allowed for this role")
+	if !requireChatUse(w, r) {
 		return
 	}
 	if room.Managed {

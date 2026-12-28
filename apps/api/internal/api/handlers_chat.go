@@ -287,6 +287,8 @@ type ChatPerson struct {
 	UserID   string   `json:"userId"`
 	Name     string   `json:"name"`
 	RoleKeys []string `json:"roleKeys,omitempty"`
+	// Inactive marks a selected person who cannot take part just now.
+	Inactive bool `json:"inactive,omitempty" db:"-"`
 }
 
 func (s *Server) listChatRoomMembers(w http.ResponseWriter, r *http.Request) {
@@ -294,13 +296,21 @@ func (s *Server) listChatRoomMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := s.queryChatMembers(r, `SELECT user_id::text, name FROM members WHERE room_id = $3 ORDER BY lower(name), user_id`, room.ID)
+	// A selected person who cannot take part returns with the whole history,
+	// unless a member who manages the room sees them here and removes them.
+	inactive := room.Kind == chatForPeople && can(claimsFrom(r.Context()), "chatraeume.verwalten")
+	rows, err := s.queryChatMembers(r, `SELECT * FROM (
+			SELECT user_id::text AS id, name, false FROM members WHERE room_id = $3
+			UNION ALL
+			SELECT u.id::text, u.name, true FROM chat_room_members p JOIN users u ON u.id = p.user_id
+			WHERE $4 AND p.room_id = $3 AND NOT EXISTS (SELECT 1 FROM staff s WHERE s.id = u.id)
+		) listed ORDER BY lower(name), id`, room.ID, inactive)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load chat members")
 		return
 	}
 	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (p ChatPerson, err error) {
-		return p, row.Scan(&p.UserID, &p.Name)
+		return p, row.Scan(&p.UserID, &p.Name, &p.Inactive)
 	})
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load chat members")
