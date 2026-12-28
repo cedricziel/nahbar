@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
+import 'buttons.dart';
 import 'chat_message.dart';
 import 'chat_models.dart';
 import 'models.dart';
@@ -16,10 +18,17 @@ const _groupWindow = Duration(minutes: 5);
 /// How close to the oldest message the next page is asked for.
 const _loadAhead = 200.0;
 
+/// Lets the screen bring a [ChatTimeline] to its newest entry, for instance
+/// after the person sent a message while reading further up.
+class ChatTimelineController extends ChangeNotifier {
+  void showNewest() => notifyListeners();
+}
+
 /// The history of a room, oldest first: a divider per day, „Neu“ before the
-/// first unread message, messages grouped by author and the room's notes. It
-/// opens at [firstUnreadId], else at the newest message. Give it a key per room,
-/// so that another room starts over.
+/// first unread entry, messages grouped by author and the room's notes. It
+/// opens at [firstUnreadId], else at the newest entry. A reader at the newest
+/// entry follows what arrives; one further up is left where they are. Give it a
+/// key per room, so that another room starts over.
 class ChatTimeline extends StatefulWidget {
   const ChatTimeline({
     super.key,
@@ -29,22 +38,25 @@ class ChatTimeline extends StatefulWidget {
     this.controller,
     this.onLoadOlder,
     this.loadingOlder = false,
+    this.olderFailed = false,
   }) : thread = false,
        onRetry = null,
        error = null;
 
-  /// A message with its replies, from the top down.
+  /// A message with its replies, from the top down. It opens at the message;
+  /// older replies are asked for with a button.
   ChatTimeline.thread({
     super.key,
     required ChatMessageView root,
     required List<ChatMessageView> replies,
     this.actions = const ChatActions(),
     this.controller,
+    this.onLoadOlder,
+    this.loadingOlder = false,
+    this.olderFailed = false,
   }) : entries = [root, ...replies],
        thread = true,
        firstUnreadId = null,
-       onLoadOlder = null,
-       loadingOlder = false,
        onRetry = null,
        error = null;
 
@@ -56,6 +68,7 @@ class ChatTimeline extends StatefulWidget {
       controller = null,
       onLoadOlder = null,
       loadingOlder = false,
+      olderFailed = false,
       onRetry = null,
       error = null;
 
@@ -69,24 +82,26 @@ class ChatTimeline extends StatefulWidget {
        actions = const ChatActions(),
        controller = null,
        onLoadOlder = null,
-       loadingOlder = false;
+       loadingOlder = false,
+       olderFailed = false;
 
   final List<ChatEntry>? entries;
   final bool thread;
 
-  /// The message „Neu“ stands before. Keep it while the room is open, so the
-  /// divider does not move under the reader.
+  /// The entry „Neu“ stands before. Keep it while the room is open, so the
+  /// divider does not move under the reader. While it is not among [entries],
+  /// older ones are asked for until it is.
   final String? firstUnreadId;
   final ChatActions actions;
+  final ChatTimelineController? controller;
 
-  /// The list runs from the newest message upwards: `jumpTo(0)` shows the
-  /// newest, for instance after sending.
-  final ScrollController? controller;
-
-  /// Asked once when the reader nears the oldest message; null when there is
-  /// nothing older.
+  /// Loads the page before the oldest entry, or in a thread the older replies;
+  /// null when there is nothing older. Asked once per page.
   final VoidCallback? onLoadOlder;
   final bool loadingOlder;
+
+  /// The last [onLoadOlder] failed: a retry is offered instead of asking again.
+  final bool olderFailed;
   final VoidCallback? onRetry;
   final Object? error;
 
@@ -94,45 +109,127 @@ class ChatTimeline extends StatefulWidget {
   State<ChatTimeline> createState() => _ChatTimelineState();
 }
 
+/// Tells entries apart: an id is unique only among entries of its kind.
+typedef _EntryKey = (bool, String);
+
+_EntryKey _keyOf(ChatEntry entry) => (entry is ChatRoomNoteView, entry.id);
+
 class _ChatTimelineState extends State<ChatTimeline> {
+  static const _center = ValueKey('center');
+
   final _unread = GlobalKey();
-  ScrollController? _own;
-  var _showedUnread = false;
+  final _scroll = ScrollController();
 
-  /// How many entries there were when older ones were last asked for.
-  int? _askedAt;
+  /// The newest entry that was there when the reader last was at the newest.
+  /// What arrived after it lies beyond the centre of the list, where it grows
+  /// without moving what is being read.
+  _EntryKey? _anchor;
 
-  ScrollController get _scroll =>
-      widget.controller ?? (_own ??= ScrollController());
+  /// Whether the list still has to be brought to „Neu“.
+  late var _seeking = widget.firstUnreadId != null;
+
+  /// The oldest entry when older ones were last asked for.
+  _EntryKey? _askedBefore;
 
   @override
   void initState() {
     super.initState();
+    widget.controller?.addListener(_showNewest);
+    _anchor = _newest;
     _openAtUnread();
   }
 
   @override
   void didUpdateWidget(ChatTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A finished page, even a failed one, may be asked for again.
-    if (oldWidget.loadingOlder && !widget.loadingOlder) _askedAt = null;
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_showNewest);
+      widget.controller?.addListener(_showNewest);
+    }
+    widget.thread ? _followThread(oldWidget) : _follow(oldWidget);
     _openAtUnread();
   }
 
   @override
   void dispose() {
-    _own?.dispose();
+    widget.controller?.removeListener(_showNewest);
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _openAtUnread() {
-    if (_showedUnread ||
-        widget.firstUnreadId == null ||
-        (widget.entries?.isEmpty ?? true)) {
+  _EntryKey? get _newest {
+    final entries = widget.entries;
+    return entries == null || entries.isEmpty ? null : _keyOf(entries.last);
+  }
+
+  /// Moves the anchor along with a reader at the newest entry.
+  void _follow(ChatTimeline oldWidget) {
+    if (!_scroll.hasClients ||
+        _scroll.position.pixels <= _scroll.position.minScrollExtent + 1) {
+      _anchor = _newest;
+      // The newest entry is at offset zero again.
+      if (_scroll.hasClients && _scroll.position.pixels != 0) {
+        _scroll.position.correctPixels(0);
+      }
       return;
     }
-    _showedUnread = true;
-    _seekUnread();
+    final keys = {for (final entry in widget.entries ?? []) _keyOf(entry)};
+    if (keys.contains(_anchor)) return;
+    // It is gone, e.g. a waiting message that got its id from the server.
+    _anchor =
+        oldWidget.entries?.map(_keyOf).where(keys.contains).lastOrNull ??
+        _newest;
+  }
+
+  /// A reply arriving while the thread is read to its end stays in view.
+  void _followThread(ChatTimeline oldWidget) {
+    final added =
+        _newest != null &&
+        oldWidget.entries?.lastOrNull != null &&
+        _keyOf(oldWidget.entries!.last) != _newest;
+    if (!added || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.maxScrollExtent > 0 &&
+        position.pixels >= position.maxScrollExtent - 1) {
+      _toEnd();
+    }
+  }
+
+  void _showNewest() {
+    _seeking = false;
+    if (widget.thread) return _toEnd();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      setState(() => _anchor = _newest);
+      _scroll.jumpTo(0);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// The length of a lazy list is an estimate until its end is built.
+  void _toEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels < position.maxScrollExtent) {
+        _scroll.jumpTo(position.maxScrollExtent);
+        _toEnd();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _openAtUnread() {
+    final entries = widget.entries;
+    if (!_seeking || entries == null || entries.isEmpty) return;
+    if (entries.any((entry) => entry.id == widget.firstUnreadId)) {
+      _seeking = false;
+      _seekUnread();
+    } else if (widget.onLoadOlder == null) {
+      _seeking = false;
+    } else {
+      _loadOlder();
+    }
   }
 
   /// The list builds only what is near the viewport, so it steps back a screen
@@ -156,34 +253,68 @@ class _ChatTimelineState extends State<ChatTimeline> {
     });
   }
 
-  bool _onMetrics(ScrollMetrics metrics) {
+  void _loadOlder() {
     final load = widget.onLoadOlder;
-    final count = widget.entries!.length;
-    if (load != null &&
-        !widget.loadingOlder &&
-        _askedAt != count &&
-        metrics.extentAfter < _loadAhead) {
-      _askedAt = count;
-      // Metrics arrive during layout, when the caller may not rebuild yet.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) load();
-      });
+    final oldest = _keyOf(widget.entries!.first);
+    if (load == null ||
+        widget.loadingOlder ||
+        widget.olderFailed ||
+        _askedBefore == oldest) {
+      return;
     }
+    _askedBefore = oldest;
+    // Asked during layout or an update, when the caller may not rebuild yet.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) load();
+    });
+  }
+
+  bool _onMetrics(ScrollMetrics metrics) {
+    if (metrics.extentAfter < _loadAhead) _loadOlder();
     return false;
   }
 
-  /// The rows from top to bottom, each with the key that keeps its state.
-  List<(Key, Widget)> _rows() {
-    final rows = <(Key, Widget)>[];
+  /// What stands where older entries are still missing, or null.
+  Widget? _older() {
     if (widget.loadingOlder) {
-      rows.add((
-        const ValueKey('older'),
-        const Padding(
-          padding: EdgeInsets.all(AppSpacing.sm),
-          child: Center(child: LoadingState.inline()),
-        ),
-      ));
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.sm),
+        child: Center(child: LoadingState.inline()),
+      );
     }
+    final load = widget.onLoadOlder;
+    if (load == null) return null;
+    if (widget.olderFailed) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: LoadError(
+          title: widget.thread
+              ? 'Ältere Antworten konnten nicht geladen werden.'
+              : 'Ältere Nachrichten konnten nicht geladen werden.',
+          onRetry: load,
+        ),
+      );
+    }
+    if (!widget.thread) return null;
+    return Center(
+      child: AppButton.tertiary(
+        label: 'Ältere Antworten laden',
+        size: ButtonSize.small,
+        onPressed: load,
+      ),
+    );
+  }
+
+  /// The rows from top to bottom, each with the key that keeps its state, and
+  /// how many of them belong to the entries up to the anchor.
+  (List<(Key, Widget)>, int) _rows() {
+    final rows = <(Key, Widget)>[];
+    final older = switch (_older()) {
+      final widget? => (const ValueKey('older'), widget),
+      null => null,
+    };
+    if (older != null && !widget.thread) rows.add(older);
+    int? upToAnchor;
     ChatMessageView? previous;
     DateTime? day;
     for (final (index, entry) in widget.entries!.indexed) {
@@ -191,25 +322,29 @@ class _ChatTimelineState extends State<ChatTimeline> {
         day = entry.at;
         previous = null;
         final date = DateUtils.dateOnly(entry.at);
-        rows.add((ValueKey(date), ChatDivider.day(date)));
+        // A day can come twice, e.g. with a message waiting since before
+        // midnight, so the entry it stands before is part of the key.
+        rows.add((ValueKey((date, _keyOf(entry))), ChatDivider.day(date)));
+      }
+      if (entry.id == widget.firstUnreadId) {
+        previous = null;
+        rows.add((_unread, const ChatDivider.unread()));
       }
       switch (entry) {
         case ChatRoomNoteView():
           previous = null;
-          rows.add((ValueKey(('note', entry.id)), ChatRoomNote(entry)));
+          rows.add((ValueKey(_keyOf(entry)), ChatRoomNote(entry)));
         case ChatMessageView():
-          if (entry.id == widget.firstUnreadId) {
-            previous = null;
-            rows.add((_unread, const ChatDivider.unread()));
-          }
           final continued =
               previous != null &&
               previous.author.id == entry.author.id &&
               previous.deletion == null &&
               entry.deletion == null &&
-              entry.at.difference(previous.at) <= _groupWindow;
+              // A refused message needs its own time beside the reason.
+              entry.delivery != ChatDelivery.rejected &&
+              entry.at.difference(previous.at).abs() <= _groupWindow;
           rows.add((
-            ValueKey(entry.id),
+            ValueKey(_keyOf(entry)),
             ChatMessage(
               message: entry,
               actions: widget.actions,
@@ -221,13 +356,29 @@ class _ChatTimelineState extends State<ChatTimeline> {
       }
       if (widget.thread && index == 0) {
         previous = null;
-        rows.add((
-          const ValueKey('replies'),
-          ChatDivider.replies(widget.entries!.length - 1),
-        ));
+        final replies = max(
+          entry is ChatMessageView ? entry.replies?.count ?? 0 : 0,
+          widget.entries!.length - 1,
+        );
+        rows.add((const ValueKey('replies'), ChatDivider.replies(replies)));
+        if (older != null) rows.add(older);
       }
+      if (_keyOf(entry) == _anchor) upToAnchor = rows.length;
     }
-    return rows;
+    return (rows, upToAnchor ?? rows.length);
+  }
+
+  /// A lazy list of [rows] that keeps each row's state when others are added.
+  SliverChildDelegate _delegate(List<(Key, Widget)> rows) {
+    final indexes = {for (final (index, row) in rows.indexed) row.$1: index};
+    return SliverChildBuilderDelegate(
+      childCount: rows.length,
+      findChildIndexCallback: (key) => indexes[key],
+      (context, index) {
+        final (key, child) = rows[index];
+        return KeyedSubtree(key: key, child: child);
+      },
+    );
   }
 
   @override
@@ -256,30 +407,46 @@ class _ChatTimelineState extends State<ChatTimeline> {
         ),
       );
     }
-    final rows = _rows().reversed.toList();
-    final indexes = {for (final (index, row) in rows.indexed) row.$1: index};
-    final list = NotificationListener<ScrollMetricsNotification>(
-      onNotification: (notification) => _onMetrics(notification.metrics),
-      child: NotificationListener<ScrollUpdateNotification>(
+    final (rows, upToAnchor) = _rows();
+    const padding = EdgeInsets.symmetric(vertical: AppSpacing.sm);
+    if (widget.thread) {
+      return ListView.custom(
+        controller: _scroll,
+        padding: padding,
+        childrenDelegate: _delegate(rows),
+      );
+    }
+    return NotificationListener<UserScrollNotification>(
+      // Whoever scrolls on their own is no longer brought to „Neu“.
+      onNotification: (notification) {
+        if (notification.direction != ScrollDirection.idle) _seeking = false;
+        return false;
+      },
+      child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (notification) => _onMetrics(notification.metrics),
-        child: ListView.builder(
-          controller: _scroll,
-          reverse: true,
-          shrinkWrap: widget.thread,
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          itemCount: rows.length,
-          findChildIndexCallback: (key) => indexes[key],
-          itemBuilder: (context, index) {
-            final (key, child) = rows[index];
-            return KeyedSubtree(key: key, child: child);
-          },
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (notification) => _onMetrics(notification.metrics),
+          child: Padding(
+            padding: padding,
+            child: CustomScrollView(
+              controller: _scroll,
+              reverse: true,
+              center: _center,
+              slivers: [
+                // Before the centre: what arrived since, growing downwards.
+                SliverList(delegate: _delegate(rows.sublist(upToAnchor))),
+                SliverList(
+                  key: _center,
+                  delegate: _delegate(
+                    rows.sublist(0, upToAnchor).reversed.toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
-    // A short thread stays at the top instead of hanging above the composer.
-    return widget.thread
-        ? Align(alignment: Alignment.topCenter, child: list)
-        : list;
   }
 }
 

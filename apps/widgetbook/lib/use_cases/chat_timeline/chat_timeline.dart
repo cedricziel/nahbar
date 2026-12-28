@@ -42,6 +42,28 @@ WidgetbookComponent chatTimeline() => component('ChatTimeline', [
     scroll: false,
     (_) => _room(ChatTimeline(entries: [fixtureGreeting], loadingOlder: true)),
   ),
+  useCase(
+    'ältere nicht geladen',
+    scroll: false,
+    (context) => _room(
+      ChatTimeline(
+        entries: [fixtureGreeting],
+        onLoadOlder: tapped(context),
+        olderFailed: true,
+      ),
+    ),
+  ),
+  useCase(
+    'ältere Antworten',
+    scroll: false,
+    (context) => _room(
+      ChatTimeline.thread(
+        root: fixtureSwapRequest,
+        replies: fixtureReplies,
+        onLoadOlder: tapped(context),
+      ),
+    ),
+  ),
   useCase('leer', scroll: false, (_) => const ChatTimeline(entries: [])),
   useCase('lädt', scroll: false, (_) => const ChatTimeline.loading()),
   useCase(

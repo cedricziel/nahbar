@@ -18,6 +18,7 @@ ChatMessageView _message(
   int minute = 0,
   ChatDeletion? deletion,
   ChatReplies? replies,
+  ChatDelivery delivery = ChatDelivery.sent,
 }) => ChatMessageView(
   id: id,
   author: author,
@@ -25,6 +26,7 @@ ChatMessageView _message(
   text: 'Nachricht $id',
   deletion: deletion,
   replies: replies,
+  delivery: delivery,
 );
 
 final _history = <ChatEntry>[
@@ -48,31 +50,39 @@ Map<String, bool> _continued(WidgetTester tester) => {
     widget.message.id: widget.continued,
 };
 
-List<ChatEntry> _many(int count) => [
-  for (var i = 0; i < count; i++)
+List<ChatEntry> _many(int count, {int from = 0}) => [
+  for (var i = from; i < count; i++)
     _message('$i', hour: 7 + i ~/ 60, minute: i % 60),
 ];
+
+Future<void> _toOldest(WidgetTester tester) async {
+  await tester.drag(find.byType(ChatTimeline), const Offset(0, 9000));
+  await tester.pumpAndSettle();
+}
+
+double _top(WidgetTester tester, String text) =>
+    tester.getTopLeft(find.text(text)).dy;
 
 void main() {
   setUpAll(initChatTests);
 
+  testWidgets('keeps apart two notes of the same moment', (tester) async {
+    final at = DateTime(2026, 12, 14, 7, 31);
+    await pumpChat(
+      tester,
+      ChatTimeline(
+        entries: [
+          ChatRoomNoteView(id: 'n1', at: at, text: 'Aylin kam dazu'),
+          ChatRoomNoteView(id: 'n2', at: at, text: 'Thomas kam dazu'),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('kam dazu'), findsNWidgets(2));
+  });
+
   for (final width in chatWidths) {
     for (final brightness in Brightness.values) {
-      testWidgets('keeps apart two notes of the same moment', (tester) async {
-        final at = DateTime(2026, 12, 14, 7, 31);
-        await pumpChat(
-          tester,
-          ChatTimeline(
-            entries: [
-              ChatRoomNoteView(id: 'n1', at: at, text: 'Aylin kam dazu'),
-              ChatRoomNoteView(id: 'n2', at: at, text: 'Thomas kam dazu'),
-            ],
-          ),
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.textContaining('kam dazu'), findsNWidgets(2));
-      });
-
       testWidgets('reads at ${width.toInt()} px in ${brightness.name} with '
           'large text', (tester) async {
         await pumpChat(
@@ -191,11 +201,8 @@ void main() {
 
   testWidgets('asks for older messages near the top, once', (tester) async {
     var asked = 0;
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
     Widget timeline({bool loading = false}) => ChatTimeline(
       entries: _many(80),
-      controller: controller,
       onLoadOlder: () => asked++,
       loadingOlder: loading,
     );
@@ -203,15 +210,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(asked, 0);
 
-    controller.jumpTo(controller.position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    controller.jumpTo(controller.position.maxScrollExtent - 1);
-    await tester.pumpAndSettle();
+    await _toOldest(tester);
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, -20));
+    await _toOldest(tester);
     expect(asked, 1);
 
     await pumpChat(tester, timeline(loading: true));
     await tester.pump();
-    expect(find.byType(LoadingState), findsOneWidget);
+    expect(find.byType(LoadingState, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a thread shows the message, its replies and no way deeper', (
@@ -239,6 +245,292 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Link kopieren'), findsOneWidget);
     expect(find.text('Antworten'), findsNothing);
+  });
+
+  testWidgets('a day that appears twice keeps the list whole', (tester) async {
+    // A message waiting since before midnight, below ones loaded after it.
+    final entries = <ChatEntry>[
+      _message('a', hour: 0, minute: 5),
+      _message('w', day: 13, hour: 23, minute: 50),
+      _message('b', hour: 0, minute: 10),
+    ];
+    await pumpChat(tester, ChatTimeline(entries: entries));
+    await pumpChat(
+      tester,
+      ChatTimeline(entries: [...entries, _message('c', hour: 0, minute: 11)]),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Montag, 14.12.2026'), findsNWidgets(2));
+    expect(find.text('Nachricht c'), findsOneWidget);
+  });
+
+  testWidgets('a rejected message keeps its own name and time', (tester) async {
+    await pumpChat(
+      tester,
+      ChatTimeline(
+        entries: [
+          _message('a'),
+          _message('b', minute: 1, delivery: ChatDelivery.rejected),
+        ],
+      ),
+    );
+    expect(_continued(tester), {'a': false, 'b': false});
+  });
+
+  testWidgets('an earlier time far off does not count as close', (
+    tester,
+  ) async {
+    await pumpChat(
+      tester,
+      ChatTimeline(
+        entries: [
+          _message('a', minute: 40),
+          _message('b', minute: 10, delivery: ChatDelivery.waiting),
+          _message('c', minute: 8, delivery: ChatDelivery.waiting),
+        ],
+      ),
+    );
+    expect(_continued(tester), {'a': false, 'b': false, 'c': true});
+  });
+
+  testWidgets('new messages do not move what is read further up', (
+    tester,
+  ) async {
+    await pumpChat(tester, ChatTimeline(entries: _many(80)));
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    final read = tester
+        .widgetList<ChatMessage>(find.byType(ChatMessage).hitTestable())
+        .first
+        .message
+        .text;
+    final before = _top(tester, read);
+
+    await pumpChat(tester, ChatTimeline(entries: _many(83)));
+    await tester.pumpAndSettle();
+    expect(_top(tester, read), before);
+    await pumpChat(tester, ChatTimeline(entries: _many(86)));
+    await tester.pumpAndSettle();
+    expect(_top(tester, read), before);
+
+    // Scrolling down leads through what arrived. The list learns how long that
+    // is as it gets there.
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Nachricht 85').hitTestable(), findsOneWidget);
+    await pumpChat(tester, ChatTimeline(entries: _many(88)));
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht 87').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('follows new messages at the newest one', (tester) async {
+    await pumpChat(tester, ChatTimeline(entries: _many(80)));
+    await tester.pumpAndSettle();
+    await pumpChat(tester, ChatTimeline(entries: _many(83)));
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht 82').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('opens at „Neu“ once its older page arrives', (tester) async {
+    var from = 40;
+    var asked = 0;
+    late StateSetter rebuild;
+    await pumpChat(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          rebuild = setState;
+          return ChatTimeline(
+            entries: _many(80, from: from),
+            firstUnreadId: '20',
+            onLoadOlder: from == 0 ? null : () => asked++,
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(find.text('Nachricht 79').hitTestable(), findsOneWidget);
+
+    rebuild(() => from = 0);
+    await tester.pumpAndSettle();
+    expect(find.text('Neu').hitTestable(), findsOneWidget);
+    expect(_top(tester, 'Neu'), lessThan(100));
+  });
+
+  testWidgets('leaves a reader who has scrolled where they are', (
+    tester,
+  ) async {
+    var from = 40;
+    late StateSetter rebuild;
+    await pumpChat(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          rebuild = setState;
+          return ChatTimeline(
+            entries: _many(80, from: from),
+            firstUnreadId: '20',
+            onLoadOlder: from == 0 ? null : () {},
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    rebuild(() => from = 0);
+    await tester.pumpAndSettle();
+    expect(find.text('Neu'), findsNothing);
+  });
+
+  testWidgets('„Neu“ can stand before a room note', (tester) async {
+    final entries = <ChatEntry>[
+      ..._many(40),
+      ChatRoomNoteView(
+        id: 'joined',
+        at: DateTime(2026, 12, 14, 8),
+        text: 'Aylin kam dazu',
+      ),
+      ..._many(80, from: 40),
+    ];
+    await pumpChat(
+      tester,
+      ChatTimeline(entries: entries, firstUnreadId: 'joined'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Neu').hitTestable(), findsOneWidget);
+    expect(find.textContaining('kam dazu').hitTestable(), findsOneWidget);
+    expect(_top(tester, 'Neu'), lessThan(100));
+  });
+
+  testWidgets('a long thread opens at its message', (tester) async {
+    await pumpChat(
+      tester,
+      ChatTimeline.thread(
+        root: _message('root'),
+        replies: [
+          for (var i = 0; i < 60; i++)
+            _message('r$i', author: _thomas, hour: 8, minute: i),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht root').hitTestable(), findsOneWidget);
+    expect(find.text('60 Antworten'), findsOneWidget);
+    expect(find.text('Nachricht r59'), findsNothing);
+  });
+
+  for (final forgets in [false, true]) {
+    testWidgets('a failed older page waits for a retry'
+        '${forgets ? ' even when not reported' : ''}', (tester) async {
+      var asked = 0;
+      var loading = false;
+      var failed = false;
+      late StateSetter rebuild;
+      await pumpChat(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            rebuild = setState;
+            return ChatTimeline(
+              entries: _many(80),
+              loadingOlder: loading,
+              olderFailed: failed,
+              onLoadOlder: () {
+                asked++;
+                setState(() {
+                  loading = true;
+                  failed = false;
+                });
+              },
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, 9000));
+      await tester.pump();
+      await tester.pump();
+      rebuild(() {
+        loading = false;
+        failed = !forgets;
+      });
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(asked, 1);
+      if (forgets) return;
+
+      await _toOldest(tester);
+      await tester.tap(find.text('Erneut versuchen'));
+      await tester.pump();
+      expect(asked, 2);
+    });
+  }
+
+  testWidgets('the controller brings the newest message back', (tester) async {
+    final controller = ChatTimelineController();
+    addTearDown(controller.dispose);
+    Widget timeline(int count) =>
+        ChatTimeline(entries: _many(count), controller: controller);
+    await pumpChat(tester, timeline(80));
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 1500));
+    await tester.pumpAndSettle();
+    await pumpChat(tester, timeline(81));
+    controller.showNewest();
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht 80').hitTestable(), findsOneWidget);
+    await pumpChat(tester, timeline(82));
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht 81').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a thread offers its older replies and follows new ones', (
+    tester,
+  ) async {
+    var asked = 0;
+    final controller = ChatTimelineController();
+    addTearDown(controller.dispose);
+    Widget thread({
+      int replies = 40,
+      bool loading = false,
+      bool failed = false,
+    }) => ChatTimeline.thread(
+      root: _message(
+        'root',
+        replies: ChatReplies(count: 90, lastAt: DateTime(2026, 12, 14, 9)),
+      ),
+      replies: [
+        for (var i = 0; i < replies; i++)
+          _message('r$i', author: _thomas, hour: 8, minute: i),
+      ],
+      controller: controller,
+      onLoadOlder: () => asked++,
+      loadingOlder: loading,
+      olderFailed: failed,
+    );
+    await pumpChat(tester, thread());
+    expect(find.text('90 Antworten'), findsOneWidget);
+    await tester.tap(find.text('Ältere Antworten laden'));
+    expect(asked, 1);
+
+    await pumpChat(tester, thread(loading: true));
+    await tester.pump();
+    expect(find.byType(LoadingState), findsOneWidget);
+
+    await pumpChat(tester, thread(failed: true));
+    await tester.tap(find.text('Erneut versuchen'));
+    expect(asked, 2);
+
+    controller.showNewest();
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht r39').hitTestable(), findsOneWidget);
+    await pumpChat(tester, thread(replies: 41));
+    await tester.pumpAndSettle();
+    expect(find.text('Nachricht r40').hitTestable(), findsOneWidget);
   });
 
   testWidgets('shows the empty, loading and failed states', (tester) async {
