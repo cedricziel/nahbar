@@ -39,6 +39,7 @@ type ChatEntry struct {
 	Mentions  []ChatMention  `json:"mentions,omitempty"`
 	Reactions []ChatReaction `json:"reactions,omitempty"`
 	Replies   *ChatReplies   `json:"replies,omitempty"`
+	Visit     *ChatVisit     `json:"visit,omitempty"`
 }
 
 // callerInChatRoom is the condition that the caller belongs to room r; $1 is
@@ -77,16 +78,22 @@ type chatMessageRow struct {
 	Mentions        []string
 	MentionAt       []int32
 	DeletedAt       *time.Time
+	VisitID         *string
+	VisitStart      *time.Time
+	VisitEnd        *time.Time
+	VisitService    string
 	Event           *string
 	EventUserIDs    []string
 	EventMembership string
 }
 
 const chatMessageColumns = `m.id::text, m.seq, m.created_at, m.author_id::text, m.body,
-	m.event, m.event_user_ids::text[], m.event_membership, m.parent_id::text, m.mentions::text[], m.mention_at, m.deleted_at`
+	m.event, m.event_user_ids::text[], m.event_membership, m.parent_id::text, m.mentions::text[], m.mention_at, m.deleted_at,
+	m.visit_id::text, m.visit_start, m.visit_end, m.visit_service`
 
 func scanChatMessage(row pgx.CollectableRow) (m chatMessageRow, err error) {
-	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt)
+	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt,
+		&m.VisitID, &m.VisitStart, &m.VisitEnd, &m.VisitService)
 	return m, err
 }
 
@@ -207,9 +214,12 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 	if len(rows) == 0 {
 		return []ChatEntry{}, nil
 	}
-	var people, ids []string
+	var people, ids, linked []string
 	for _, m := range rows {
 		ids = append(ids, m.ID)
+		if m.VisitID != nil {
+			linked = append(linked, *m.VisitID)
+		}
 		if m.AuthorID != nil {
 			people = append(people, *m.AuthorID)
 		}
@@ -234,6 +244,10 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 	if err != nil {
 		return nil, err
 	}
+	open, err := s.openVisits(r, linked)
+	if err != nil {
+		return nil, err
+	}
 	me := claimsFrom(r.Context()).UserID
 	grouped := groupChatReactions(reactions, names, me)
 	out := make([]ChatEntry, len(rows))
@@ -245,6 +259,12 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 			entry.Replies = &thread.ChatReplies
 			for _, id := range thread.people {
 				entry.Replies.People = append(entry.Replies.People, chatAuthor(names, &id))
+			}
+		}
+		if m.VisitStart != nil {
+			entry.Visit = &ChatVisit{ID: m.VisitID, Start: *m.VisitStart, End: *m.VisitEnd, Service: m.VisitService}
+			if m.VisitID != nil {
+				entry.Visit.Client, entry.Visit.Address = open[*m.VisitID].client, open[*m.VisitID].address
 			}
 		}
 		if m.Event != nil {
@@ -394,6 +414,7 @@ type chatMessageRequest struct {
 	ID       string               `json:"id"`
 	Text     string               `json:"text"`
 	Mentions []chatMentionRequest `json:"mentions"`
+	VisitID  string               `json:"visitId"`
 }
 
 // chatReceipt answers a send. It carries no content, which must not outlive the
@@ -462,7 +483,9 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := fieldErrors{}
-	f.require("text", req.Text)
+	if req.VisitID == "" {
+		f.require("text", req.Text)
+	}
 	f.ensure(utf8.RuneCountInString(req.Text) <= maxChatText && !hasNUL(req.Text), "text", "invalid")
 	body, mentioned, at, ok := cutMentions(req.Text, req.Mentions)
 	f.ensure(ok, "mentions", "invalid")
@@ -479,12 +502,30 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		failValidation(w, fieldErrors{"mentions": "unknown_reference"})
 		return
 	}
+	var visitID, visitStart, visitEnd any
+	visitService := ""
+	if req.VisitID != "" {
+		var open map[string]openVisit
+		if mustUUID(req.VisitID) {
+			if open, err = s.openVisits(r, []string{req.VisitID}); err != nil {
+				fail(w, http.StatusInternalServerError, "could not send the chat message")
+				return
+			}
+		}
+		linked, found := open[strings.ToLower(req.VisitID)]
+		if !found || !linked.linkable {
+			failValidation(w, fieldErrors{"visitId": "unknown_reference"})
+			return
+		}
+		visitID, visitStart, visitEnd, visitService = req.VisitID, linked.start, linked.end, linked.service
+	}
 	// The id of a message of another tenant conflicts without being visible.
 	// The text travels as a parameter: the driver otherwise writes it into the
 	// statement, which the database logs when it fails or is cancelled.
-	err = s.q(r).QueryRow(r.Context(), `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body, parent_id, mentions, mention_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7::uuid[],$8) ON CONFLICT (id) DO NOTHING RETURNING id::text, created_at`,
-		pgx.QueryExecModeExec, req.ID, c.TenantID, room, c.UserID, body, parent, mentioned, at).Scan(&receipt.ID, &receipt.At)
+	err = s.q(r).QueryRow(r.Context(), `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body, parent_id, mentions, mention_at,
+			visit_id, visit_start, visit_end, visit_service)
+		VALUES ($1,$2,$3,$4,$5,$6,$7::uuid[],$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING RETURNING id::text, created_at`,
+		pgx.QueryExecModeExec, req.ID, c.TenantID, room, c.UserID, body, parent, mentioned, at, visitID, visitStart, visitEnd, visitService).Scan(&receipt.ID, &receipt.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		failChatMessageID(w)
 		return

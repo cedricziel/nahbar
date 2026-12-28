@@ -286,3 +286,7 @@ func TestChatSendIsAnEventOfItsRoomWithoutText(t *testing.T) {
 		t.Errorf("the protocols hold the text: %s", stored)
 	}
 }
+
+func containsAny(s string, parts ...string) bool {
+	return slices.ContainsFunc(parts, func(part string) bool { return strings.Contains(s, part) })
+}
