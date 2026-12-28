@@ -559,6 +559,8 @@ func (req *clientRequest) settleContractEnd() {
 // maxIdentifierLength matches the check on clients.identifier.
 const maxIdentifierLength = 100
 
+const identifierLengthMessage = "Die Kennung darf höchstens 100 Zeichen lang sein"
+
 func validateClient(req clientRequest) fieldErrors {
 	errs := fieldErrors{}
 	errs.ensure(utf8.RuneCountInString(req.CareHints) <= maxHintLength, "careHints", "too_long")
@@ -635,7 +637,7 @@ func failClientValidation(w http.ResponseWriter, errs fieldErrors) {
 		messages["careHints"] = hintLengthMessage
 	}
 	if errs["identifier"] == "too_long" {
-		messages["identifier"] = "Die Kennung darf höchstens " + itoa(maxIdentifierLength) + " Zeichen lang sein"
+		messages["identifier"] = identifierLengthMessage
 	}
 	for field, message := range careDemandMessages {
 		if errs[field] != "" {

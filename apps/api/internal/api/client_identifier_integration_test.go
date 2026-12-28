@@ -38,3 +38,27 @@ func TestClientIdentifier(t *testing.T) {
 		t.Errorf("the client's own login sees the Kennung %v", got["identifier"])
 	}
 }
+
+// Story: csv-import: Kennung importieren
+// Story: csv-import: Kennung im Import zu lang
+func TestCsvImportTakesTheIdentifier(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	file := func(identifier string) map[string]any {
+		return importPayload("kunden.csv", "Nachname;Vorname;Geburtsdatum;Kundennummer\n"+
+			"Kennt;Karla;01.02.1940;"+identifier+"\nOhne;Otto;02.02.1940;\n", nil, "")
+	}
+
+	refused := e.expect(t, 200, "POST", "/api/v1/import/clients/preview", office, file(strings.Repeat("ü", 101)))
+	issues := importErrors(t, refused)
+	if len(issues) != 1 || issues[0]["column"] != "Kundennummer" || issues[0]["reason"] != identifierLengthMessage {
+		t.Fatalf("issues = %v", issues)
+	}
+
+	e.expect(t, 200, "POST", "/api/v1/import/clients", office, file("K-0017"))
+	if got := e.scalar(t, `SELECT string_agg(last_name || '=' || identifier, ',' ORDER BY last_name) FROM clients
+		WHERE tenant_id=$1 AND last_name IN ('Kennt','Ohne')`, fx.ID); got != "Kennt=K-0017,Ohne=" {
+		t.Errorf("imported identifiers = %s", got)
+	}
+}

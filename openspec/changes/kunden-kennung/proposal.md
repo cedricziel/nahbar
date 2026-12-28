@@ -6,6 +6,7 @@ Das Büro sucht in der Kundenliste vor allem Kontakt- und Abrechnungsdaten. Budg
 
 - Die Kundenliste zeigt Kennung, Telefon und Versichertennummer statt Budget und Entlastungsbetrag. Der CSV-Export folgt den Spalten.
 - Neues Freitextfeld „Kennung“ am Kunden: im Kundendialog, in der Kundenakte und im Änderungsverlauf.
+- Der Kunden-Import übernimmt die Kennung aus einer Spalte wie „Kennung“ oder „Kundennummer“.
 - Der Filter nach der Nutzung des Entlastungsbetrags bleibt und steht neben der Suche (Capability `entlastungsbetrag-nutzung`).
 
 ## Capabilities
@@ -14,12 +15,16 @@ Das Büro sucht in der Kundenliste vor allem Kontakt- und Abrechnungsdaten. Budg
 
 - `kundenliste`: Spalten der Kundenliste und Kennung des Kunden.
 
+### Modified Capabilities
+
+- `csv-import`: Kunden-Import um das Feld „Kennung“.
+
 ## Nicht-Ziele
 
 - Die Kennung wird nicht vergeben, nicht auf Eindeutigkeit geprüft und nicht auf Rechnungen gedruckt.
-- Kein Importfeld „Kennung“ im CSV-Import.
+- Der Import ändert keine vorhandenen Kunden und erkennt Dubletten nicht an der Kennung.
 - Budgetsteuerung, Budgetwarnungen und Kundenakte bleiben unverändert.
 
 ## Impact
 
-API (Kunde, Archivierung, Anonymisierung), additive Migration, App (Kundenliste, Kundendialog, Kundenakte).
+API (Kunde, Kunden-Import, Archivierung, Anonymisierung), additive Migration, App (Kundenliste, Kundendialog, Kundenakte).

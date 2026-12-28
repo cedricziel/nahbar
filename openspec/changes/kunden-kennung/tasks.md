@@ -1,6 +1,7 @@
 ## 1. API
 
 - [x] 1.1 Feld „Kennung“ am Kunden mit Längenprüfung, nicht für den eigenen Zugang des Kunden, geleert beim Archivieren; Verifikation: `go test ./internal/api/ -run 'TestClientIdentifier|TestClientWithInvoiceIsArchivedAndReadOnly'`
+- [x] 1.2 Feld „Kennung“ im Kunden-Import; Verifikation: `go test ./internal/api/ -run TestCsvImportTakesTheIdentifier`
 
 ## 2. App
 
