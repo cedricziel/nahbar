@@ -129,6 +129,9 @@ var routes = []route{
 
 	{Method: "GET", Pattern: "/api/v1/chat/rooms", Roles: staff},
 	{Method: "POST", Pattern: "/api/v1/chat/rooms", Roles: officePDLTeamlead},
+	{Method: "PATCH", Pattern: "/api/v1/chat/rooms/{id}", Roles: officePDLTeamlead, Kind: "chatRoom"},
+	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/takeover", Roles: officePDLTeamlead, Kind: "chatRoom"},
+	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/archive", Roles: officePDLTeamlead, Kind: "chatRoom"},
 	{Method: "PUT", Pattern: "/api/v1/chat/rooms/{id}/mute", Roles: staff, Kind: "chatRoom"},
 	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/members", Roles: staff, Kind: "chatRoom"},
 	{Method: "GET", Pattern: "/api/v1/chat/candidates", Roles: officePDLTeamlead},
