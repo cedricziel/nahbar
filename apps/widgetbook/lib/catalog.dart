@@ -121,7 +121,6 @@ final List<WidgetbookNode> catalog = [
     dropBar(),
     moveBar(),
     suggestionPanel(),
-    suggestionBadge(),
     plusMinusCell(),
   ]),
   home('screens/visit_besonderheiten.dart', [visitBesonderheiten()]),

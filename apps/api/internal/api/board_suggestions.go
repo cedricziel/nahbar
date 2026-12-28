@@ -1,7 +1,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,20 +12,26 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 
 	"matthias/api/internal/travel"
 )
 
 // The suggestions look at the working days of both weeks of the board. With a
-// routing service the best routedCells cells are measured by road, together
-// within routeBudget; the others keep an estimate.
+// routing service the detours are measured by road, up to routeWorkers legs at
+// once and all within routeBudget; a leg not answered in time keeps its estimate.
 const (
 	boardSuggestionDays = 5
-	routedCells         = 10
+	routeWorkers        = 32
 	routeBudget         = 600 * time.Millisecond
 )
 
-const reasonRegularCarer = "Stammkraft"
+const (
+	reasonRegularCarer = "Stammkraft"
+	reasonNeverThere   = "noch nie bei diesem Kunden"
+	excludedByClient   = "Der Kunde möchte diese Betreuungskraft nicht"
+)
 
 type boardSuggestionRequest struct {
 	SlotID string `json:"slotId"`
@@ -34,8 +39,8 @@ type boardSuggestionRequest struct {
 	// Start, if set, is the only time the cells are checked for.
 	Start string `json:"start"`
 	// Cell, if set, is the one cell to judge, the way a drop onto it is
-	// judged: an excluded carer or an unavailable day is no reason to leave it
-	// out but a warning. IntervalWeeks (1 or 2, default the rhythm of the card)
+	// judged: an excluded carer or an unavailable day does not block it but is
+	// a warning. IntervalWeeks (1 or 2, default the rhythm of the card)
 	// says whether the series runs in the other week too, which is judged then.
 	Cell          *boardCellRef `json:"cell"`
 	IntervalWeeks *int          `json:"intervalWeeks"`
@@ -62,13 +67,12 @@ func otherWeek(week string) string {
 
 // BoardSuggestion is the judgement of one cell of the board for the card that
 // was picked up: the cell of a carer, a week ("a" or "b") and a weekday.
-// Rank is 1 for the best cell and 0 for a cell that is blocked; Conflicts then
-// names why. DetourKm is nil while a position is missing.
+// The cells are equal, the planner decides. Conflicts names why a cell that
+// does not fit is blocked. DetourKm is nil while a position is missing.
 type BoardSuggestion struct {
 	EmployeeID     string   `json:"employeeId"`
 	Week           string   `json:"week"`
 	Weekday        int      `json:"weekday"`
-	Rank           int      `json:"rank"`
 	Start          string   `json:"start"`
 	End            string   `json:"end"`
 	Fits           bool     `json:"fits"`
@@ -81,73 +85,22 @@ type BoardSuggestion struct {
 	Reasons        []string `json:"reasons"`
 }
 
-// boardCell is a suggestion with what the order of the cells needs besides.
+// boardCell is a suggestion with what its detour is measured on.
 type boardCell struct {
 	BoardSuggestion
-	// group is 0 for the regular carer of the slot, 1 for a preferred carer of
-	// the client, 2 for everyone else.
-	group int
-	known int
-	name  string
-	// tour, startMin and endMin are what the detour is measured on, and
-	// detourAt is where its reason stands in Reasons (-1 while none).
-	tour             BoardDay
-	startMin, endMin int
-	detourAt         int
+	before, after travel.Point
+	// detourAt is where the detour stands in Reasons.
+	detourAt int
 }
 
-// orderBoardCells sorts the cells and numbers those that fit. Blocked cells
-// follow them. Among the cells that fit: the regular carer, then preferred
-// carers, then the rest; within a group those without a warning first, then
-// less detour (a cell with an unknown way after those with one), more hours to
-// the Soll, more earlier visits at the client, then name, week and weekday.
-func orderBoardCells(cells []boardCell) {
-	slices.SortStableFunc(cells, func(a, b boardCell) int {
-		if a.Fits != b.Fits {
-			if a.Fits {
-				return -1
-			}
-			return 1
-		}
-		if a.Fits {
-			if c := cmp.Or(
-				cmp.Compare(a.group, b.group),
-				cmp.Compare(boolInt(len(a.Warnings) > 0), boolInt(len(b.Warnings) > 0)),
-				cmp.Compare(detourKey(a), detourKey(b)),
-				-cmp.Compare(a.RemainingHours, b.RemainingHours),
-				-cmp.Compare(a.known, b.known),
-			); c != 0 {
-				return c
-			}
-		}
-		return cmp.Or(strings.Compare(a.name, b.name), strings.Compare(a.Week, b.Week), cmp.Compare(a.Weekday, b.Weekday))
-	})
-	rank := 0
-	for i := range cells {
-		if cells[i].Fits {
-			rank++
-			cells[i].Rank = rank
-		}
-	}
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
-// detourKey sorts a known detour by its minutes and an unknown one after all.
-func detourKey(c boardCell) float64 {
-	if c.DetourMinutes == nil {
-		return math.Inf(1)
-	}
-	return float64(*c.DetourMinutes)
+// sortRowsByName puts the carers in the alphabetical order of the names shown.
+func sortRowsByName(rows []BoardRow) {
+	german := collate.New(language.German, collate.IgnoreCase)
+	slices.SortStableFunc(rows, func(a, b BoardRow) int { return german.CompareString(a.Name, b.Name) })
 }
 
 // boardDistances measures distances between positions, each pair once per
-// request, safe for the parallel routing of the best cells.
+// request, safe for the parallel routing.
 type boardDistances struct {
 	ctx   context.Context
 	calc  travel.Calculator
@@ -184,9 +137,8 @@ func (d *boardDistances) between(a, b travel.Point) (travel.Distance, bool) {
 
 // boardSuggestions judges every cell of the two weeks for the card of a slot:
 // where the visit fits into the tour, what it costs in detour and hours, and
-// what speaks against it. It answers with the cells in the order of the
-// suggestion; cells of excluded carers and of days a carer is not available on
-// are left out.
+// what speaks against it. It answers with the cells by carer, week and day,
+// without a ranking; blocked cells name their reason.
 func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 	var in boardSuggestionRequest
 	if err := decode(r, &in); err != nil || !mustUUID(in.SlotID) || in.Cell != nil && !in.Cell.valid() ||
@@ -239,6 +191,7 @@ func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load the board")
 		return
 	}
+	sortRowsByName(board.Rows)
 	mondays := map[string]time.Time{"a": weekA, "b": weekB}
 	cells := []boardCell{}
 	for _, row := range board.Rows {
@@ -248,7 +201,7 @@ func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 			if row.EmployeeID == in.Cell.EmployeeID {
 				cells = append(cells, facts.dropCell(row, card, window, in, mondays))
 			}
-		case !slices.Contains(facts.excluded, row.EmployeeID):
+		default:
 			cells = append(cells, facts.cellsOf(row, card, window, in.Start != "", mondays, nil)...)
 		}
 	}
@@ -256,8 +209,7 @@ func (s *Server) boardSuggestions(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "employee not found")
 		return
 	}
-	orderBoardCells(cells)
-	facts.routeBest(cells)
+	facts.routeAll(cells)
 	out := make([]BoardSuggestion, len(cells))
 	for i, cell := range cells {
 		out[i] = cell.BoardSuggestion
@@ -290,7 +242,7 @@ func minutesClock(minutes int) string { return fmt.Sprintf("%02d:%02d", minutes/
 // the client's preferences and the earlier visits at the client.
 type suggestionFacts struct {
 	// estimates measure every leg by Luftlinie; routes, set while a routing
-	// service is configured, measure by road for the best cells.
+	// service is configured, measure by road.
 	estimates  *boardDistances
 	routes     *boardDistances
 	clientPos  map[string]travel.Point
@@ -405,6 +357,7 @@ func (s *Server) suggestionFacts(r *http.Request, card OpenDemand, rows []BoardR
 
 // cellsOf judges the working days of both weeks of a carer. fixedStart says the
 // time was asked for, so a cell that does not fit names that time as the reason.
+// With only, just that cell is judged, as a drop onto it is.
 func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindow, fixedStart bool, mondays map[string]time.Time, only *boardCellRef) []boardCell {
 	var cells []boardCell
 	first := strings.Fields(row.Name)[0]
@@ -421,26 +374,18 @@ func (f *suggestionFacts) cellsOf(row BoardRow, card OpenDemand, window gapWindo
 			}
 			day := mondays[name].AddDate(0, 0, i)
 			tour := row.Days[name][i]
-			if only == nil && (day.Before(today) || tour.Blocked != nil && *tour.Blocked != blockedAbsent) {
-				continue
-			}
 			cell := boardCell{
 				BoardSuggestion: BoardSuggestion{EmployeeID: row.EmployeeID, Week: name, Weekday: i + 1,
 					RemainingHours: round2(row.WeeklyHours - ist), Conflicts: []string{}, Warnings: []string{}, Reasons: []string{}},
-				name: row.Name, known: f.known[row.EmployeeID], group: 2,
 			}
-			switch {
-			case row.EmployeeID == f.regular:
-				cell.group = 0
-			case slices.Contains(f.preferred, row.EmployeeID):
-				cell.group = 1
+			problem := dropProblem(first, day, today, tour)
+			if problem == "" && only == nil {
+				problem = f.wishProblem(row, first, day)
 			}
-			if only != nil {
-				if problem := dropProblem(first, day, today, tour); problem != "" {
-					cell.Conflicts = append(cell.Conflicts, problem)
-					cells = append(cells, cell)
-					continue
-				}
+			if problem != "" {
+				cell.Conflicts = append(cell.Conflicts, problem)
+				cells = append(cells, cell)
+				continue
 			}
 			stops := make([]gapStop, len(tour.Visits))
 			for j, visit := range tour.Visits {
@@ -481,6 +426,22 @@ func dropProblem(first string, day, today time.Time, tour BoardDay) string {
 	return ""
 }
 
+// wishProblem is why the cell is no place for the card although a deliberate
+// drop onto it is possible after a warning, or "".
+func (f *suggestionFacts) wishProblem(row BoardRow, first string, day time.Time) string {
+	switch {
+	case slices.Contains(f.excluded, row.EmployeeID):
+		return excludedByClient
+	case slices.Contains(row.UnavailableWeekdays, isoWeekday(day)):
+		return notAvailable(first, day)
+	}
+	return ""
+}
+
+func notAvailable(first string, day time.Time) string {
+	return first + " ist " + germanWeekdayAdverbs[day.Weekday()] + " nicht verfügbar"
+}
+
 // overlapsStop reports whether a visit of duration minutes from start overlaps
 // a stop of the tour.
 func overlapsStop(stops []gapStop, start, duration int) bool {
@@ -495,7 +456,7 @@ func (f *suggestionFacts) dropCell(row BoardRow, card OpenDemand, window gapWind
 	cells := f.cellsOf(row, card, window, in.Start != "", mondays, &ref)
 	cell := cells[0]
 	if slices.Contains(f.excluded, row.EmployeeID) {
-		cell.Warnings = append(cell.Warnings, "Der Kunde möchte diese Betreuungskraft nicht")
+		cell.Warnings = append(cell.Warnings, excludedByClient)
 	}
 	weekly := card.IntervalWeeks != nil && *card.IntervalWeeks == 1
 	if in.IntervalWeeks != nil {
@@ -510,16 +471,13 @@ func (f *suggestionFacts) dropCell(row BoardRow, card OpenDemand, window gapWind
 		}
 	}
 	cell.Warnings = dedupe(cell.Warnings)
-	if cell.Fits {
-		cell.Rank = 1
-	}
 	return cell
 }
 
 // judge fills the detour, the warnings and the reasons of a cell that fits.
 func (f *suggestionFacts) judge(cell *boardCell, row BoardRow, first string, tour BoardDay, start, duration int, day time.Time, ist float64) {
 	if tour.Blocked != nil && *tour.Blocked == blockedUnavailable {
-		cell.Warnings = append(cell.Warnings, first+" ist "+germanWeekdayAdverbs[day.Weekday()%7]+" nicht verfügbar")
+		cell.Warnings = append(cell.Warnings, notAvailable(first, day))
 	}
 	if tour.Blocked != nil && *tour.Blocked == blockedAbsent {
 		cell.Warnings = append(cell.Warnings, first+" ist am "+day.Format("02.01.")+" abwesend")
@@ -543,30 +501,42 @@ func (f *suggestionFacts) judge(cell *boardCell, row BoardRow, first string, tou
 		cell.Warnings = append(cell.Warnings, "Die Befristung von "+first+" endet am "+end.Format("02.01.2006"))
 	}
 
-	if cell.group == 0 {
-		cell.Reasons = append(cell.Reasons, reasonRegularCarer)
-	}
-	if cell.group == 1 {
-		cell.Reasons = append(cell.Reasons, reasonPreferred)
-	}
+	cell.Reasons = append(cell.Reasons, f.acquaintance(row.EmployeeID)...)
 	cell.Reasons = append(cell.Reasons, "passt "+cell.Start+"–"+cell.End)
-	cell.tour, cell.startMin, cell.endMin = tour, start, start+duration
+	cell.before, cell.after = f.neighbours(tour, row.EmployeeID, start, start+duration)
 	cell.detourAt = len(cell.Reasons)
 	cell.Reasons = append(cell.Reasons, "")
 	f.setDetour(cell, f.estimates)
-	if cell.RemainingHours > 0 {
-		cell.Reasons = append(cell.Reasons, germanHours(cell.RemainingHours)+" Std. bis Soll")
+	hoursToSoll := germanHours(cell.RemainingHours) + " Std. bis Soll"
+	if cell.RemainingHours < 0 {
+		hoursToSoll = germanHours(-cell.RemainingHours) + " Std. über Soll"
 	}
-	if reason := knownReason(cell.known); reason != "" {
-		cell.Reasons = append(cell.Reasons, reason)
+	cell.Reasons = append(cell.Reasons, hoursToSoll)
+}
+
+// acquaintance says how well the carer knows the client.
+func (f *suggestionFacts) acquaintance(employeeID string) []string {
+	var out []string
+	switch {
+	case employeeID == f.regular:
+		out = append(out, reasonRegularCarer)
+	case slices.Contains(f.preferred, employeeID):
+		out = append(out, reasonPreferred)
 	}
+	if visits := knownReason(f.known[employeeID]); visits != "" {
+		out = append(out, visits)
+	}
+	if out == nil {
+		out = append(out, reasonNeverThere)
+	}
+	return out
 }
 
 // setDetour measures the detour of the cell with the distances and words it.
 // While a routing service is configured, a cell measured by Luftlinie is marked
 // with ≈, because its way is an estimate next to routed ones.
 func (f *suggestionFacts) setDetour(cell *boardCell, distances *boardDistances) {
-	km, source, ok := f.detour(distances, cell.tour, cell.EmployeeID, cell.startMin, cell.endMin)
+	km, source, ok := f.detour(distances, cell.before, cell.after)
 	if !ok {
 		cell.DetourKm, cell.DetourMinutes, cell.DistanceSource = nil, nil, ""
 		cell.Reasons[cell.detourAt] = "Weg unbekannt"
@@ -584,35 +554,50 @@ func (f *suggestionFacts) setDetour(cell *boardCell, distances *boardDistances) 
 	cell.Reasons[cell.detourAt] = text
 }
 
-// routeBest measures the detour of the best cells by road, all at once and
-// within routeBudget; a cell whose legs are not answered in time keeps its
-// estimate. The cells are ordered again afterwards.
-func (f *suggestionFacts) routeBest(cells []boardCell) {
+// routeAll measures the detours of all cells that fit by road, each leg once.
+func (f *suggestionFacts) routeAll(cells []boardCell) {
 	if f.routes == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(f.routes.ctx, routeBudget)
 	defer cancel()
 	f.routes.ctx = ctx
-	var wg sync.WaitGroup
-	for i := 0; i < len(cells) && i < routedCells && cells[i].Fits; i++ {
-		wg.Add(1)
-		go func(cell *boardCell) {
-			defer wg.Done()
-			f.setDetour(cell, f.routes)
-		}(&cells[i])
+	legs := map[[2]travel.Point]bool{}
+	for _, cell := range cells {
+		if cell.Fits {
+			legs[[2]travel.Point{cell.before, f.target}] = true
+			legs[[2]travel.Point{f.target, cell.after}] = true
+			if cell.before != cell.after {
+				legs[[2]travel.Point{cell.before, cell.after}] = true
+			}
+		}
 	}
+	queue := make(chan [2]travel.Point)
+	var wg sync.WaitGroup
+	for range min(routeWorkers, len(legs)) {
+		wg.Go(func() {
+			for leg := range queue {
+				f.routes.between(leg[0], leg[1])
+			}
+		})
+	}
+	for leg := range legs {
+		queue <- leg
+	}
+	close(queue)
 	wg.Wait()
-	orderBoardCells(cells)
+	for i := range cells {
+		if cells[i].Fits {
+			f.setDetour(&cells[i], f.routes)
+		}
+	}
 }
 
-// detour is the extra distance of the tour when the visit between start and
-// end is added: from the stop before to the new client and on to the stop
-// after, less the way between the two stops. The tour begins and ends at the
-// home of the carer. ok is false while a position needed for it is missing.
-func (f *suggestionFacts) detour(distances *boardDistances, tour BoardDay, employeeID string, start, end int) (km float64, source string, ok bool) {
+// neighbours are the places before and after a visit between start and end in
+// the tour. The tour begins and ends at the home of the carer.
+func (f *suggestionFacts) neighbours(tour BoardDay, employeeID string, start, end int) (before, after travel.Point) {
 	home := f.homePos[employeeID]
-	before, after := home, home
+	before, after = home, home
 	latestEnd, earliestStart := -1, 24*60+1
 	for _, visit := range tour.Visits {
 		vs, ve := clockMinutes(visit.Start), clockMinutes(visit.End)
@@ -623,6 +608,13 @@ func (f *suggestionFacts) detour(distances *boardDistances, tour BoardDay, emplo
 			after, earliestStart = f.clientPos[visit.ClientID], vs
 		}
 	}
+	return before, after
+}
+
+// detour is the extra distance of the tour when the new client is visited
+// between the two places: there and on, less the way between the two. ok is
+// false while a position needed for it is missing.
+func (f *suggestionFacts) detour(distances *boardDistances, before, after travel.Point) (km float64, source string, ok bool) {
 	in, ok1 := distances.between(before, f.target)
 	out, ok2 := distances.between(f.target, after)
 	direct, ok3 := travel.Distance{Source: travel.SourceRouting}, before.Valid()

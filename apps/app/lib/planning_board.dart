@@ -51,7 +51,7 @@ class DemandCard extends StatelessWidget {
 
   final BoardCard card;
 
-  /// Shows the best cells for the card; offered where it cannot be dragged
+  /// Lists the possible cells for the card; offered where it cannot be dragged
   /// because the board is a list.
   final VoidCallback? onSuggest;
 
@@ -179,7 +179,7 @@ class PlanningBoard extends StatelessWidget {
     this.showWeekend = false,
     this.picked,
     this.moving,
-    this.suggested = const {},
+    this.possible = const {},
     this.blocked = const {},
     this.onDrop,
     this.onPickVisit,
@@ -200,9 +200,9 @@ class PlanningBoard extends StatelessWidget {
   /// like a card.
   final BoardMove? moving;
 
-  /// The numbers 1 to 5 of the best cells for the picked card, by
-  /// [BoardSuggestion.cellKey].
-  final Map<String, int> suggested;
+  /// The cells that can take the picked card, by [BoardSuggestion.cellKey]. All
+  /// are marked alike; the planner decides.
+  final Map<String, BoardSuggestion> possible;
 
   /// Why a cell cannot take the picked card, by [BoardSuggestion.cellKey].
   final Map<String, String> blocked;
@@ -238,7 +238,7 @@ class PlanningBoard extends StatelessWidget {
                 days: _days,
                 weekA: weekA,
                 weekB: weekB,
-                suggested: suggested,
+                possible: possible,
                 blocked: blocked,
                 onDrop: picked == null && moving == null ? null : onDrop,
                 onPickVisit: onPickVisit,
@@ -280,7 +280,7 @@ class _BoardRowView extends StatelessWidget {
     required this.days,
     required this.weekA,
     required this.weekB,
-    this.suggested = const {},
+    this.possible = const {},
     this.blocked = const {},
     this.onDrop,
     this.onPickVisit,
@@ -292,7 +292,7 @@ class _BoardRowView extends StatelessWidget {
   final int days;
   final DateTime weekA;
   final DateTime weekB;
-  final Map<String, int> suggested;
+  final Map<String, BoardSuggestion> possible;
   final Map<String, String> blocked;
   final void Function(BoardRow row, bool weekA, int weekday)? onDrop;
   final void Function(BoardMove move)? onPickVisit;
@@ -347,8 +347,8 @@ class _BoardRowView extends StatelessWidget {
                         ),
                       ),
                 onDragEnd: onDragEnd,
-                number:
-                    suggested[boardCellKey(row.employeeId, week, day.weekday)],
+                possible:
+                    possible[boardCellKey(row.employeeId, week, day.weekday)],
                 blockedBy:
                     blocked[boardCellKey(row.employeeId, week, day.weekday)],
                 id: boardCellKey(row.employeeId, week, day.weekday),
@@ -422,7 +422,7 @@ class _DayCell extends StatelessWidget {
     this.onPick,
     this.onOpen,
     this.onDragEnd,
-    this.number,
+    this.possible,
     this.blockedBy,
     this.id = '',
     this.label = '',
@@ -440,8 +440,8 @@ class _DayCell extends StatelessWidget {
   final void Function(BoardVisit visit)? onOpen;
   final VoidCallback? onDragEnd;
 
-  /// Among the best cells for the picked card: 1 is the best.
-  final int? number;
+  /// What the planner needs to know where the picked card fits.
+  final BoardSuggestion? possible;
 
   /// The reason the picked card does not fit this cell.
   final String? blockedBy;
@@ -532,43 +532,71 @@ class _DayCell extends StatelessWidget {
 
   Widget _cell(BuildContext context) {
     final blocked = day.blocked;
-    final number = this.number;
+    final possible = this.possible;
     final reason = blockedBy;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.all(AppSpacing.xs),
-      color: blocked != null || reason != null
-          ? context.colors.sand
-          : number != null
+      color: possible != null
           ? context.colors.teal.withValues(alpha: 0.12)
+          : blocked != null || reason != null
+          ? context.colors.sand
           : null,
-      child: blocked != null
-          ? Text(
-              blocked.label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (reason != null)
+            Text(
+              reason,
+              key: Key('blocked-$id'),
               style: context.smallText.copyWith(color: context.colors.muted),
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (number != null)
-                  SuggestionBadge(number, key: Key('suggestion-badge-$id')),
-                if (reason != null)
-                  Text(
-                    reason,
-                    key: Key('blocked-$id'),
-                    style: context.smallText.copyWith(
-                      color: context.colors.muted,
-                    ),
-                  ),
-                for (final visit in day.visits)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: _entry(context, visit),
-                  ),
-              ],
+          else if (blocked != null)
+            Text(
+              blocked.label,
+              style: context.smallText.copyWith(color: context.colors.muted),
             ),
+          if (possible != null)
+            _CellFacts(cell: possible, key: Key('possible-$id')),
+          if (blocked == null)
+            for (final visit in day.visits)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: _entry(context, visit),
+              ),
+        ],
+      ),
     );
   }
+}
+
+/// What a possible cell says about the picked card, one fact per line. The
+/// warnings are a tooltip here; the confirmation spells them out.
+class _CellFacts extends StatelessWidget {
+  const _CellFacts({super.key, required this.cell});
+
+  final BoardSuggestion cell;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final fact in cell.reasons) Text(fact, style: context.smallText),
+        if (cell.warnings.isNotEmpty)
+          Tooltip(
+            message: cell.warnings.join('\n'),
+            child: Text(
+              cell.warnings.length == 1
+                  ? '⚠ 1 Warnung'
+                  : '⚠ ${cell.warnings.length} Warnungen',
+              style: context.smallText.copyWith(color: context.colors.amber),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Short weekday names, Monday first.
@@ -903,40 +931,8 @@ class MoveBar extends StatelessWidget {
   }
 }
 
-/// The number of a suggested cell, 1 being the best.
-class SuggestionBadge extends StatelessWidget {
-  const SuggestionBadge(this.number, {super.key});
-
-  final int number;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-    child: Semantics(
-      label: 'Vorschlag $number',
-      excludeSemantics: true,
-      child: Container(
-        width: 20,
-        height: 20,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.colors.teal,
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          '$number',
-          style: context.smallText.copyWith(
-            color: context.colors.surface,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The best cells for a picked card, numbered like their badges on the board,
-/// each with its reasons and warnings. A tap on one lays the card there.
+/// The possible cells for a picked card as a list, by carer and day, each with
+/// its facts and warnings. A tap on one lays the card there.
 class SuggestionPanel extends StatelessWidget {
   const SuggestionPanel({
     super.key,
@@ -958,10 +954,10 @@ class SuggestionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final names = {for (final row in rows) row.employeeId: row.name};
-    final best = bestSuggestions(suggestions);
+    final possible = possibleCells(suggestions);
     return SectionCard(
       key: const Key('suggestions'),
-      title: 'Vorschläge',
+      title: 'Mögliche Zellen',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -969,38 +965,29 @@ class SuggestionPanel extends StatelessWidget {
             const SoftProgress.loading()
           else if (failed)
             Text(
-              'Die Vorschläge konnten nicht geladen werden.',
+              'Die möglichen Zellen konnten nicht geladen werden.',
               key: const Key('suggestions-failed'),
               style: context.smallText,
             )
-          else if (best.isEmpty)
+          else if (possible.isEmpty)
             Text(
               'Keine Zelle dieser zwei Wochen passt.',
               key: const Key('no-suggestions'),
               style: context.smallText,
             ),
-          for (final (index, cell) in best.indexed)
+          for (final cell in possible)
             InkWell(
-              key: Key('suggestion-${index + 1}'),
+              key: Key('suggestion-${cell.cellKey}'),
               onTap: () => onChoose(cell),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SuggestionBadge(index + 1),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: SuggestionDetails(
-                        suggestion: SubstituteSuggestion(
-                          employeeId: cell.employeeId,
-                          employeeName: cell.line(names[cell.employeeId] ?? ''),
-                          reasons: cell.reasons,
-                          warnings: cell.warnings,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: SuggestionDetails(
+                  suggestion: SubstituteSuggestion(
+                    employeeId: cell.employeeId,
+                    employeeName: cell.line(names[cell.employeeId] ?? ''),
+                    reasons: cell.reasons,
+                    warnings: cell.warnings,
+                  ),
                 ),
               ),
             ),

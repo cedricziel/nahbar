@@ -106,32 +106,87 @@ func (e *itEnv) petraTuesday(t *testing.T, fx twoWeeksFx) (helga string) {
 	return helga
 }
 
-// Story: auslastungsplanung: Vorschläge mit Gründen
-func TestBoardSuggestionsNameTheirReasons(t *testing.T) {
+// Story: auslastungsplanung: Angaben ohne Rangfolge
+func TestBoardCellsNameTheirFactsWithoutARanking(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.petraTuesday(t, fx)
+	e.exec(t, `UPDATE employees SET first_name='Petra', last_name='Zimmer' WHERE id=$1`, fx.EmployeeID)
 	// Sandra's free Tuesday means 14 km: her home is 7 km from Helga Schneider.
 	e.placeCarer(t, fx.sandra, 7, 6)
+	e.exec(t, `UPDATE client_care_slots SET employee_id=$2 WHERE client_id=$1`, helga, fx.sandra)
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	for i, week := range []string{"a", "b"} {
-		cell := cells[i]
-		if cell["employeeId"] != fx.EmployeeID || cell["week"] != week || cell["weekday"] != float64(2) || cell["rank"] != float64(i+1) {
-			t.Fatalf("cell %d = %v, want Petra's Tuesday of week %s at rank %d", i, cell, week, i+1)
+	for _, week := range []string{"a", "b"} {
+		petra, sandra := cellOf(cells, fx.EmployeeID, week, 2), cellOf(cells, fx.sandra, week, 2)
+		if petra == nil || petra["fits"] != true || petra["start"] != "10:15" || petra["end"] != "12:15" || petra["detourKm"] != float64(4) ||
+			petra["detourMinutes"] != float64(8) || petra["remainingHours"] != float64(3) {
+			t.Fatalf("Petra's Tuesday = %v, want 10:15–12:15 with 4 km (8 minutes) of detour and 3 hours left", petra)
 		}
-		if got, want := cellReasons(cell), []string{"passt 10:15–12:15", "+4 km Umweg", "3 Std. bis Soll"}; !slices.Equal(got, want) {
-			t.Errorf("reasons of week %s = %v, want %v", week, got, want)
+		if got, want := cellReasons(petra), []string{"noch nie bei diesem Kunden", "passt 10:15–12:15", "+4 km Umweg", "3 Std. bis Soll"}; !slices.Equal(got, want) {
+			t.Errorf("facts of Petra's Tuesday = %v, want %v", got, want)
 		}
-		if cell["start"] != "10:15" || cell["end"] != "12:15" || cell["detourKm"] != float64(4) || cell["detourMinutes"] != float64(8) ||
-			cell["remainingHours"] != float64(3) || cell["fits"] != true {
-			t.Errorf("cell = %v, want 10:15–12:15 with 4 km (8 minutes) of detour and 3 hours left", cell)
+		if sandra == nil || sandra["fits"] != true {
+			t.Fatalf("Sandra's Tuesday = %v, want it to fit", sandra)
+		}
+		if got, want := cellReasons(sandra), []string{"Stammkraft", "passt 10:00–12:00", "+14 km Umweg", "20 Std. bis Soll"}; !slices.Equal(got, want) {
+			t.Errorf("facts of Sandra's Tuesday = %v, want %v", got, want)
 		}
 	}
-	sandra := cellOf(cells, fx.sandra, "a", 2)
-	if sandra == nil || !slices.Contains(cellReasons(sandra), "+14 km Umweg") || sandra["rank"].(float64) <= 2 {
-		t.Errorf("Sandra's Tuesday = %v, want a place behind Petra's with +14 km Umweg", sandra)
+	for _, cell := range cells {
+		if _, ranked := cell["rank"]; ranked {
+			t.Fatalf("cell = %v, want no rank", cell)
+		}
+	}
+	at := func(employee string) int {
+		return slices.IndexFunc(cells, func(c map[string]any) bool { return c["employeeId"] == employee })
+	}
+	if at(fx.EmployeeID) > at(fx.sandra) {
+		t.Errorf("Petra Zimmer comes after Sandra Sommer, want the carers by the name the list shows")
+	}
+	for i, cell := range cellsOfCarer(cells, fx.EmployeeID) {
+		if want := []string{"a", "b"}[i/5]; cell["week"] != want || cell["weekday"] != float64(i%5+1) {
+			t.Errorf("cell %d of Petra = week %v day %v, want the days in order", i, cell["week"], cell["weekday"])
+		}
+	}
+}
+
+func TestBoardCellsSortUmlautsLikeTheirVowels(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.petraTuesday(t, fx)
+	oezlem := e.boardCarer(t, fx, "Özlem", "Acar", "Team A")
+
+	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
+
+	at := func(employee string) int {
+		return slices.IndexFunc(cells, func(c map[string]any) bool { return c["employeeId"] == employee })
+	}
+	if !(at(fx.melanie) < at(oezlem) && at(oezlem) < at(fx.sandra)) {
+		t.Errorf("Özlem is at %d, want her between Melanie (%d) and Sandra (%d)", at(oezlem), at(fx.melanie), at(fx.sandra))
+	}
+}
+
+func TestBoardCellsSayHowWellTheCarerKnowsTheClient(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTwoWeeksTenant(t)
+	helga := e.petraTuesday(t, fx)
+	e.exec(t, `UPDATE clients SET preferred_employee_ids=ARRAY[$2::uuid] WHERE id=$1`, helga, fx.melanie)
+	e.exec(t, `INSERT INTO visits (tenant_id, client_id, employee_id, service_type_id, planned_start, planned_end, status, price_cents)
+		SELECT $1, $2, e.id, $3, d::timestamptz, d::timestamptz + interval '1 hour', 'completed', 3000
+		FROM unnest($4::uuid[]) AS e(id), unnest(ARRAY['2026-03-02 09:00', '2026-03-09 09:00']) d`,
+		fx.ID, helga, fx.ServiceID, []string{fx.melanie, fx.sandra})
+
+	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
+
+	for employee, want := range map[string][]string{
+		fx.melanie: {"bevorzugt", "war 2-mal bei diesem Kunden"},
+		fx.sandra:  {"war 2-mal bei diesem Kunden"},
+	} {
+		if got := cellReasons(cellOf(cells, employee, "a", 2)); !slices.Equal(got[:len(want)], want) || !strings.HasPrefix(got[len(want)], "passt ") {
+			t.Errorf("facts = %v, want them to begin with %v", got, want)
+		}
 	}
 }
 
@@ -144,26 +199,23 @@ func TestBoardSuggestionsWithoutAPositionNameNoDetour(t *testing.T) {
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	var hours []float64
+	fitting := 0
 	for _, cell := range cells {
 		if cell["fits"] != true {
 			continue
 		}
+		fitting++
 		if cell["detourKm"] != nil || !slices.Contains(cellReasons(cell), "Weg unbekannt") {
-			t.Fatalf("cell = %v, want no detour and the reason Weg unbekannt", cell)
+			t.Fatalf("cell = %v, want no detour and Weg unbekannt", cell)
 		}
-		hours = append(hours, cell["remainingHours"].(float64))
 	}
-	if len(hours) < 2 || !slices.IsSortedFunc(hours, func(a, b float64) int { return int(b - a) }) {
-		t.Errorf("remaining hours in order = %v, want the cells sorted by hours to the Soll, most first", hours)
-	}
-	if first := cells[0]; first["employeeId"] == fx.EmployeeID {
-		t.Errorf("first cell = %v, want a carer with more hours to the Soll than Petra's 3", first)
+	if fitting == 0 {
+		t.Error("no cell fits, want the way to be unknown and not a reason to block")
 	}
 }
 
 // Story: auslastungsplanung: Ausgeschlossen, nicht verfügbar oder belegt
-func TestBoardSuggestionsLeaveOutExcludedUnavailableAndOccupiedCells(t *testing.T) {
+func TestBoardSuggestionsBlockExcludedUnavailableAndOccupiedCells(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.boardClient(t, fx.tenantFx, "Helga", "Schneider")
@@ -177,74 +229,74 @@ func TestBoardSuggestionsLeaveOutExcludedUnavailableAndOccupiedCells(t *testing.
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	if got := cellsOfCarer(cells, kathrin); len(got) != 0 {
-		t.Errorf("cells of the excluded carer = %v, want none", got)
+	blocked := func(who string, cell map[string]any, reason string) {
+		t.Helper()
+		if cell == nil || cell["fits"] != false || !slices.Equal(anyStrings(cell["conflicts"]), []string{reason}) {
+			t.Errorf("%s = %v, want it blocked with %q", who, cell, reason)
+		}
+	}
+	if got := cellsOfCarer(cells, kathrin); len(got) != 10 {
+		t.Errorf("%d cells of the excluded carer, want all ten named", len(got))
+	}
+	for _, cell := range cellsOfCarer(cells, kathrin) {
+		blocked("Kathrin's cell", cell, "Der Kunde möchte diese Betreuungskraft nicht")
 	}
 	for _, week := range []string{"a", "b"} {
-		if cell := cellOf(cells, fx.melanie, week, 5); cell != nil {
-			t.Errorf("Melanie's Friday of week %s = %v, want no cell on a day she is not available", week, cell)
-		}
-		wednesday := cellOf(cells, claudia, week, 3)
-		if wednesday == nil || wednesday["fits"] != false || wednesday["rank"] != float64(0) {
-			t.Fatalf("Claudia's Wednesday of week %s = %v, want a cell that does not fit and has no rank", week, wednesday)
-		}
-		if conflicts := wednesday["conflicts"].([]any); len(conflicts) != 1 || conflicts[0] != "kein freies Zeitfenster zwischen 10:00 und 13:00" {
-			t.Errorf("conflicts = %v, want the reason kein freies Zeitfenster zwischen 10:00 und 13:00", conflicts)
-		}
+		blocked("Melanie's Friday", cellOf(cells, fx.melanie, week, 5), "Melanie ist freitags nicht verfügbar")
+		blocked("Claudia's Wednesday", cellOf(cells, claudia, week, 3), "kein freies Zeitfenster zwischen 10:00 und 13:00")
 	}
-	if cellOf(cells, claudia, "a", 2) == nil || cellOf(cells, fx.melanie, "a", 4) == nil {
-		t.Errorf("the free days of Claudia and Melanie are missing from the cells")
+	if cellOf(cells, claudia, "a", 2)["fits"] != true || cellOf(cells, fx.melanie, "a", 4)["fits"] != true {
+		t.Errorf("the free days of Claudia and Melanie do not fit")
 	}
 }
 
-// Story: auslastungsplanung: Stammkraft zuerst
-func TestBoardSuggestionsPutTheRegularCarerFirst(t *testing.T) {
+func TestBoardCellsNameDaysOutsideTheEmploymentAndUnavailableDaysOfAnAbsence(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.petraTuesday(t, fx)
-	e.placeCarer(t, fx.sandra, 7, 6)
-	e.exec(t, `UPDATE client_care_slots SET employee_id=$2 WHERE client_id=$1`, helga, fx.sandra)
+	e.exec(t, `UPDATE employees SET exit_date='2027-01-12' WHERE id=$1`, fx.sandra)
+	e.exec(t, `UPDATE employees SET unavailable_weekdays=ARRAY[5] WHERE id=$1`, fx.melanie)
+	e.exec(t, `INSERT INTO absences (tenant_id, employee_id, type, start_date, end_date, days, status)
+		VALUES ($1,$2,'vacation','2027-01-11','2027-01-15',5,'approved')`, fx.ID, fx.melanie)
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	if cells[0]["employeeId"] != fx.sandra || cells[0]["rank"] != float64(1) || cellReasons(cells[0])[0] != "Stammkraft" {
-		t.Fatalf("first cell = %v, want Sandra's best cell with the reason Stammkraft", cells[0])
+	left, friday, absent := cellOf(cells, fx.sandra, "b", 3), cellOf(cells, fx.melanie, "b", 5), cellOf(cells, fx.melanie, "b", 4)
+	if left == nil || left["fits"] != false || !slices.Equal(anyStrings(left["conflicts"]), []string{"Sandra ist an diesem Tag nicht beschäftigt"}) {
+		t.Errorf("the day after Sandra left = %v, want it blocked with the reason", left)
 	}
-	petra := cellOf(cells, fx.EmployeeID, "a", 2)
-	for _, cell := range cellsOfCarer(cells, fx.sandra) {
-		if cell["fits"] == true && cell["rank"].(float64) > petra["rank"].(float64) {
-			t.Errorf("Sandra's cell %v is behind Petra's Tuesday %v, want the regular carer before everyone else", cell, petra)
-		}
+	if friday["fits"] != false || !slices.Equal(anyStrings(friday["conflicts"]), []string{"Melanie ist freitags nicht verfügbar"}) {
+		t.Errorf("Melanie's Friday on leave = %v, want it blocked as not available", friday)
+	}
+	if absent["fits"] != true || !slices.Equal(anyStrings(absent["warnings"]), []string{"Melanie ist vom 11.01. bis 15.01.2027 abwesend"}) {
+		t.Errorf("Melanie's Thursday on leave = %v, want it possible with a warning", absent)
 	}
 }
 
-// Story: auslastungsplanung: Über dem Soll nachrangig
-func TestBoardSuggestionsRankCellsOverTheSollBehind(t *testing.T) {
+func TestBoardCellsOverTheSollWarnAndNameTheHours(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.petraTuesday(t, fx)
 	claudia := e.boardCarer(t, fx, "Claudia", "Claus", "Team A")
-	e.placeCarer(t, claudia, 1, 6)
 	other := e.boardClient(t, fx.tenantFx, "Herr", "Zander")
 	e.boardSeries(t, fx.tenantFx, claudia, other, 1, "08:00", "18:00", 1, "")
 	e.boardSeries(t, fx.tenantFx, claudia, other, 4, "08:00", "18:00", 1, "")
+	e.boardSeries(t, fx.tenantFx, claudia, other, 5, "14:00", "15:30", 2, "2027-01-11")
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	petra, over := cellOf(cells, fx.EmployeeID, "a", 2), cellOf(cells, claudia, "a", 2)
-	if petra == nil || over == nil || over["detourKm"] != float64(2) || petra["detourKm"] != float64(4) {
-		t.Fatalf("Petra's Tuesday %v, Claudia's Tuesday %v, want 4 km and 2 km of detour", petra, over)
-	}
-	if petra["rank"].(float64) >= over["rank"].(float64) {
-		t.Errorf("Petra's Tuesday has rank %v, Claudia's %v, want Petra's first although Claudia has less detour", petra["rank"], over["rank"])
-	}
-	warnings := over["warnings"].([]any)
-	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), "Wochenstunden") {
-		t.Errorf("warnings = %v, want one about the weekly hours", warnings)
+	for week, want := range map[string]string{"a": "0 Std. bis Soll", "b": "1,5 Std. über Soll"} {
+		over := cellOf(cells, claudia, week, 2)
+		if warnings := anyStrings(over["warnings"]); over["fits"] != true || len(warnings) != 1 || !strings.Contains(warnings[0], "Wochenstunden") {
+			t.Errorf("Claudia's Tuesday of week %s = %v, want it possible with one warning about the weekly hours", week, over)
+		}
+		if got := cellReasons(over); !slices.Contains(got, want) {
+			t.Errorf("facts of week %s = %v, want %q", week, got, want)
+		}
 	}
 }
 
-// Story: auslastungsplanung: Teamleitung bekommt ihr Team vorgeschlagen
+// Story: auslastungsplanung: Teamleitung sieht ihr Team
 func TestBoardSuggestionsShowATeamLeadOnlyTheirTeam(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
@@ -322,33 +374,32 @@ func slowRoutes(t *testing.T, delay time.Duration) (url string, calls *atomic.In
 	return srv.URL, calls
 }
 
-// Story: auslastungsplanung: Vorschläge mit Gründen
-func TestBoardSuggestionsRouteOnlyTheBestTenCells(t *testing.T) {
+func TestBoardSuggestionsRouteEveryPossibleCell(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTwoWeeksTenant(t)
 	helga := e.petraTuesday(t, fx)
-	url, _ := slowRoutes(t, 0)
+	e.placeCarer(t, fx.sandra, 7, 6)
+	e.placeCarer(t, fx.melanie, 3, 6)
+	url, calls := slowRoutes(t, 0)
 	e.withRouting(url, 0)
 
 	cells := e.suggest(t, fx, fx.Tokens["office"], helga, nil)
 
-	var routed, estimated int
-	for i, cell := range cells {
-		if cell["fits"] != true {
+	routed := 0
+	for _, cell := range cells {
+		if cell["fits"] != true || cell["detourKm"] == nil {
 			continue
 		}
-		reasons := cellReasons(cell)
-		switch {
-		case cell["distanceSource"] == "routing" && !slices.ContainsFunc(reasons, func(r string) bool { return strings.HasPrefix(r, "≈") }):
-			routed++
-		case cell["distanceSource"] == "haversine" && slices.ContainsFunc(reasons, func(r string) bool { return strings.HasPrefix(r, "≈ ") }):
-			estimated++
-		default:
-			t.Fatalf("cell %d = %v, want it routed or marked ≈", i, cell)
+		if cell["distanceSource"] != "routing" || slices.ContainsFunc(cellReasons(cell), func(r string) bool { return strings.HasPrefix(r, "≈") }) {
+			t.Fatalf("cell = %v, want every possible cell measured by road", cell)
 		}
+		routed++
 	}
-	if routed != 10 || estimated == 0 {
-		t.Errorf("%d routed and %d estimated cells, want ten routed and the rest estimated with ≈", routed, estimated)
+	if routed <= 20 {
+		t.Errorf("%d routed cells, want those of all three placed carers", routed)
+	}
+	if got := calls.Load(); got > 12 {
+		t.Errorf("%d requests for %d cells, want every leg asked for once", got, routed)
 	}
 }
 
@@ -365,8 +416,8 @@ func TestBoardSuggestionsKeepTheEstimateWhenRoutingIsTooSlow(t *testing.T) {
 	if took := time.Since(started); took > 2*time.Second {
 		t.Errorf("answered after %v, want the routing budget of 600 ms to cut it off", took)
 	}
-	if cells[0]["distanceSource"] != "haversine" || !slices.Contains(cellReasons(cells[0]), "≈ +4 km Umweg") {
-		t.Errorf("first cell = %v, want the estimate of 4 km marked ≈", cells[0])
+	if petra := cellOf(cells, fx.EmployeeID, "a", 2); petra["distanceSource"] != "haversine" || !slices.Contains(cellReasons(petra), "≈ +4 km Umweg") {
+		t.Errorf("Petra's Tuesday = %v, want the estimate of 4 km marked ≈", petra)
 	}
 }
 

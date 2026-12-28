@@ -209,7 +209,7 @@ BoardMoveDrop fixtureMoveDrop() => BoardMoveDrop(
   from: DateTime(2027, 1, 5),
 );
 
-/// Three cells that fit the card, best first, for the carers of the board.
+/// Three cells that fit the card, for the carers of the board.
 List<BoardSuggestion> get fixtureBoardSuggestions {
   final rows = fixtureBoardRows;
   BoardSuggestion cell(int index, bool weekA, int weekday, String start) =>
@@ -217,13 +217,17 @@ List<BoardSuggestion> get fixtureBoardSuggestions {
         employeeId: rows[index].employeeId,
         weekA: weekA,
         weekday: weekday,
-        rank: 1,
         start: start,
         end: '12:15',
         fits: true,
         detourKm: index == 2 ? null : 4.0 + index,
         remainingHours: 3.0 - index,
-        reasons: ['passt $start–12:15'],
+        reasons: [
+          index == 1 ? 'Stammkraft' : 'noch nie bei diesem Kunden',
+          'passt $start–12:15',
+          index == 2 ? 'Weg unbekannt' : '+${4 + index} km Umweg',
+          '${3 - index} Std. bis Soll',
+        ],
         warnings: index == 2 ? const ['Über dem Soll der Woche'] : const [],
       );
   return [

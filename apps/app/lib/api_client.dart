@@ -846,7 +846,7 @@ class ApiClient {
   );
 
   /// How the cells of the board judge the card of [slotId]: every cell of the
-  /// pair of weeks, ranked; or with [cell] only that cell, the way a drop onto
+  /// pair of weeks, by carer and day; or with [cell] only that cell, the way a drop onto
   /// it is judged, for a series of [intervalWeeks] weeks. [start] checks that
   /// start time only.
   Future<List<BoardSuggestion>> boardSuggestions({

@@ -35,7 +35,7 @@ Annahmen, die Matthias noch bestätigen soll:
 
 **`bedarf-einsaetze`** (Spec gemergt in #633, Bau steht aus). Die Karten sind die Zeilen des offenen Bedarfs je Bedarfseinsatz (`GET /care-demand/open`) mit `slotId`, Bezeichnung, Zeit, Stammkraft und „n Serien ohne Einsatz“. Angelegt wird über `POST /clients/{id}/care-demand/series` mit `slotId`. Die Serie trägt dann `care_slot_id`. Die Zuordnungsregeln für Serien und die Vorauswahl der Stammkraft gelten unverändert.
 
-**`vertretungsvorschlag`**. Die Reihenfolge nach Kundenwunsch (bevorzugt vor bekannt vor übrigen) und die Gründe- und Warnungstexte kommen aus `rankSuggestions` (`suggestion_ranking.go`). Sie wird um Zeit und Weg erweitert; siehe „Vorschläge“.
+**`vertretungsvorschlag`**. Die Vertretung behält ihre Reihenfolge aus `rankSuggestions` (`suggestion_ranking.go`). Die Tafel nutzt daraus nur die Texte „bevorzugt“ und „war 5-mal bei diesem Kunden“ und ordnet ihre Zellen nicht nach Eignung; siehe „Angaben je Zelle“.
 
 ## Datenmodell (Migration 086)
 
@@ -65,7 +65,7 @@ Die Zeile folgt Matthias' Spalten B, S und C:
 - **Plus/Minus** (Zeilenkopf): (Ist A + Ist B) − 2 × Soll, mit Vorzeichen und einer Nachkommastelle („−2,5 Std.“, „+1,0 Std.“, „0,0 Std.“). Gefärbt als Ampel: grün von −1,0 bis +1,0, gelb darüber, rot darunter. Je Woche gibt es keinen eigenen Plus/Minus-Wert.
 - **Abwesenheit** kürzt das Soll der Tafel nicht. Die Tafel ist der wiederkehrende Plan wie Matthias' Reiter; ein Urlaub zeigt sich als schraffierter Tag. Das anteilig gekürzte Soll steht weiter in der Ansicht „Zwei Wochen“.
 - **Höchststunden:** Liegt das Ist einer Woche über den Höchststunden, zeigt die Woche den Hinweis „über Höchststunden“.
-- **Reststunden** für die Vorschläge: Soll minus Ist der Woche, in die die Serie fällt; bei einer wöchentlichen Serie der kleinere Wert aus A und B.
+- **Stunden bis Soll** je Zelle: Soll minus Ist der Woche dieser Zelle.
 - Nach jedem Anlegen oder Verschieben liefert die API die geänderten Zeilen und die Karten neu. Die App ersetzt sie, ohne die Tafel neu zu laden.
 
 ## Zellen und Tour
@@ -111,7 +111,7 @@ Alle Routen gelten nur im eigenen Mandanten.
 - `demand` sind die offenen Bedarfseinsätze für Woche A aus `careCoverage`, gefiltert wie der offene Bedarf. `draggable` gilt für den Rhythmus „wöchentlich“ und „14-tägig“.
 - Für 30 Kräfte genügen eine Abfrage der Serien und eine der Einzeleinsätze für 14 Tage. Pro Zelle gibt es keine eigene Abfrage.
 
-`POST /utilization/board/suggestions` mit `dienstplan.bearbeiten`, Body `{"slotId": "…", "week": "JJJJ-MM-TT", "start": "10:00"?}`. Ist `start` gesetzt, rechnet die Route nur diese Uhrzeit. So prüft die App eine Zelle beim Ziehen mit einer anderen Uhrzeit nach. Die Antwort enthält eine Zelle je Kraft, Woche und Wochentag:
+`POST /utilization/board/suggestions` mit `dienstplan.bearbeiten`, Body `{"slotId": "…", "week": "JJJJ-MM-TT", "start": "10:00"?}`. Ist `start` gesetzt, rechnet die Route nur diese Uhrzeit. So prüft die App eine Zelle beim Ziehen mit einer anderen Uhrzeit nach. Die Antwort enthält eine Zelle je Kraft, Woche und Werktag, geordnet nach Name der Kraft, Woche und Tag. Gesperrte Zellen haben `fits: false` und nennen den Grund in `conflicts`. Der Name der Route bleibt:
 
 ```json
 {
@@ -120,7 +120,6 @@ Alle Routen gelten nur im eigenen Mandanten.
       "employeeId": "…",
       "week": "a",
       "weekday": 2,
-      "rank": 1,
       "start": "10:15",
       "end": "12:15",
       "fits": true,
@@ -130,13 +129,13 @@ Alle Routen gelten nur im eigenen Mandanten.
       "remainingHours": 3,
       "conflicts": [],
       "warnings": [],
-      "reasons": ["passt 10:15–12:15", "+4 km Umweg", "3 Std. bis Soll"]
+      "reasons": ["Stammkraft", "passt 10:15–12:15", "+4 km Umweg", "3 Std. bis Soll"]
     }
   ]
 }
 ```
 
-Mit `cell: {employeeId, week, weekday}` und optional `intervalWeeks` bewertet die Route nur die Zelle, auf die die Karte gelegt wird, wie ein Ablegen sie bewertet: Ein ausgeschlossener Kunde oder ein nicht verfügbarer Wochentag lassen die Zelle nicht weg, sondern werden zur Warnung, und bei wöchentlichem Rhythmus gilt die Prüfung auch für die andere Woche des Paars (Abwesenheit, Überschneidung). Die Antwort enthält dann genau diese Zelle. So zeigt die Bestätigungsleiste Konflikte und Warnungen, bevor `POST …/series` etwas anlegt.
+Mit `cell: {employeeId, week, weekday}` und optional `intervalWeeks` bewertet die Route nur die Zelle, auf die die Karte gelegt wird, wie ein Ablegen sie bewertet: Ein ausgeschlossener Kunde oder ein nicht verfügbarer Wochentag sperren die Zelle dann nicht, sondern werden zur Warnung, und bei wöchentlichem Rhythmus gilt die Prüfung auch für die andere Woche des Paars (Abwesenheit, Überschneidung). Die Antwort enthält dann genau diese Zelle. So zeigt die Bestätigungsleiste Konflikte und Warnungen, bevor `POST …/series` etwas anlegt.
 
 Anlegen über `POST /clients/{id}/care-demand/series` mit `slotId`, `employeeId`, `weekdays: [n]`, `startTime`, `validFrom`, `anchorWeek` und dem neuen optionalen Feld `intervalWeeks` (1 oder 2). Es ist nur bei wöchentlichem oder 14-tägigem Bedarf erlaubt und sonst ein 422. Fehlt es, gilt der Rhythmus des Bedarfseinsatzes wie heute. Die Antwort enthält zusätzlich `board: {rows, demand}` für die betroffene Kraft, wenn der Aufruf `?board=JJJJ-MM-TT` trägt.
 
@@ -144,19 +143,21 @@ Verschieben über `POST /assignments/{id}/split` mit `from`, `employeeId`, `week
 
 ## Konfliktprüfung beim Ziehen
 
-Sie nutzt `validateAssignment` und `carerConflicts` unverändert. Die Vorschlagsroute liefert die Ergebnisse je Zelle, damit die App schon beim Überfahren zeigen kann, was geht.
+Sie nutzt `validateAssignment` und `carerConflicts` unverändert. Die Route `suggestions` liefert die Ergebnisse je Zelle, damit die App schon beim Überfahren zeigen kann, was geht.
 
 | Prüfung                                                          | Wirkung                                                                   |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Überschneidung mit einem Einsatz der Kraft, Fahrweg eingerechnet | Konflikt, Ablegen gesperrt                                                |
 | Austritt vor oder während der Serie                              | Konflikt                                                                  |
 | Kunde nicht aktiv, Serie außerhalb der Kundenzeit                | Konflikt                                                                  |
-| Kraft beim Kunden ausgeschlossen                                 | Warnung „Der Kunde möchte diese Betreuungskraft nicht“, nie vorgeschlagen |
-| Wochentag nicht verfügbar                                        | Warnung „Petra ist freitags nicht verfügbar“, nie vorgeschlagen           |
+| Kraft beim Kunden ausgeschlossen                                 | Zelle gesperrt; beim Ablegen Warnung „Der Kunde möchte diese Betreuungskraft nicht“ |
+| Wochentag nicht verfügbar                                        | Zelle gesperrt; beim Ablegen Warnung „Petra ist freitags nicht verfügbar“ |
 | Genehmigte Abwesenheit an einem Tag der ersten acht Wochen       | Warnung mit Zeitraum                                                      |
 | Befristung endet (A23)                                           | Warnung „Die Befristung von … endet am …“                                 |
-| Wochen- oder Höchststunden überschritten                         | Warnung, nachrangig vorgeschlagen                                         |
-| Fehlende Qualifikation (`missingQualifications`)                 | Warnung, nachrangig vorgeschlagen                                         |
+| Wochen- oder Höchststunden überschritten                         | Warnung, Zelle bleibt möglich                                             |
+| Fehlende Qualifikation (`missingQualifications`)                 | Warnung, Zelle bleibt möglich                                             |
+
+Ausschluss und fehlende Verfügbarkeit sperren die Zelle beim Aufnehmen der Karte: Sie ist grau und nennt den Grund. Wer die Karte trotzdem bewusst dort ablegt, bekommt die Warnung und kann „Trotzdem anlegen“.
 
 Ein Konflikt sperrt das Ablegen. Eine Warnung zeigt die Bestätigungsleiste, und erst „Trotzdem anlegen“ legt an.
 
@@ -168,33 +169,22 @@ Ein Konflikt sperrt das Ablegen. Eine Warnung zeigt die Bestätigungsleiste, und
 - Fahrzeit aus der Entfernung: Kilometer geteilt durch 30 km/h, auf volle 5 Minuten aufgerundet. Das ist eine Annahme, bis A24 zur Fahrzeit beantwortet ist. `travel` liefert heute nur Kilometer.
 - Die Bestätigungsleiste zeigt den Beginn änderbar. Eine geänderte Zeit prüft `POST /utilization/board/suggestions` mit `start` neu.
 
-## Vorschläge
+## Angaben je Zelle
 
-Kandidaten sind die aktiven Kräfte der Tafel. Teamleitungen bekommen nur Kräfte ihres Teams vorgeschlagen. Eine Zelle fällt weg, wenn die Kraft ausgeschlossen oder an diesem Wochentag nicht verfügbar ist, wenn sie dort einen Konflikt hat oder keine Lücke passt.
+Geprüft werden die aktiven Kräfte der Tafel, Montag bis Freitag in beiden Wochen. Teamleitungen bekommen nur Kräfte ihres Teams. Es gibt keine Rangfolge, keine beste Zelle und keine Vorauswahl. Matthias hat das am 28. Dezember 2026 so entschieden: Die Teamleitung entscheidet, Nahbar liefert die Angaben.
 
-Reihenfolge der übrigen Zellen:
+- **Mögliche Zelle:** Alle möglichen Zellen haben dieselbe Hervorhebung. Jede nennt diese Angaben:
+  1. Ob die Kraft den Kunden kennt: „Stammkraft“ oder „bevorzugt“, dazu „war 5-mal bei diesem Kunden“. Trifft nichts davon zu, steht dort „noch nie bei diesem Kunden“.
+  2. Die Uhrzeit: „passt 10:15–12:15“.
+  3. Den Umweg: „+4 km Umweg“, bei geschätzter Entfernung neben gerouteten „≈ +4 km Umweg“.
+  4. Die freien Stunden: „3 Std. bis Soll“, über dem Soll „1,5 Std. über Soll“.
+- **Warnungen** (Tabelle oben) ändern weder Hervorhebung noch Reihenfolge. Die Zelle zeigt ihre Zahl mit Tooltip, die Liste und die Bestätigungsleiste nennen den Text.
+- **Gesperrte Zelle:** grau mit dem Grund als Text: „Der Kunde möchte diese Betreuungskraft nicht“, „Melanie ist freitags nicht verfügbar“, „kein freies Zeitfenster zwischen 10:00 und 13:00“, „… ist an diesem Tag nicht beschäftigt“ oder „Der Tag liegt in der Vergangenheit“.
+- **Reihenfolge:** alphabetisch nach dem angezeigten Namen der Kraft, dann Woche A vor B und Montag bis Freitag. Umlaute zählen wie ihr Grundbuchstabe. Sie gilt für die Antwort und den Listenmodus.
+- **Umweg:** d(vorher, neu) + d(neu, nachher) − d(vorher, nachher). Vorher und nachher sind die Nachbarn in der Tour, am Tagesanfang und -ende der Wohnort.
+- **Fehlende Position:** Fehlt die Position von Kunde oder Wohnort (`Point.Valid` ist falsch), steht „Weg unbekannt“.
 
-1. Die Stammkraft des Bedarfseinsatzes.
-2. Bevorzugte Kräfte des Kunden.
-3. Alle übrigen.
-
-Innerhalb jeder Gruppe gilt:
-
-1. Zellen ohne Warnung vor Zellen mit Warnung.
-2. Weniger Umweg-Minuten zuerst.
-3. Mehr Reststunden bis Soll zuerst.
-4. Mehr abgeschlossene Einsätze beim Kunden zuerst.
-5. Danach Name, Woche, Wochentag.
-
-Der Weg steht hier bewusst vor der Bekanntheit, anders als bei der Vertretung: Bei einer neuen Serie zählt die Tour, bei einer kurzfristigen Vertretung die bekannte Kraft. Ob Matthias das so gewichtet, ist eine Rückfrage.
-
-- **Umweg:** d(vorher, neu) + d(neu, nachher) − d(vorher, nachher). Vorher und nachher sind die Nachbarn in der Tour, am Tagesanfang und -ende der nähere Ort aus Wohnort und Büro.
-- **Gründe** in dieser Reihenfolge: „Stammkraft“, „bevorzugt“, „passt 10:15–12:15“, „+4 km Umweg“ (bei geschätzter Entfernung „≈ +4 km Umweg“), „3 Std. bis Soll“, „war 5-mal bei diesem Kunden“.
-- **Warnungen:** die aus der Tabelle oben.
-- **Fehlende Position:** Fehlt die Position von Kunde, Wohnort oder Büro (`Point.Valid` ist falsch), lautet der Grund „Weg unbekannt“. Die Zelle sortiert dann so, als wäre der Umweg größer als bei jeder Zelle mit bekanntem Weg.
-- **Hervorhebung:** Die ersten fünf Zellen sind hervorgehoben und nummeriert. Weitere passende Zellen sind dezent markiert, gesperrte Zellen grau mit ihrem Konflikt als Tooltip.
-
-**Laufzeit.** 30 Kräfte × 10 Tage sind 300 Zellen mit je höchstens drei Entfernungen. Nahbar rechnet alle Zellen mit Luftlinie mal Umwegfaktor (`travel.Calculator` ohne Router), das braucht keinen Netzaufruf. Ist `OSRM_URL` gesetzt, fragt Nahbar danach nur für die besten zehn Zellen OSRM ab, parallel und mit einem Gesamtbudget von 600 ms. Was in dieser Zeit nicht zurückkommt, bleibt geschätzt („≈“). Entfernungen werden für die Dauer einer Anfrage zwischengespeichert. Ziel: Antwort unter 1 s bei 30 Kräften mit je drei Einsätzen an zehn Tagen.
+**Laufzeit.** 30 Kräfte × 10 Tage sind 300 Zellen mit je höchstens drei Entfernungen. Nahbar rechnet alle Zellen mit Luftlinie mal Umwegfaktor (`travel.Calculator` ohne Router), das braucht keinen Netzaufruf. Ist `OSRM_URL` gesetzt, fragt Nahbar danach die Strecken aller möglichen Zellen bei OSRM ab: jede Strecke einmal, höchstens 32 gleichzeitig und mit einem Gesamtbudget von 600 ms. Früher galt das nur für die besten zehn Zellen; ohne Rangfolge gibt es diese Auswahl nicht mehr. Was in dieser Zeit nicht zurückkommt, bleibt geschätzt („≈“). Ziel: Antwort unter 1 s bei 30 Kräften mit je drei Einsätzen an zehn Tagen.
 
 ## App
 
@@ -202,28 +192,28 @@ Der Weg steht hier bewusst vor der Bekanntheit, anders als bei der Vertretung: B
 - **Neue gemeinsame Komponenten**, ins Inventar von `ui-components` aufzunehmen:
   - `PlanningBoard` (`planning_board.dart`): Namensspalte fest, Wochenblöcke A und B mit Tageszellen, Zeilenkopf mit Soll und Plus/Minus, je Woche das Ist.
   - `DemandCard`: eine Bedarfskarte, ziehbar oder mit „Einplanen“.
-  - `SuggestionDetails` zeigt die Gründe im Tooltip und in der Bestätigungsleiste. `WeekStepper` blättert um ein Wochenpaar, `FilterDropdown` und `FilterSearchSelect` filtern nach Team, Standort und Beschäftigungsart.
+  - `SuggestionPanel` listet im Listenmodus die möglichen Zellen, je mit `SuggestionDetails`. `WeekStepper` blättert um ein Wochenpaar, `FilterDropdown` und `FilterSearchSelect` filtern nach Team, Standort und Beschäftigungsart.
   - Plus/Minus und „über Höchststunden“ nutzen Farben aus `theme.dart`.
 - **Wochenende:** Der Schalter „Wochenende anzeigen“ steht im `PageHeader` und ist aus. Ist er aus und es gibt Wochenendbesuche, zeigt die Tafel „n Besuche am Wochenende ausgeblendet“. Die App darf den Schalter je Gerät merken (`SharedPreferences`), muss es aber nicht. Die Stunden zählen unabhängig davon.
 - **Bedarfsliste:** links, eigene Scrollfläche, sortiert nach Kunde. Sie hat einen Suchfilter, „nur mit Stammkraft“ und den Rhythmus als Filter. Nicht ziehbare Karten zeigen „Einplanen“, das die bestehende Planungsseite des Bedarfseinsatzes öffnet.
-- **Ziehen:** Beim Aufnehmen einer Karte lädt die App die Vorschläge; bis sie da sind, zeigt `SoftProgress.loading` einen Ladebalken. Beim Ablegen erscheint eine Bestätigungsleiste unter der Tafel, kein modaler Dialog. Sie zeigt Kraft, Tag, Beginn (änderbar, `TimeField`) und den Rhythmus („nur Woche A, 14-tägig“ oder „Woche A+B, wöchentlich“). Vorgewählt ist der Rhythmus des Bedarfs. Dazu kommen das erste Datum (der Tag in der Woche, frühestens heute), Gründe und Warnungen sowie „Anlegen“ bzw. „Trotzdem anlegen“. Danach bietet `showNotice` „Rückgängig“ an; das löscht die angelegte Serie, solange sie keinen abgeschlossenen Einsatz hat.
-- **Bedienung ohne Ziehen:** Tippen auf eine Karte wählt sie aus und zeigt die Vorschläge. Tippen auf eine Zelle öffnet die Bestätigungsleiste. Mit der Tastatur geht es genauso (Enter wählt, Tab wandert durch die hervorgehobenen Zellen).
+- **Ziehen:** Beim Aufnehmen einer Karte lädt die App die Angaben je Zelle; bis sie da sind, zeigt `SoftProgress.loading` einen Ladebalken. Beim Ablegen erscheint eine Bestätigungsleiste unter der Tafel, kein modaler Dialog. Sie zeigt Kraft, Tag, Beginn (änderbar, `TimeField`) und den Rhythmus („nur Woche A, 14-tägig“ oder „Woche A+B, wöchentlich“). Vorgewählt ist der Rhythmus des Bedarfs. Dazu kommen das erste Datum (der Tag in der Woche, frühestens heute) und Warnungen sowie „Anlegen“ bzw. „Trotzdem anlegen“. Danach bietet `showNotice` „Rückgängig“ an; das löscht die angelegte Serie, solange sie keinen abgeschlossenen Einsatz hat.
+- **Bedienung ohne Ziehen:** Tippen auf eine Karte wählt sie aus und hebt die möglichen Zellen hervor. Tippen auf eine Zelle öffnet die Bestätigungsleiste. Mit der Tastatur geht es genauso (Enter wählt, Tab wandert durch die Zellen).
 - **Verschieben:** Ein Eintrag einer Serie lässt sich ziehen, wenn die Kraft `editable` ist. Die Bestätigungsleiste fragt „Ab wann?“. Vorgewählt ist der erste Termin der Serie ab heute. Einzeleinsätze sind nicht ziehbar; Tippen öffnet sie im Dienstplan.
 - **Breite:** Die Tafel braucht mindestens 1280 px. Darunter zeigt die Seite den Listenmodus. Der Breakpoint kommt aus `theme.dart`; fehlt dort ein Wert für 1280 px, wird er dort ergänzt.
-- **Listenmodus:** Oben steht ein Umschalter „Woche A | Woche B“, darunter zwei Reiter „Kräfte“ und „Offener Bedarf“. „Kräfte“ ist eine `MobileCard` je Kraft mit Soll, Ist der gewählten Woche, Plus/Minus und den Touren der fünf (sieben) Tage als Text. „Offener Bedarf“ zeigt die `DemandCard`s mit „Einplanen“. Das öffnet die Liste der besten fünf Vorschläge („Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll“); ein Tipp führt zur Bestätigung. Ziehen gibt es im Listenmodus nicht.
+- **Listenmodus:** Oben steht ein Umschalter „Woche A | Woche B“, darunter zwei Reiter „Kräfte“ und „Offener Bedarf“. „Kräfte“ ist eine `MobileCard` je Kraft mit Soll, Ist der gewählten Woche, Plus/Minus und den Touren der fünf (sieben) Tage als Text. „Offener Bedarf“ zeigt die `DemandCard`s mit „Einplanen“. Das öffnet die Liste aller möglichen Zellen („Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll“), alphabetisch nach Kraft und dann nach Tag, ohne Nummern; ein Tipp führt zur Bestätigung. Ziehen gibt es im Listenmodus nicht.
 - **Export:** `ExportButton` im `PageHeader` erzeugt eine CSV wie die Tafel: je Kraft Soll, Ist A, Ist B und Plus/Minus, dann je Tag die Tour als Text. Der Export folgt Filter und Wochenende-Schalter.
 
 ## Berechtigungen
 
 - Matthias (Geschäftsführung) und das Büro sehen die Tafel und planen alle Kräfte.
-- Nicole (Teamleitung) sieht nach `teamuebergreifende-einsicht` auch andere Teams. Ziehen kann sie nur in Zeilen ihres Teams, und Vorschläge nennen nur ihr Team. Die API antwortet für fremde Kräfte mit 403 wie heute bei Serien.
+- Nicole (Teamleitung) sieht nach `teamuebergreifende-einsicht` auch andere Teams. Ziehen kann sie nur in Zeilen ihres Teams, und die Angaben je Zelle nennen nur ihr Team. Die API antwortet für fremde Kräfte mit 403 wie heute bei Serien.
 - Petra (Betreuungskraft) hat kein `dienstplan.lesen`. Die Route fehlt in ihrer Navigation, und die API antwortet mit 403.
 - Verfügbarkeit, Planungshinweis und Höchststunden ändert, wer Mitarbeitende bearbeiten darf.
 
 ## Datenschutz
 
 - Neu gespeichert werden nur Verfügbarkeit, Planungshinweis und Höchststunden der Kraft. Sie werden mit der Kraft aufbewahrt und gelöscht und stehen in ihrer Datenauskunft.
-- Für Wege nutzt Nahbar die vorhandenen Positionen von Kunden, Wohnort und Büro. Es entstehen keine neuen Standortdaten. Vorschläge und Umwege werden nicht gespeichert.
+- Für Wege nutzt Nahbar die vorhandenen Positionen von Kunden, Wohnort und Büro. Es entstehen keine neuen Standortdaten. Angaben je Zelle und Umwege werden nicht gespeichert.
 - An OSRM gehen nur Koordinatenpaare, keine Namen, und nur, wenn der Betreiber `OSRM_URL` setzt.
 - Die Tafel nennt keine Abwesenheitsgründe, nur „abwesend“.
 - Rechnungsdaten sind nicht betroffen.
@@ -238,7 +228,7 @@ Der Weg steht hier bewusst vor der Bekanntheit, anders als bei der Vertretung: B
 
 - **Journey-Test** `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go`:
   1. Nicole (team@) öffnet die Tafel für KW 1/2 2027 und sieht die Karte „Helga Schneider, vormittags“.
-  2. Sie lädt die Vorschläge; Petra, Dienstag, steht oben mit „passt 10:15–12:15“.
+  2. Sie lädt die Angaben je Zelle und wählt eine mögliche Zelle einer Kraft ihres Teams.
   3. Sie legt die Serie für Woche A+B dort an.
   4. Danach hat Petra die Serie, die Karte fehlt im offenen Bedarf, Petras Ist ist in A und B um 2,0 gestiegen und ihr Plus/Minus um 4,0.
 - **UI-Journey** in `apps/app/integration_test/auslastungsplanung_test.dart`: dieselbe Geschichte mit echtem Ziehen der Karte in die hervorgehobene Zelle. Anfangs `pending`.
