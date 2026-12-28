@@ -101,18 +101,6 @@ class _TimeRangeFields extends StatelessWidget {
   }
 }
 
-Widget _reasonField(
-  TextEditingController controller,
-  VoidCallback onChanged, {
-  required bool enabled,
-}) => TextField(
-  controller: controller,
-  enabled: enabled,
-  maxLines: 2,
-  onChanged: (_) => onChanged(),
-  decoration: const InputDecoration(labelText: 'Grund'),
-);
-
 Future<void> showVisitTimesDialog(BuildContext context, Visit visit) =>
     showSavedDialog(
       context,
@@ -247,7 +235,7 @@ class _TimesDialogState extends State<_TimesDialog>
         enabled: !saving,
         onChanged: () => setState(() {}),
       ),
-      _reasonField(_reason, () => setState(() {}), enabled: !saving),
+      reasonField(_reason, () => setState(() {}), enabled: !saving),
       if (_needsLockReason)
         TextField(
           key: const Key('lock-reason'),
@@ -397,7 +385,7 @@ class _CancelDialogState extends State<_CancelDialog>
               style: context.smallText,
             ),
         ],
-        _reasonField(_reason, () => setState(() {}), enabled: !saving),
+        reasonField(_reason, () => setState(() {}), enabled: !saving),
       ],
     );
   }
@@ -481,7 +469,7 @@ class _ManualVisitDialogState extends State<_ManualVisitDialog>
           enabled: !saving,
           onChanged: () => setState(() {}),
         ),
-        _reasonField(_reason, () => setState(() {}), enabled: !saving),
+        reasonField(_reason, () => setState(() {}), enabled: !saving),
       ],
     );
   }

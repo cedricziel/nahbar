@@ -263,9 +263,7 @@ class _DayReviewPageState extends State<DayReviewPage> {
             start: w.start,
             end: w.end ?? w.start,
             open: w.end == null,
-            label: w.end == null
-                ? '${timeDe(w.start)}–offen'
-                : _range(w.start, w.end!),
+            label: _workDayRange(w),
           ),
       ],
       plan: [
@@ -467,8 +465,7 @@ class _WorkDayRow extends StatelessWidget {
       children: [
         Text(day.employeeName, style: AppText.h3),
         Text(
-          '${day.end == null ? '${timeDe(day.start)}–offen' : _range(day.start, day.end!)} '
-          '(${day.startOrtLabel})',
+          '${_workDayRange(day)} (${day.startOrtLabel})',
           style: AppText.body,
         ),
         if (day.backfilled) StatusChip('nachgetragen', context.colors.amber),
@@ -490,6 +487,10 @@ bool _correctable(ReviewVisit v) =>
 
 String _range(DateTime start, DateTime end) =>
     '${timeDe(start)}–${timeDe(end)}';
+
+String _workDayRange(ReviewWorkDay day) => day.end == null
+    ? '${timeDe(day.start)}–offen'
+    : _range(day.start, day.end!);
 
 String _minutes(Duration d) => '${d.inMinutes} Min.';
 

@@ -141,17 +141,6 @@ class ReviewVisit {
 
 /// A carer's work day that started on the reviewed day.
 class ReviewWorkDay {
-  ReviewWorkDay({
-    required this.employeeId,
-    required this.employeeName,
-    required this.start,
-    this.id = '',
-    this.end,
-    this.startOrt = 'home',
-    this.backfilled = false,
-    this.corrected = false,
-  });
-
   ReviewWorkDay.fromJson(Json data)
     : id = data['id'] as String? ?? '',
       startOrt = data['startOrt'] as String? ?? '',

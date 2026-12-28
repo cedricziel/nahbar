@@ -172,17 +172,13 @@ class _CorrectionDialogState extends State<_CorrectionDialog>
           errorText: fieldError('startOrt'),
           onChanged: saving ? null : (p) => setState(() => _place = p),
         ),
-        TextField(
+        reasonField(
+          _reason,
+          () => setState(() {}),
           key: const Key('work-day-reason'),
-          controller: _reason,
           enabled: !saving,
-          maxLines: 2,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            labelText: 'Grund',
-            helperText: 'Pflichtfeld, steht im Änderungsverlauf',
-            errorText: fieldError('reason'),
-          ),
+          helperText: 'Pflichtfeld, steht im Änderungsverlauf',
+          errorText: fieldError('reason'),
         ),
       ],
     );

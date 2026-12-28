@@ -34,6 +34,27 @@ Future<bool> showSavedDialog(
   return saved ?? false;
 }
 
+/// The reason ("Grund") a correction asks for.
+Widget reasonField(
+  TextEditingController controller,
+  VoidCallback onChanged, {
+  required bool enabled,
+  Key? key,
+  String? helperText,
+  String? errorText,
+}) => TextField(
+  key: key,
+  controller: controller,
+  enabled: enabled,
+  maxLines: 2,
+  onChanged: (_) => onChanged(),
+  decoration: InputDecoration(
+    labelText: 'Grund',
+    helperText: helperText,
+    errorText: errorText,
+  ),
+);
+
 /// The record whose history a [FormDialog] can show next to its fields.
 typedef HistoryTarget = ({String entity, String id});
 

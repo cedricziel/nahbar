@@ -205,9 +205,7 @@ void main() {
     await state.startWorkDay('home');
     backend.now = at(16);
     await state.endWorkDay();
-    backend
-      ..up = true
-      ..loseNextAnswer = false;
+    backend.up = true;
     // The answer to the start arrives, the one to the end does not.
     final sync = state.syncNow();
     while (backend.days.isEmpty) {
