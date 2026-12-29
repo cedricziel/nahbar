@@ -36,6 +36,8 @@ Die App fragt einen geöffneten Raum alle 5 Sekunden und sonst die Zähler alle 
 
 Die bestehende Warteschlange kennt nur Einsätze und sendet streng der Reihe nach. Nachrichten erhalten eine eigene Warteschlange mit einem einmaligen Schlüssel je Nachricht, damit ein fehlgeschlagener Anhang sie nicht aufhält. Wiederholtes Senden erzeugt keine doppelte Nachricht.
 
+Auf dem Gerät liegen je Person nur noch nicht angenommene Nachrichten, vom verknüpften Einsatz ohne Kunde und Adresse. Abgelehnte Nachrichten stehen in der Feld-App zusätzlich über der Raumliste und markieren den Reiter „Chat“, weil ihr Raum dann fehlen kann.
+
 ### App
 
 Büro-App: Seite `/chat` mit den Routen `/chat/:raum` und `/chat/:raum/:nachricht`. Feld-App: vierter Reiter zwischen „Woche“ und „Profil“, Raum und Antworten als eigene Seiten unter `/field/chat`, `/field/chat/:raum` und `/field/chat/:raum/:nachricht`. Ein geteilter Link öffnet je nach Rolle die passende Ansicht. „Neuer Raum“ ist ein kurzer Dialog mit durchsuchbarer Personenauswahl.

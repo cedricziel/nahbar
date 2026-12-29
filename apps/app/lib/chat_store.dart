@@ -1,9 +1,11 @@
 /// The chat of one signed-in person: rooms, counters, open conversations and
-/// what they have written but not yet sent. Everything lives in memory and goes
-/// with [ChatStore.dispose] at the end of the session.
+/// what they have written but not yet sent. What has been received lives in
+/// memory and goes with [ChatStore.dispose] at the end of the session; what
+/// waits to be sent is kept in the [ChatOutbox].
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -25,13 +27,96 @@ const _pageMax = 200;
 /// A room, or with [threadId] the replies below one of its messages.
 typedef ChatKey = ({String roomId, String? threadId});
 
+/// Keeps what one person has not sent yet on the device.
+abstract interface class ChatOutbox {
+  Future<String?> load();
+  Future<void> save(String json);
+}
+
+/// A message the server refused, to show also when its room is out of reach.
+typedef ChatUnsent = ({
+  String id,
+  String room,
+  DateTime at,
+  String text,
+  String reason,
+});
+
 /// A message the server has not confirmed yet.
 class _Pending {
-  _Pending(this.key, this.draft, this.message);
+  _Pending(this.key, this.draft, this.message, this.room);
 
   final ChatKey key;
   final ChatDraft draft;
+  final String room;
   ChatMessageView message;
+
+  /// Without the client and address of a linked visit, which stay off the
+  /// device.
+  Map<String, Object?> toJson() => {
+    'id': message.id,
+    'room': key.roomId,
+    'roomName': room,
+    'thread': key.threadId,
+    'at': message.at.toUtc().toIso8601String(),
+    'text': draft.text,
+    'mentions': [
+      for (final m in draft.mentions)
+        {'person': m.personId, 'name': m.name, 'start': m.start, 'end': m.end},
+    ],
+    if (draft.visit case final visit?)
+      'visit': {
+        'id': visit.id,
+        'start': visit.start.toUtc().toIso8601String(),
+        'end': visit.end.toUtc().toIso8601String(),
+        'service': visit.service,
+      },
+    'rejection': ?message.rejection,
+  };
+
+  static _Pending fromJson(Map<String, dynamic> data, ChatPerson me) {
+    DateTime time(Object? value) => DateTime.parse(value as String).toLocal();
+    final visit = data['visit'] as Map<String, dynamic>?;
+    final draft = ChatDraft(
+      text: data['text'] as String,
+      mentions: [
+        for (final m in data['mentions'] as List)
+          ChatMention(
+            personId: m['person'] as String,
+            name: m['name'] as String,
+            start: m['start'] as int,
+            end: m['end'] as int,
+            isMe: m['person'] == me.id,
+          ),
+      ],
+      visit: visit == null
+          ? null
+          : ChatVisitView(
+              id: visit['id'] as String,
+              start: time(visit['start']),
+              end: time(visit['end']),
+              service: visit['service'] as String,
+            ),
+    );
+    final rejection = data['rejection'] as String?;
+    return _Pending(
+      (roomId: data['room'] as String, threadId: data['thread'] as String?),
+      draft,
+      ChatMessageView(
+        id: data['id'] as String,
+        author: me,
+        at: time(data['at']),
+        text: draft.text,
+        mentions: draft.mentions,
+        visit: draft.visit,
+        delivery: rejection == null
+            ? ChatDelivery.waiting
+            : ChatDelivery.rejected,
+        rejection: rejection,
+      ),
+      data['roomName'] as String,
+    );
+  }
 }
 
 /// [message] under the same id, as far as sending it has got.
@@ -57,8 +142,18 @@ class ChatStore extends ChangeNotifier {
     required this.me,
     String Function()? newId,
     DateTime Function()? now,
+    this.outbox,
   }) : _newId = newId ?? const Uuid().v4,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now {
+    if (outbox != null) _restoring = _restore();
+  }
+
+  /// Where waiting and refused messages survive the session; null keeps them in
+  /// memory only.
+  final ChatOutbox? outbox;
+
+  /// Set while the kept messages are being read, which go out first.
+  Future<void>? _restoring;
 
   final ChatApi api;
 
@@ -97,6 +192,63 @@ class ChatStore extends ChangeNotifier {
   var _disposed = false;
 
   ChatRoom? room(String id) => _rooms?.where((r) => r.id == id).firstOrNull;
+
+  /// What the server refused, oldest first.
+  List<ChatUnsent> get unsent => [
+    for (final pending in _outbox)
+      if (pending.message.delivery == ChatDelivery.rejected)
+        (
+          id: pending.message.id,
+          room: pending.room,
+          at: pending.message.at,
+          text: pending.message.text,
+          reason: pending.message.rejection!,
+        ),
+  ];
+
+  /// How many messages have not reached the server, waiting or refused.
+  int get unsentCount => _outbox.length;
+
+  void discardUnsent(String id) {
+    _outbox.removeWhere((pending) => pending.message.id == id);
+    _keep();
+    _outboxChanged();
+    _schedule();
+  }
+
+  /// Tells every screen that may show a message of [_outbox].
+  void _outboxChanged() {
+    for (final conversation in _conversations.values) {
+      conversation.notifyListeners();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _restore() async {
+    final restored = <_Pending>[];
+    try {
+      final raw = await outbox!.load() ?? '[]';
+      for (final data in jsonDecode(raw) as List) {
+        restored.add(_Pending.fromJson(data as Map<String, dynamic>, me));
+      }
+    } on Object {
+      // What cannot be read cannot be sent.
+    }
+    _restoring = null;
+    if (_disposed || restored.isEmpty) return;
+    // Before anything written since, which waits its turn.
+    _outbox.insertAll(0, restored);
+    _outboxChanged();
+    _schedule();
+    unawaited(_flush());
+  }
+
+  /// Called after every change of [_outbox], never from [dispose]: the end of a
+  /// session must not empty what the next one sends.
+  void _keep() {
+    if (_disposed) return;
+    unawaited(outbox?.save(jsonEncode([for (final p in _outbox) p.toJson()])));
+  }
 
   Future<void> loadRooms() async {
     try {
@@ -360,8 +512,10 @@ class ChatStore extends ChangeNotifier {
           visit: draft.visit,
           delivery: ChatDelivery.waiting,
         ),
+        room(key.roomId)?.name ?? 'Raum',
       ),
     );
+    _keep();
     _conversations[key]?.notifyListeners();
     _schedule();
     unawaited(_flush());
@@ -373,6 +527,8 @@ class ChatStore extends ChangeNotifier {
     if (_sending) return;
     _sending = true;
     try {
+      // Kept messages are older than anything written now.
+      if (_restoring case final restoring?) await restoring;
       while (!_disposed) {
         final next = _outbox
             .where((p) => p.message.delivery == ChatDelivery.waiting)
@@ -396,8 +552,11 @@ class ChatStore extends ChangeNotifier {
         pending.draft,
         threadId: threadId,
       );
+      // Should the session have ended meanwhile, the message stays kept and
+      // goes out again under its id, which the server stores once.
       if (_disposed) return false;
       _outbox.remove(pending);
+      _keep();
       // What a poll has loaded already may be newer than what was sent.
       final conversation = _conversations[pending.key];
       if (conversation != null) {
@@ -416,7 +575,9 @@ class ChatStore extends ChangeNotifier {
         ChatDelivery.rejected,
         rejection: refusal,
       );
+      _keep();
       _conversations[pending.key]?.notifyListeners();
+      notifyListeners();
       return true;
     }
   }
@@ -478,6 +639,12 @@ class ChatConversation extends ChangeNotifier {
   /// Why nothing could be loaded, or null.
   Object? get error => _error;
   Object? _error;
+
+  /// Since when what is shown has not been confirmed, while the latest request
+  /// failed; null otherwise.
+  DateTime? get asOf => _failing ? _answeredAt : null;
+  DateTime? _answeredAt;
+  var _failing = false;
 
   /// The person left the room or it is gone; nothing more is asked for.
   bool get gone => _gone;
@@ -562,6 +729,8 @@ class ChatConversation extends ChangeNotifier {
       _error = null;
       _gone = false;
       _loaded = true;
+      _answeredAt = _store._now();
+      _failing = false;
       notifyListeners();
       await _markRead();
     } catch (error) {
@@ -573,6 +742,11 @@ class ChatConversation extends ChangeNotifier {
         _error = error;
         _store._schedule();
         _store._reloadRooms();
+        notifyListeners();
+      } else if (_history.isNotEmpty) {
+        // What was loaded before stays readable.
+        _loaded = true;
+        _failing = true;
         notifyListeners();
       } else if (!_loaded) {
         _error = error;
@@ -673,17 +847,14 @@ class ChatConversation extends ChangeNotifier {
         pending.message = _delivered(pending.message, ChatDelivery.waiting);
       }
     }
+    _store._keep();
     notifyListeners();
     _store._schedule();
     unawaited(_store._flush());
   }
 
   /// Drops a waiting or refused message.
-  void discard(String id) {
-    _store._outbox.removeWhere((pending) => pending.message.id == id);
-    notifyListeners();
-    _store._schedule();
-  }
+  void discard(String id) => _store.discardUnsent(id);
 
   /// Sets or takes back a reaction on a message or the [root]. Throws when the
   /// server refuses.

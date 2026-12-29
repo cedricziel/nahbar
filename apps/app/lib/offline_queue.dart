@@ -254,13 +254,40 @@ class OfflineStore {
     }
   }
 
-  /// Drops the queue, the conflicts and every kept file of [userId].
+  static String _chatKey(String userId) => '${_key(userId)}.chat';
+
+  /// The chat messages of [userId] that have not reached the server.
+  Future<String?> loadChat(String userId) async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(
+        _chatKey(userId),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveChat(String userId, String json) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(
+        _chatKey(userId),
+        json,
+      );
+    } on Object {
+      // The message stays in memory; the next change tries again.
+    }
+  }
+
+  /// Drops the queue, the conflicts, the waiting chat messages and every kept
+  /// file of [userId].
   Future<void> clear(String userId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final queue = _key(userId);
       for (final key in prefs.getKeys()) {
-        if (key == queue || key.startsWith(_fileKey(userId, ''))) {
+        if (key == queue ||
+            key == _chatKey(userId) ||
+            key.startsWith(_fileKey(userId, ''))) {
           await prefs.remove(key);
         }
       }

@@ -5,6 +5,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_rooms.dart';
 import 'package:nahbar/router.dart';
 import 'package:nahbar/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nahbar/widgets.dart';
 
 import 'support/chat.dart';
@@ -13,7 +14,10 @@ import 'support/chat_field_backend.dart';
 void main() {
   late AppState original;
   setUpAll(initChatTests);
-  setUp(() => original = appState);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    original = appState;
+  });
   tearDown(() {
     appState.dispose();
     appState = original;
