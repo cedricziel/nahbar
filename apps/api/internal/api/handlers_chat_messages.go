@@ -106,6 +106,9 @@ type chatPage struct {
 	Items    []ChatEntry `json:"items"`
 	HasOlder bool        `json:"hasOlder"`
 	HasNewer bool        `json:"hasNewer"`
+	// FirstUnreadID is where the unread part starts, which may be older than
+	// this page.
+	FirstUnreadID string `json:"firstUnreadId,omitempty"`
 }
 
 // chatPageRequest names the slice a caller asks for: the newest entries, those
@@ -139,6 +142,13 @@ func readChatPageRequest(w http.ResponseWriter, r *http.Request) (chatPageReques
 // parent names the message whose replies are meant, "" the history itself.
 func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room, parent string, p chatPageRequest) (chatPage, bool) {
 	page := chatPage{}
+	// Looked up before the page, so it never names a message newer than that.
+	firstUnread, err := s.firstUnreadChat(r, room, parent)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load chat messages")
+		return page, false
+	}
+	page.FirstUnreadID = firstUnread
 	where, args := "m.room_id = $1 AND m.parent_id IS NULL", []any{room}
 	if parent != "" {
 		where, args = "m.room_id = $1 AND m.parent_id = $2", []any{room, parent}
@@ -310,8 +320,7 @@ func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*
 		FROM chat_messages m
 		JOIN chat_messages p ON p.id = m.parent_id
 		LEFT JOIN chat_thread_read_states t ON t.message_id = m.parent_id AND t.user_id = $2::uuid
-		CROSS JOIN LATERAL (SELECT m.seq > coalesce(t.last_read_seq, 0) AND m.deleted_at IS NULL
-			AND m.author_id IS DISTINCT FROM $2::uuid AS new) x
+		CROSS JOIN LATERAL (SELECT m.seq > coalesce(t.last_read_seq, 0) AND `+chatCountsAsUnread("$2")+` AS new) x
 		WHERE m.parent_id = ANY($1::uuid[]) ORDER BY m.seq`, messages, me)
 	if err != nil {
 		return nil, err

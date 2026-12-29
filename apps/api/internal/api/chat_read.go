@@ -50,7 +50,7 @@ func (s *Server) chatUnread(r *http.Request) ([]ChatUnread, error) {
 		)
 		SELECT mine.id::text, counted.n IS NOT NULL OR EXISTS (SELECT 1 FROM chat_messages m
 				WHERE m.tenant_id = mine.tenant_id AND m.room_id = mine.id AND m.seq > mine.read
-					AND m.author_id IS DISTINCT FROM $1::uuid AND m.event IS NULL AND m.deleted_at IS NULL),
+					AND `+chatCountsAsUnread("$1")+`),
 			coalesce(counted.n, 0)::int
 		FROM mine LEFT JOIN counted ON counted.room_id = mine.id
 		ORDER BY 1`, c.UserID, c.roleKeyList(), c.TenantID)
@@ -58,6 +58,34 @@ func (s *Server) chatUnread(r *http.Request) ([]ChatUnread, error) {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ChatUnread])
+}
+
+// firstUnreadChat is the oldest message of the history, or of the thread under
+// parent, that the caller has not read, "" when there is none.
+func (s *Server) firstUnreadChat(r *http.Request, room, parent string) (string, error) {
+	c := claimsFrom(r.Context())
+	where := `m.parent_id IS NULL AND m.seq > coalesce((SELECT last_read_seq FROM chat_read_states
+		WHERE room_id = $1 AND user_id = $2), 0)`
+	args := []any{room, c.UserID}
+	if parent != "" {
+		where = `m.parent_id = $3 AND m.seq > coalesce((SELECT last_read_seq FROM chat_thread_read_states
+			WHERE message_id = $3 AND user_id = $2), 0)`
+		args = append(args, parent)
+	}
+	var id string
+	err := s.q(r).QueryRow(r.Context(), `SELECT m.id::text FROM chat_messages m
+		WHERE m.room_id = $1 AND `+where+` AND `+chatCountsAsUnread("$2")+`
+		ORDER BY m.seq LIMIT 1`, args...).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+// chatCountsAsUnread tells whether the message m is news to the user: notes,
+// own and deleted messages are not.
+func chatCountsAsUnread(user string) string {
+	return `m.author_id IS DISTINCT FROM ` + user + `::uuid AND m.event IS NULL AND m.deleted_at IS NULL`
 }
 
 // getChatCounters is polled by the navigation.
