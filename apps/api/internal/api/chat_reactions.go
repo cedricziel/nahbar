@@ -62,19 +62,20 @@ func groupChatReactions(rows []chatReactionRow, names map[string]string, me stri
 // reactToChatMessage sets the caller's reaction, or takes it back when it is
 // already set.
 func (s *Server) reactToChatMessage(w http.ResponseWriter, r *http.Request) {
+	// Read before locking: a client that stalls must not hold up the room.
+	var req struct {
+		Emoji string `json:"emoji"`
+	}
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
 	// The lock orders a reaction with an archiving and a deletion.
 	if !s.lockChatRoom(w, r) {
 		return
 	}
 	room, archived, ok := s.messageRoom(w, r)
 	if !ok {
-		return
-	}
-	var req struct {
-		Emoji string `json:"emoji"`
-	}
-	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	if archived {
