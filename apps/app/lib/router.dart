@@ -391,8 +391,9 @@ GoRouter createRouter(
                 : (_, _) =>
                       redirectFor(appState.access, '/settings') ??
                       (section.available ? null : '/settings'),
-            builder: (context, _) => SettingsPage(
+            builder: (context, state) => SettingsPage(
               section: section,
+              privacyQuery: state.extra is String ? state.extra! as String : '',
               onSectionChanged: (section) => context.go(section.path),
             ),
           ),

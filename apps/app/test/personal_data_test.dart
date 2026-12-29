@@ -8,6 +8,7 @@ import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/chat_privacy.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/theme.dart';
 
@@ -43,6 +44,7 @@ AppState _live(
           'GET /schedule' => {'assignments': []},
           final key => routes[key]?.call(request) ?? {'items': []},
         };
+        if (data is DioException) return handler.reject(data);
         handler.resolve(
           data is Response
               ? data
@@ -70,8 +72,12 @@ Map<String, dynamic> _plan({
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
-  Future<void> pump(WidgetTester tester, Widget child) async {
-    tester.view.physicalSize = const Size(320, 800);
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    double width = 320,
+  }) async {
+    tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -267,4 +273,241 @@ void main() {
     );
     expect(find.text('Speichern'), findsNothing);
   });
+
+  testWidgets('chat messages are kept until a period is set', (tester) async {
+    final state = _live({
+      'GET /tenant': (_) => {'chatRetentionMonths': 12},
+      'PUT /tenant/retention/chat': (request) => {
+        'chatRetentionMonths': (request.data as Map)['months'],
+      },
+    });
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    await pump(
+      tester,
+      SingleChildScrollView(child: ChatRetentionCard(state: state)),
+    );
+    final months = find.byKey(const ValueKey('chat-retention'));
+    expect(find.text('12'), findsOneWidget);
+
+    await tester.enterText(months, '361');
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    expect(find.text('1 bis 360 Monate, oder leer.'), findsOneWidget);
+    expect(_requests.where((r) => r.method == 'PUT'), isEmpty);
+
+    await tester.enterText(months, '');
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    expect(_requests.singleWhere((r) => r.method == 'PUT').data, {
+      'months': null,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('setting or shortening the chat period asks first', (
+    tester,
+  ) async {
+    final state = _live({
+      'GET /tenant': (_) => {'chatRetentionMonths': 12},
+      'PUT /tenant/retention/chat': (request) => {
+        'chatRetentionMonths': (request.data as Map)['months'],
+      },
+    });
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    await pump(
+      tester,
+      SingleChildScrollView(child: ChatRetentionCard(state: state)),
+    );
+    Future<void> save(String months) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('chat-retention')),
+        months,
+      );
+      await tester.tap(find.text('Speichern'));
+      await settle(tester);
+    }
+
+    List<Object?> sent() => [
+      for (final r in _requests)
+        if (r.method == 'PUT') (r.data as Map)['months'],
+    ];
+
+    await save('1');
+    expect(find.textContaining('Auch vorhandene Nachrichten'), findsOneWidget);
+    expect(find.textContaining('innerhalb eines Tages'), findsOneWidget);
+    expect(find.textContaining('nicht rückgängig'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(sent(), isEmpty);
+
+    await save('1');
+    await tester.tap(find.text('Frist speichern'));
+    await settle(tester);
+    expect(sent(), [1]);
+
+    // A longer period deletes nothing more, and none deletes nothing.
+    await save('24');
+    await save('');
+    expect(sent(), [1, 24, null]);
+
+    // The first period after none is one, too.
+    await save('36');
+    expect(find.text('Frist speichern'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the chat search looks again when every hit shown is deleted', (
+    tester,
+  ) async {
+    var searches = 0;
+    final state = _live({
+      'POST /privacy/chat/search': (_) {
+        searches++;
+        return {
+          'total': searches == 1 ? 2 : 1,
+          'items': [
+            {
+              'id': 'm$searches',
+              'roomId': 'r1',
+              'roomName': 'Dienstag',
+              'roomArchived': false,
+              'at': '2026-12-01T09:00:00Z',
+              'author': {'id': 'u1', 'name': 'Nicole Kurz'},
+              'text': 'Meier $searches',
+            },
+          ],
+        };
+      },
+      'POST /privacy/chat/messages/m1/delete': (_) => <String, dynamic>{},
+    });
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    await pump(
+      tester,
+      SingleChildScrollView(
+        child: ChatPrivacySearchCard(state: state, initialQuery: 'Meier'),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('chat-search-reason')),
+      'Löschersuchen',
+    );
+    await tester.tap(find.text('Suchen'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Löschen'));
+    await tester.tap(find.text('Löschen'));
+    await settle(tester);
+    await tester.tap(find.text('Nachricht löschen'));
+    await settle(tester);
+    expect(find.text('Meier 2'), findsOneWidget);
+    expect(searches, 2);
+  });
+
+  testWidgets('the chat search marks a reason the server refuses', (
+    tester,
+  ) async {
+    final state = _live({
+      'POST /privacy/chat/search': (request) => DioException.badResponse(
+        statusCode: 422,
+        requestOptions: request,
+        response: Response(
+          requestOptions: request,
+          statusCode: 422,
+          data: {
+            'error': 'validation failed',
+            'fields': {'reason': 'invalid'},
+          },
+        ),
+      ),
+    });
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    await pump(
+      tester,
+      SingleChildScrollView(
+        child: ChatPrivacySearchCard(state: state, initialQuery: 'Hanna Meier'),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('chat-search-reason')),
+      'Frau Meier bittet',
+    );
+    await tester.tap(find.text('Suchen'));
+    await settle(tester);
+    expect(
+      find.text('Der Anlass darf keinen Teil des Suchbegriffs enthalten.'),
+      findsOneWidget,
+    );
+  });
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('the chat search wants a reason and deletes a hit at '
+        '${width.toInt()} px', (tester) async {
+      var deleted = false;
+      final state = _live({
+        'POST /privacy/chat/search': (_) => {
+          'total': deleted ? 200 : 201,
+          'items': [
+            if (!deleted)
+              {
+                'id': 'm1',
+                'roomId': 'r1',
+                'roomName': 'Dienstag',
+                'roomArchived': false,
+                'at': '2026-12-01T09:00:00Z',
+                'author': {'id': 'u1', 'name': 'Nicole Kurz'},
+                'text': 'Frau Meier ist heute gestürzt',
+              },
+          ],
+        },
+        'POST /privacy/chat/messages/m1/delete': (_) {
+          deleted = true;
+          return <String, dynamic>{};
+        },
+      });
+      addTearDown(state.dispose);
+      await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: ChatPrivacySearchCard(state: state, initialQuery: 'Meier'),
+        ),
+        width: width,
+      );
+      Future<void> search(String reason) async {
+        await tester.enterText(
+          find.byKey(const ValueKey('chat-search-reason')),
+          reason,
+        );
+        await tester.tap(find.text('Suchen'));
+        await settle(tester);
+      }
+
+      await search('');
+      expect(find.text('Bitte den Anlass angeben.'), findsOneWidget);
+      await search('Frau meier bittet um Löschung');
+      expect(
+        find.text('Der Anlass darf den Suchbegriff nicht enthalten.'),
+        findsOneWidget,
+      );
+      expect(_requests.where((r) => r.path.contains('privacy')), isEmpty);
+
+      await search('Löschersuchen');
+      expect(find.text('Frau Meier ist heute gestürzt'), findsOneWidget);
+      expect(find.textContaining('201 Treffer'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Löschen'));
+      await tester.tap(find.text('Löschen'));
+      await settle(tester);
+      await tester.tap(find.text('Nachricht löschen'));
+      await settle(tester);
+      expect(_requests.singleWhere((r) => r.path.endsWith('/delete')).data, {
+        'reason': 'Löschersuchen',
+      });
+      expect(find.text('Frau Meier ist heute gestürzt'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

@@ -10,6 +10,7 @@ import '../widgets.dart';
 import 'assistant.dart' show showMcpKeys;
 import 'billing_details.dart';
 import 'catalog_dialogs.dart';
+import 'chat_privacy.dart';
 import 'client_choices.dart';
 import 'datev_settings.dart';
 import 'dunning_fees.dart';
@@ -54,7 +55,7 @@ enum SettingsSection {
     _ => true,
   };
 
-  Widget get _view => switch (this) {
+  Widget _view(String privacyQuery) => switch (this) {
     users => const SingleChildScrollView(child: UsersCard()),
     webhooks => const SingleChildScrollView(child: WebhooksCard()),
     services => _ServicesTab(),
@@ -79,14 +80,37 @@ enum SettingsSection {
     mileage => const SingleChildScrollView(child: MileageRateCard()),
     dunning => const SingleChildScrollView(child: DunningFeesCard()),
     accounting => const SingleChildScrollView(child: DatevSettingsCard()),
-    privacy => const SingleChildScrollView(child: RetentionCard()),
+    privacy => SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const RetentionCard(),
+          if (appState.connected) ...[
+            const SizedBox(height: 16),
+            const ChatRetentionCard(),
+            if (appState.can('datenschutz.verwalten')) ...[
+              const SizedBox(height: 16),
+              ChatPrivacySearchCard(initialQuery: privacyQuery),
+            ],
+          ],
+        ],
+      ),
+    ),
     modules => const SingleChildScrollView(child: ModulesCard()),
     roles => const SingleChildScrollView(child: RolesCard()),
   };
 }
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.section, this.onSectionChanged});
+  const SettingsPage({
+    super.key,
+    this.section,
+    this.onSectionChanged,
+    this.privacyQuery = '',
+  });
+
+  /// The name the privacy section starts its chat search with.
+  final String privacyQuery;
 
   final SettingsSection? section;
   final ValueChanged<SettingsSection>? onSectionChanged;
@@ -170,7 +194,9 @@ class SettingsPage extends StatelessWidget {
                           return false;
                         },
                         child: TabBarView(
-                          children: [for (final tab in tabs) tab._view],
+                          children: [
+                            for (final tab in tabs) tab._view(privacyQuery),
+                          ],
                         ),
                       ),
                 ),

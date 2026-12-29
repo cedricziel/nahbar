@@ -24,6 +24,7 @@ import 'import_model.dart';
 import 'models.dart';
 import 'employee_document_model.dart';
 import 'personnel_model.dart';
+import 'privacy_model.dart';
 import 'contract_decision_model.dart';
 import 'notice_model.dart';
 import 'open_demand_model.dart';
@@ -4027,6 +4028,15 @@ class AppState extends ChangeNotifier implements ImportService {
   /// Saves everything stored about the person as a ZIP (Art. 15 DSGVO).
   Future<void> downloadPersonalData(PersonKind kind, String id) =>
       download('/${kind.path}/$id/export');
+
+  /// Data protection requests about the chat; demo mode keeps no messages.
+  Future<int?> chatRetentionMonths() async =>
+      connected ? _api.chatRetentionMonths() : null;
+  Future<void> setChatRetention(int? months) => _api.setChatRetention(months);
+  Future<ChatPrivacyHits> searchChatForPrivacy(String query, String reason) =>
+      _api.searchChatForPrivacy(query, reason);
+  Future<void> deleteChatPrivacyHit(String id, String reason) =>
+      _api.deleteChatPrivacyHit(id, reason);
 
   /// What erasing the person would do. Demo mode keeps nothing to erase.
   Future<ErasurePlan> erasurePlan(PersonKind kind, String id) async {
