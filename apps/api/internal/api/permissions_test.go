@@ -123,6 +123,8 @@ var legacyRoutes = []legacyRoute{
 	{"PUT", "/tenant", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/retention", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/retention/chat", officeOnly, "mandant.verwalten"},
+	{"POST", "/privacy/chat/search", officePDL, "datenschutz.verwalten"},
+	{"POST", "/privacy/chat/messages/{messageId}/delete", officePDL, "datenschutz.verwalten"},
 	{"PUT", "/tenant/profile", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/device-approval", officeOnly, "mandant.verwalten"},
 	{"PUT", "/tenant/full-time-hours", officeOnly, "mandant.verwalten"},

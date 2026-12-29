@@ -1,6 +1,10 @@
 package api
 
-import "matthias/api/internal/erasure"
+import (
+	"net/http"
+
+	"matthias/api/internal/erasure"
+)
 
 func (s *Server) kernRoutes(m moduleRouter) {
 	m.get("/me", "", s.me)
@@ -106,6 +110,10 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.put("/tenant", "mandant.verwalten", s.updateTenant)
 	m.put("/tenant/retention", "mandant.verwalten", s.updateRetention)
 	m.put("/tenant/retention/chat", "mandant.verwalten", s.updateChatRetention)
+	// Data protection reads and deletes chat messages in every room. The routes
+	// belong to the core, so they work while the chat is off.
+	m.export(http.MethodPost, "/privacy/chat/search", "datenschutz.verwalten", "privacy_search", s.searchChatForPrivacy)
+	m.export(http.MethodPost, "/privacy/chat/messages/{messageId}/delete", "datenschutz.verwalten", "privacy_search", s.deleteChatPrivacyHit)
 	m.put("/tenant/profile", "mandant.verwalten", s.updateTenantProfile)
 	m.put("/tenant/full-time-hours", "mandant.verwalten", s.setFullTimeHours)
 	m.put("/tenant/vacation-carryover-cutoff", "mandant.verwalten", s.setVacationCarryoverCutoff)

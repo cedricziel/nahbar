@@ -179,6 +179,8 @@ var routes = []route{
 	{Method: "PUT", Pattern: "/api/v1/tenant", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/retention/chat", Roles: []string{"office"}},
+	{Method: "POST", Pattern: "/api/v1/privacy/chat/search", Roles: officePDL},
+	{Method: "POST", Pattern: "/api/v1/privacy/chat/messages/{messageId}/delete", Roles: officePDL, Kind: "chatMessage"},
 	{Method: "PUT", Pattern: "/api/v1/tenant/full-time-hours", Roles: []string{"office"}},
 	{Method: "PUT", Pattern: "/api/v1/tenant/vacation-carryover-cutoff", Roles: []string{"office"}},
 	{Method: "GET", Pattern: "/api/v1/tenant/document-intervals", Roles: []string{"office"}},
