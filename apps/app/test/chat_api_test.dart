@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -254,5 +255,27 @@ void main() {
     );
 
     expect(headers, contains('k1'));
+  });
+  test('an id that is none never becomes part of a path', () async {
+    final server = _server();
+    final state = await _signIn(server);
+    final api = state.chatStore!.api;
+    server.calls.clear();
+
+    for (final id in ['..', '../counters?', 'a/b', 'a%2Fb', '']) {
+      await expectLater(
+        api.messages(id),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+        reason: id,
+      );
+      await expectLater(
+        api.messages('r', threadId: id),
+        throwsA(isA<ApiError>()),
+        reason: id,
+      );
+      await expectLater(api.delete('r', id), throwsA(isA<ApiError>()));
+    }
+
+    expect(server.calls, isEmpty);
   });
 }

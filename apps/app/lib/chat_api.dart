@@ -2,6 +2,7 @@
 /// `chat_models.dart`.
 library;
 
+import 'api_client.dart' show ApiError;
 import 'api_mapping.dart';
 import 'chat_mapping.dart';
 import 'chat_models.dart';
@@ -186,11 +187,19 @@ class HttpChatApi implements ChatApi {
 
   final ChatRequest _request;
 
-  static String _room(String roomId) => '/chat/rooms/$roomId';
+  static final _wellFormed = RegExp(r'^[A-Za-z0-9_-]+$');
+
+  /// [id] as a path segment. One that is none came from a typed or forged link
+  /// and must not reach another route.
+  static String _id(String id) => _wellFormed.hasMatch(id)
+      ? id
+      : throw const ApiError('Das gibt es nicht.', status: 404);
+
+  static String _room(String roomId) => '/chat/rooms/${_id(roomId)}';
 
   static String _messages(String roomId, String? threadId) => threadId == null
       ? '${_room(roomId)}/messages'
-      : '${_room(roomId)}/messages/$threadId/replies';
+      : '${_room(roomId)}/messages/${_id(threadId)}/replies';
 
   @override
   Future<List<ChatRoom>> rooms() async =>
@@ -249,7 +258,7 @@ class HttpChatApi implements ChatApi {
     String emoji,
   ) async => chatMessageFromJson(
     await _request(
-      '${_room(roomId)}/messages/$messageId/reactions',
+      '${_room(roomId)}/messages/${_id(messageId)}/reactions',
       data: {'emoji': emoji},
     ),
   );
@@ -258,7 +267,7 @@ class HttpChatApi implements ChatApi {
   Future<ChatMessageView> delete(String roomId, String messageId) async =>
       chatMessageFromJson(
         await _request(
-          '${_room(roomId)}/messages/$messageId',
+          '${_room(roomId)}/messages/${_id(messageId)}',
           method: 'DELETE',
         ),
       );

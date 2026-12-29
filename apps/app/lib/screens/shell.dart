@@ -36,8 +36,10 @@ class AdminShell extends StatelessWidget {
   void _logout(BuildContext context) => signOutAndLeave(context);
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(
+    // A module switched off takes its entry with it.
+    listenable: appState,
+    builder: (context, _) => LayoutBuilder(
       builder: (context, constraints) {
         final entries = shownNavEntries(appState);
         final index = _indexIn(entries);
@@ -123,8 +125,8 @@ class AdminShell extends StatelessWidget {
           ),
         );
       },
-    );
-  }
+    ),
+  );
 }
 
 /// The headed groups of the office navigation.

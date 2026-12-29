@@ -220,9 +220,10 @@ class _ChatTimelineState extends State<ChatTimeline> {
     position.correctPixels(top - position.viewportDimension);
   }
 
-  /// Whether the newest entry is one that was not there before.
+  /// Whether a new entry arrived, also above messages still being sent or
+  /// refused.
   bool _arrived(ChatTimeline oldWidget) {
-    final newest = _newest;
+    final newest = _newestSent;
     final before = oldWidget.entries;
     return newest != null &&
         before != null &&
@@ -334,9 +335,10 @@ class _ChatTimelineState extends State<ChatTimeline> {
   /// A reply arriving while the thread is read to its end stays in view.
   void _followThread(ChatTimeline oldWidget) {
     final added =
+        _arrived(oldWidget) ||
         _newest != null &&
-        oldWidget.entries?.lastOrNull != null &&
-        _keyOf(oldWidget.entries!.last) != _newest;
+            oldWidget.entries?.lastOrNull != null &&
+            _keyOf(oldWidget.entries!.last) != _newest;
     if (!added || !_scroll.hasClients) return;
     final position = _scroll.position;
     if (position.maxScrollExtent > 0 &&

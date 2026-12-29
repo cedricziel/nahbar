@@ -463,6 +463,27 @@ void main() {
 
     expect(room.firstUnreadId, 'b');
   });
+  chatTest('a room given back while its page is open shows it again', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    api.roomList = [];
+    api.fail = const ApiError('weg', status: 404);
+    await tester.pump(chatPollInterval);
+    expect(room.gone, isTrue);
+
+    api.fail = null;
+    await store.loadRooms();
+    api.roomList = [general];
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(room.gone, isFalse);
+    expect(shown(room), ['a', 'b']);
+  });
 }
 
 typedef ChatDeliveryOf = ChatDelivery Function(String id);

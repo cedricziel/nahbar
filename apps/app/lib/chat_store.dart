@@ -98,8 +98,22 @@ class ChatStore extends ChangeNotifier {
   Future<void> loadRooms() async {
     try {
       final rooms = await api.rooms();
+      final before = {
+        for (final room in _rooms ?? const <ChatRoom>[])
+          if (room.joined) room.id,
+      };
       _rooms = rooms;
       _roomsError = null;
+      // Only a room newly there: asking again about a thread that is not would
+      // go on for ever.
+      for (final conversation in _conversations.values.toList()) {
+        final id = conversation.key.roomId;
+        if (conversation.gone &&
+            !before.contains(id) &&
+            room(id)?.joined == true) {
+          conversation._revive();
+        }
+      }
     } catch (error) {
       _roomsError = error;
     }
@@ -576,6 +590,19 @@ class ChatConversation extends ChangeNotifier {
       _store._conversations[(roomId: key.roomId, threadId: null)]?._readAgain();
     }
     await _store.refreshCounters(remark: false);
+  }
+
+  /// The person is in the room again.
+  void _revive() {
+    if (_open == 0 || _disposed) return;
+    _gone = false;
+    _error = null;
+    _loaded = false;
+    _atEnd = false;
+    _readUpTo = null;
+    notifyListeners();
+    _store._schedule();
+    unawaited(refresh());
   }
 
   void _readAgain() {

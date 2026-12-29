@@ -2,6 +2,8 @@
 /// an open one. Office and field pages share them.
 library;
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -24,14 +26,29 @@ Future<String?> openNewRoom(BuildContext context, ChatStore store) async {
   final candidates = offered;
   if (candidates == null || !context.mounted) return null;
   String? id;
-  // One per dialog, so that trying again does not create a second room.
-  final key = const Uuid().v4();
+  // Trying the same room again must not create it twice. An edited one gets a
+  // new key, or the server would answer with the room made before.
+  String? tried;
+  var key = '';
   await showNewRoomDialog(
     context,
     me: _me(store, candidates.people),
     people: candidates.people,
     roles: candidates.roles,
-    onCreate: (room) async => id = await store.createRoom(room, key: key),
+    onCreate: (room) async {
+      final draft = jsonEncode([
+        room.name,
+        room.purpose,
+        room.membership.name,
+        [...room.roleKeys]..sort(),
+        [...room.personIds]..sort(),
+      ]);
+      if (draft != tried) {
+        tried = draft;
+        key = const Uuid().v4();
+      }
+      id = await store.createRoom(room, key: key);
+    },
   );
   return id;
 }
