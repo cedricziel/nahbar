@@ -214,7 +214,7 @@ func TestShoppingTripRunsThroughTheMonthlyStatement(t *testing.T) {
 
 	st := e.statement(t, fx, "2027-04")
 	id := st["id"].(string)
-	if st["totalKm"] != 25.5 || st["totalCents"] != 540.0 {
+	if st["totalKm"] != 25.5 || st["totalCents"] != 540.0 || st["supplement"] != false {
 		t.Fatalf("statement: %v", st)
 	}
 	// A new rate must not start paying for the company car.
@@ -271,6 +271,47 @@ func TestShoppingTripJoinsTheOpenStatement(t *testing.T) {
 	e.expect(t, 200, "POST", "/api/v1/travel-statements/"+id+"/reject", fx.Tokens["office"], map[string]any{"reason": "Fahrt fehlt"})
 	if e.shop(t, fx, visit, 1, false); total() != "15.0/450" {
 		t.Fatalf("rejected statement: total %s", total())
+	}
+}
+
+// Story: einkaufsfahrten: Fahrt nach der Unterschrift
+func TestLateShoppingTripGoesIntoASupplement(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.addTrip(t, fx, april30, "Büro", "Karl Kunde", 4, 120)
+	visit := e.runningVisit(t, fx, april30)
+	first := e.statement(t, fx, "2027-04")["id"].(string)
+	e.signStatement(t, fx, first)
+	generate := map[string]any{"employeeId": fx.EmployeeID, "month": "2027-04"}
+	e.expect(t, 409, "POST", "/api/v1/travel-statements/generate", fx.Tokens["office"], generate)
+
+	const content = `SELECT row_to_json(ts)::text || (SELECT json_agg(t ORDER BY id)::text FROM trips t WHERE statement_id=ts.id)
+		FROM travel_statements ts WHERE id=$1`
+	signed := e.scalar(t, content, first)
+	if trip := e.shop(t, fx, visit, 10, false); trip["statementId"] != "" {
+		t.Fatalf("late trip went into statement %v", trip["statementId"])
+	}
+	late := e.statement(t, fx, "2027-04")
+	if late["supplement"] != true || late["totalKm"] != 10.0 || late["totalCents"] != 300.0 {
+		t.Fatalf("supplement: %v", late)
+	}
+	e.signStatement(t, fx, late["id"].(string))
+	if now := e.scalar(t, content, first); now != signed {
+		t.Fatalf("the signed statement changed\nbefore %s\nafter  %s", signed, now)
+	}
+
+	payroll := e.raw("GET", "/api/v1/travel-statements/export.csv?month=2027-04", fx.Tokens["office"]).Body.String()
+	for _, want := range []string{"01.04.2027-30.04.2027;4;0,30 EUR;1,20 EUR", "01.04.2027-30.04.2027 (Nachtrag);10;0,30 EUR;3,00 EUR"} {
+		if !strings.Contains(payroll, want) {
+			t.Errorf("payroll export is missing %q\n%s", want, payroll)
+		}
+	}
+	if text := pdftest.Text(e.raw("GET", "/api/v1/travel-statements/"+late["id"].(string)+"/export.pdf", fx.Tokens["field"]).Body.Bytes()); !strings.Contains(text, "(Nachtrag)") {
+		t.Errorf("pdf does not name the supplement\n%s", text)
+	}
+	held := e.scalar(t, `SELECT count(*)::text FROM trips WHERE statement_id=$1`, late["id"])
+	if held != "1" {
+		t.Errorf("supplement holds %s trips, want only the late one", held)
 	}
 }
 

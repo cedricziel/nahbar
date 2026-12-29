@@ -647,18 +647,21 @@ type Trip struct {
 }
 
 type TravelStatement struct {
-	ID           string  `json:"id"`
-	EmployeeID   string  `json:"employeeId"`
-	EmployeeName string  `json:"employeeName"`
-	PeriodStart  string  `json:"periodStart"`
-	PeriodEnd    string  `json:"periodEnd"`
-	TotalKm      float64 `json:"totalKm"`
-	TotalCents   int     `json:"totalCents"`
-	Status       string  `json:"status"`
-	SubmittedAt  *string `json:"submittedAt,omitempty"`
-	ApprovedAt   *string `json:"approvedAt,omitempty"`
-	Note         string  `json:"note"`
-	Team         string  `json:"team"`
+	ID           string `json:"id"`
+	EmployeeID   string `json:"employeeId"`
+	EmployeeName string `json:"employeeName"`
+	PeriodStart  string `json:"periodStart"`
+	PeriodEnd    string `json:"periodEnd"`
+	// Supplement marks a statement of trips that arrived after the month's
+	// first statement was submitted.
+	Supplement  bool    `json:"supplement"`
+	TotalKm     float64 `json:"totalKm"`
+	TotalCents  int     `json:"totalCents"`
+	Status      string  `json:"status"`
+	SubmittedAt *string `json:"submittedAt,omitempty"`
+	ApprovedAt  *string `json:"approvedAt,omitempty"`
+	Note        string  `json:"note"`
+	Team        string  `json:"team"`
 	// SignatureState is "not_required" until the statement is approved, then
 	// "open" until the employee signs and "signed" after. The image itself
 	// is never part of the statement, only of its PDF.
