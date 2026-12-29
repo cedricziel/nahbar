@@ -14,6 +14,7 @@ import 'changes_model.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
 import 'client_absence_model.dart';
+import 'care_level_model.dart';
 import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'demo_data.dart';
@@ -971,6 +972,56 @@ class AppState extends ChangeNotifier implements ImportService {
     await refresh();
     return result;
   }
+
+  final Map<String, List<CareLevelEntry>> _careLevels = {};
+
+  /// The Pflegegrad history of the client, newest first, loaded by
+  /// [loadCareLevels]; null before that.
+  List<CareLevelEntry>? careLevelsOf(String clientId) => _careLevels[clientId];
+
+  Future<void> loadCareLevels(String clientId) => _save(
+    'care-levels-$clientId',
+    () => _api.careLevels(clientId),
+    (items) => _careLevels[clientId] = items,
+  );
+
+  /// Adds a Pflegegrad to the history of [client], or corrects [entry].
+  Future<void> saveCareLevel(
+    Client client, {
+    CareLevelEntry? entry,
+    required int careLevel,
+    DateTime? validFrom,
+  }) => _changeCareLevels(
+    client,
+    () => _api.saveCareLevel(
+      client.id,
+      id: entry?.id,
+      careLevel: careLevel,
+      validFrom: validFrom,
+    ),
+  );
+
+  Future<void> removeCareLevel(Client client, CareLevelEntry entry) =>
+      _changeCareLevels(
+        client,
+        () => _api.deleteCareLevel(client.id, entry.id),
+      );
+
+  /// A change can alter today's Pflegegrad, so the client is loaded again.
+  Future<void> _changeCareLevels(
+    Client client,
+    Future<void> Function() change,
+  ) => _save(
+    'care-levels-${client.id}',
+    () async {
+      await change();
+      return (await _api.careLevels(client.id), await _api.client(client.id));
+    },
+    (loaded) {
+      _careLevels[client.id] = loaded.$1;
+      _replace(clients, (c) => c.id == client.id, loaded.$2);
+    },
+  );
 
   final Map<String, List<ClientAddonPrice>> _clientAddonPrices = {};
 

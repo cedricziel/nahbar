@@ -394,9 +394,7 @@ class ClientDetailPage extends StatelessWidget {
     void plan() => context.go(
       Uri(path: '/schedule', queryParameters: {'client': client.id}).toString(),
     );
-    final careLevel = client.careLevel > 0
-        ? 'Pflegegrad ${client.careLevel}'
-        : 'kein Pflegegrad';
+    final careLevel = client.careLevelShort;
     final active = client.status == 'active';
     return Scaffold(
       backgroundColor: context.colors.sand,

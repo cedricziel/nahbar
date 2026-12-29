@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'care_demand_model.dart';
 import 'client_absence_model.dart';
+import 'care_level_model.dart';
 import 'client_addon_price_model.dart';
 import 'client_intake_model.dart';
 import 'contract_decision_model.dart';
@@ -936,6 +937,12 @@ ClientAbsence clientAbsenceFromJson(Json row) => ClientAbsence(
   start: row.day('startDate'),
   end: row.day('endDate'),
   reason: row.text('reason'),
+);
+
+CareLevelEntry careLevelEntryFromJson(Json row) => CareLevelEntry(
+  id: row.text('id'),
+  careLevel: row.integer('careLevel'),
+  validFrom: row.optionalDay('validFrom'),
 );
 
 ClientAddonPrice clientAddonPriceFromJson(Json row) => ClientAddonPrice(
