@@ -159,6 +159,13 @@ void main() {
   }
 
   // Story: kundennummer: Kunde über die Nummer finden
+  test('demo mode offers a number no demo client has', () async {
+    final state = AppState();
+    final next = (await state.clientNumberFormat()).example;
+    expect(state.clients.map((c) => c.clientNumber), isNot(contains(next)));
+    expect(next, '10015');
+  });
+
   test('the search finds a client by number, first of all hits', () {
     final client = appState.clients[2];
     final groups = PaletteIndex(appState).query(client.clientNumber);

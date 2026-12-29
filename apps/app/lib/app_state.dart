@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
@@ -3958,9 +3959,14 @@ class AppState extends ChangeNotifier implements ImportService {
     await refresh();
   }
 
-  /// How new clients are numbered; demo mode shows the default.
-  Future<ClientNumberFormat> clientNumberFormat() async =>
-      connected ? _api.clientNumberFormat() : const ClientNumberFormat();
+  /// How new clients are numbered; demo mode counts on from its own clients.
+  Future<ClientNumberFormat> clientNumberFormat() async => connected
+      ? _api.clientNumberFormat()
+      : ClientNumberFormat(
+          nextNumber: clients
+              .map((c) => (int.tryParse(c.clientNumber) ?? 0) + 1)
+              .fold(const ClientNumberFormat().nextNumber, max),
+        );
 
   Future<void> setClientNumberFormat(ClientNumberFormat format) async {
     if (!connected) {
