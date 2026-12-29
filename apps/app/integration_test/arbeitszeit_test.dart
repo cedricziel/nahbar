@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nahbar/app_state.dart';
 
 import 'story.dart';
 
@@ -21,6 +22,12 @@ void main() {
     expect(find.textContaining('(Zuhause)'), findsOneWidget);
     final end = find.widgetWithText(OutlinedButton, 'Arbeitstag beenden');
     expect(end, findsOneWidget);
+    // The day shows before the server has it; until then the button is off.
+    await pumpUntil(
+      tester,
+      () => !appState.saving('work-day'),
+      'the start to be saved',
+    );
 
     await tester.ensureVisible(end);
     await tester.tap(end);
