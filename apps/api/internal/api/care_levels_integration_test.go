@@ -120,7 +120,10 @@ func TestDeletingACareLevelKeepsTheLastOne(t *testing.T) {
 	if client["careLevel"] != first["careLevel"] {
 		t.Errorf("care level = %v, want %v", client["careLevel"], first["careLevel"])
 	}
-	e.expect(t, 409, "DELETE", careLevelsPath(fx.ClientID)+"/"+first["id"].(string), office, nil)
+	refused := e.expect(t, 409, "DELETE", careLevelsPath(fx.ClientID)+"/"+first["id"].(string), office, nil)
+	if refused["reason"] != "last_care_level" || refused["message"] != "Der letzte Eintrag lässt sich nicht löschen, nur ändern." {
+		t.Errorf("refusal = %v", refused)
+	}
 }
 
 func TestInvoicesNameTheCareLevelOfTheirPeriod(t *testing.T) {

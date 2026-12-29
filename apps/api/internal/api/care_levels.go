@@ -117,7 +117,7 @@ func (e actionEnv) removeCareLevel(clientID, id string) *actionError {
 		return refuse(http.StatusInternalServerError, "could not load care levels")
 	}
 	if len(entries) == 1 {
-		return refuse(http.StatusConflict, "Der letzte Eintrag lässt sich nicht löschen, nur ändern.")
+		return refuse(http.StatusConflict, "the last care level cannot be deleted")
 	}
 	if _, err := e.Q.Exec(e.Ctx, `DELETE FROM client_care_levels WHERE tenant_id=$1 AND id=$2`, e.Claims.TenantID, id); err != nil {
 		return refuse(http.StatusInternalServerError, "could not delete care level")
@@ -221,7 +221,8 @@ func (e actionEnv) applyFormCareLevel(clientID string, current Client, req clien
 	}
 	day, err := parseOptionalDate(&since)
 	if err != nil {
-		return refuse(http.StatusUnprocessableEntity, "validation failed")
+		return &actionError{Status: http.StatusUnprocessableEntity, Body: map[string]any{
+			"error": "validation failed", "fields": fieldErrors{"careLevelSince": "invalid"}}}
 	}
 	var id string
 	err = e.Q.QueryRow(e.Ctx, `SELECT id::text FROM client_care_levels
