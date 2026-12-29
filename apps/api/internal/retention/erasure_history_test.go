@@ -2,6 +2,7 @@ package retention
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -304,5 +305,56 @@ func TestErasingAnEmployeeWithoutEvidenceDeletesTheirHistory(t *testing.T) {
 	e.wantGone(t, tn, "the deletion", mName, mLastName, mEmail, mUserName, mAssignNot, mVisitNote)
 	if got := e.scalar(t, `SELECT string_agg(DISTINCT actor_name, ',') FROM entity_changes WHERE tenant_id=$1 AND actor_user_id=$2`, tn.id, user); got != "Gelöscht" {
 		t.Errorf("the login's changes name %q as the actor, want the pseudonym Gelöscht", got)
+	}
+}
+
+// careLevelAudit logs a care level of the client that still exists and one
+// deleted before, and returns how many of these entries still hold data.
+func (e *env) careLevelAudit(t *testing.T, tn tenant, client string) func() string {
+	t.Helper()
+	e.scalar(t, `WITH logged AS (
+		INSERT INTO audit_log (tenant_id, action, entity, entity_id, before, after)
+		SELECT $1::uuid, 'update', 'client_care_level', l.id, '{"careLevel":2}'::jsonb, jsonb_build_object('clientId', $2::text, 'careLevel', 3)
+		FROM client_care_levels l WHERE l.client_id=$2::uuid
+		UNION ALL SELECT $1::uuid, 'delete', 'client_care_level', gen_random_uuid(), jsonb_build_object('clientId', $2::text, 'careLevel', 4), NULL
+		RETURNING 1) SELECT count(*)::text FROM logged`, tn.id, client)
+	var ids []string
+	e.inTenant(t, tn.id, func(tx pgx.Tx) {
+		rows, err := tx.Query(context.Background(), `SELECT id::text FROM audit_log WHERE entity='client_care_level' AND COALESCE(after, before) ->> 'clientId' = $1`, client)
+		if err == nil {
+			ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		}
+		if err != nil || len(ids) != 2 {
+			t.Fatalf("logged care levels %v (%v), want 2", ids, err)
+		}
+	})
+	return func() string {
+		return e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE id::text = ANY($1) AND (before IS NOT NULL OR after IS NOT NULL)`, ids)
+	}
+}
+
+func TestErasingAClientEmptiesTheAuditOfItsCareLevels(t *testing.T) {
+	e := newEnv(t)
+	tn := e.newTenant(t)
+	anonymised, _, _ := e.archivedClient(t, tn, 12)
+	newClient := func() string {
+		return e.scalar(t, `INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level)
+			VALUES ($1,'Ohne','Belege','1940-01-01',3) RETURNING id::text`, tn.id)
+	}
+	deleted, untouched := newClient(), newClient()
+	left := map[string]func() string{}
+	for _, client := range []string{anonymised, deleted, untouched} {
+		left[client] = e.careLevelAudit(t, tn, client)
+	}
+	if steps := e.erase(t, tn, erasure.Client, anonymised, now, false); !slices.Contains(steps, erasure.ActionAnonymize) {
+		t.Fatalf("steps %v, want anonymisation", steps)
+	}
+	if steps := e.erase(t, tn, erasure.Client, deleted, now, true); !slices.Contains(steps, erasure.ActionDelete) {
+		t.Fatalf("steps %v, want deletion", steps)
+	}
+	for client, want := range map[string]string{anonymised: "0", deleted: "0", untouched: "2"} {
+		if got := left[client](); got != want {
+			t.Errorf("care level audit entries with data = %s, want %s (anonymised %v, deleted %v)", got, want, client == anonymised, client == deleted)
+		}
 	}
 }

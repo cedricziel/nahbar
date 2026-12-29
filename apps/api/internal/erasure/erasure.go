@@ -312,6 +312,12 @@ func scrubAbsenceAudit(p Plan) stmt {
 	return q(`SELECT scrub_client_absence_audit($1::uuid, $2)`, p.ID, ownActions)
 }
 
+// scrubCareLevelAudit empties the data copies of the audit entries of the
+// client's care levels. It runs before the care levels are deleted.
+func scrubCareLevelAudit(p Plan) stmt {
+	return q(`SELECT scrub_client_care_level_audit($1::uuid, $2)`, p.ID, ownActions)
+}
+
 func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
@@ -325,6 +331,7 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 		stmts = []stmt{
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
+			scrubCareLevelAudit(p),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
@@ -434,6 +441,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			// The amount and period stay for the invoices; the note may name a household.
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			scrubCareLevelAudit(p),
 			q(`DELETE FROM client_care_levels WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, care_level_since=NULL, street='', zip='', city='',

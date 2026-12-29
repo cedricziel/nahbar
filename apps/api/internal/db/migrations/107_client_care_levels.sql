@@ -51,6 +51,34 @@ $$;
 CREATE TRIGGER clients_care_level_history AFTER INSERT ON clients
     FOR EACH ROW EXECUTE FUNCTION start_care_level_history();
 
+-- The audit entries of a care level hold health data. The erasure of a client
+-- empties them, also for entries deleted before, like the absences in
+-- migration 050.
+CREATE OR REPLACE FUNCTION scrub_client_care_level_audit(p_client_id UUID, p_keep_actions TEXT[]) RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_tenant UUID := nullif(current_setting('app.tenant_id', true), '')::uuid;
+    scrubbed BIGINT;
+BEGIN
+    IF v_tenant IS NULL THEN
+        RAISE EXCEPTION 'scrub_client_care_level_audit needs a tenant context' USING ERRCODE = '42501';
+    END IF;
+    UPDATE audit_log SET before = NULL, after = NULL
+    WHERE tenant_id = v_tenant AND (before IS NOT NULL OR after IS NOT NULL)
+      AND action <> ALL (p_keep_actions)
+      AND entity = 'client_care_level'
+      AND (entity_id IN (SELECT id FROM client_care_levels WHERE tenant_id = v_tenant AND client_id = p_client_id)
+           OR COALESCE(after, before) ->> 'clientId' = p_client_id::text);
+    GET DIAGNOSTICS scrubbed = ROW_COUNT;
+    RETURN scrubbed;
+END;
+$$;
+REVOKE ALL ON FUNCTION scrub_client_care_level_audit(UUID, TEXT[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION scrub_client_care_level_audit(UUID, TEXT[]) TO matthias_app;
+
 -- assert_history_erasable refuses an entity it does not know, see migration 088.
 DO $$
 DECLARE
