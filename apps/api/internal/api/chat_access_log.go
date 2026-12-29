@@ -55,7 +55,8 @@ func (cr changeReader) hiddenChatIDs(ids []string) (rooms, messages map[string]b
 
 // namesChatMessages reports whether an entry's ids may name a message.
 func namesChatMessages(e accessEntryView) bool {
-	return e.Tool != nil || strings.HasPrefix(e.Route, "/api/v1/chat/") || strings.HasPrefix(e.Route, "/api/v1/history/")
+	return e.Tool != nil || strings.HasPrefix(e.Route, "/api/v1/chat/") || strings.HasPrefix(e.Route, "/api/v1/history/") ||
+		strings.HasPrefix(e.Route, "/api/v1/privacy/chat/")
 }
 
 // redactAccess drops the hidden chat ids from the entries.

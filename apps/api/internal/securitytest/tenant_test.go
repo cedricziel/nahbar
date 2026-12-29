@@ -52,6 +52,8 @@ func foreignBody(r route, b *tenantFx) any {
 	case "POST /api/v1/clients/{id}/erasure", "POST /api/v1/employees/{id}/erasure":
 		// The right confirmation, so only the tenant check stands in the way.
 		return map[string]any{"confirmName": fmt.Sprint(obj["firstName"], " ", obj["lastName"])}
+	case "POST /api/v1/privacy/chat/messages/{messageId}/delete":
+		return map[string]any{"reason": "security probe"}
 	case "PATCH /api/v1/chat/rooms/{id}":
 		return map[string]any{"name": "Overwritten by another tenant"}
 	case "PUT /api/v1/chat/rooms/{id}/mute":
