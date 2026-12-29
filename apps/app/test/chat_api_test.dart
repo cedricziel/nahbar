@@ -16,6 +16,7 @@ FakeApi _server({
   Map<String, Object?>? sent,
   List<Object?>? headers,
   List<Object> visits = const [],
+  List<Object> Function(String from)? visitsFrom,
 }) {
   return FakeApi((request) {
     final key =
@@ -33,7 +34,11 @@ FakeApi _server({
         'tenantName': 'Betrieb',
         'team': '',
       },
-      'GET /visits' => {'items': visits},
+      'GET /visits' => {
+        'items':
+            visitsFrom?.call(request.uri.queryParameters['from'] ?? '') ??
+            visits,
+      },
       'POST /chat/rooms' => {'id': 'n'},
       'GET /chat/rooms' => {
         'items': [
@@ -229,11 +234,26 @@ void main() {
     expect({for (final v in offered) v.id}, {'a'});
   });
   test('the visits to link are asked for week by week', () async {
-    final server = _server();
+    var weekly = false;
+    final server = _server(
+      visitsFrom: (from) => [
+        if (weekly)
+          {
+            'id': from,
+            'plannedStart': _at,
+            'plannedEnd': _at,
+            'serviceName': 'Betreuung',
+            'status': 'planned',
+            'publishState': 'published',
+            'replanReason': '',
+          },
+      ],
+    );
     final state = await _signIn(server);
     server.calls.clear();
+    weekly = true;
 
-    await state.chatStore!.api.visits(
+    final found = await state.chatStore!.api.visits(
       DateTime(2026, 12, 1),
       DateTime(2026, 12, 16),
     );
@@ -243,6 +263,10 @@ void main() {
       'GET /api/v1/visits?from=2026-12-08&to=2026-12-14&limit=2000',
       'GET /api/v1/visits?from=2026-12-15&to=2026-12-16&limit=2000',
     ]);
+    expect(
+      [for (final v in found) v.id],
+      ['2026-12-01', '2026-12-08', '2026-12-15'],
+    );
   });
 
   test('a room is created under the key given for retries', () async {

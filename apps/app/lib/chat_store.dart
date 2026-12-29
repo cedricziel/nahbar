@@ -109,13 +109,18 @@ class ChatStore extends ChangeNotifier {
       for (final conversation in _conversations.values.toList()) {
         final id = conversation.key.roomId;
         if (conversation.gone &&
-            !before.contains(id) &&
+            (!before.contains(id) || conversation._unconfirmed) &&
             room(id)?.joined == true) {
           conversation._revive();
         }
+        conversation._unconfirmed = false;
       }
     } catch (error) {
       _roomsError = error;
+      // The list kept here does not know yet what made a page go.
+      for (final conversation in _conversations.values) {
+        if (conversation.gone) conversation._unconfirmed = true;
+      }
     }
     notifyListeners();
   }
@@ -466,6 +471,9 @@ class ChatConversation extends ChangeNotifier {
   /// The person left the room or it is gone; nothing more is asked for.
   bool get gone => _gone;
   var _gone = false;
+
+  /// Gone, and the list has failed to load since.
+  var _unconfirmed = false;
 
   /// Another page lies over the view: nothing is asked for or marked read.
   set covered(bool value) {

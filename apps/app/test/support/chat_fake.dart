@@ -14,6 +14,10 @@ class FakeChatApi implements ChatApi {
   final sent = <({String id, ChatDraft draft, String? threadId})>[];
   Object? fail;
 
+  /// Fail only the room list, or only the messages.
+  Object? roomsFail;
+  Object? messagesFail;
+
   /// Holds the answer to a send back until completed.
   Completer<void>? sendGate;
   var reactionsOnSend = const <ChatReaction>[];
@@ -44,6 +48,7 @@ class FakeChatApi implements ChatApi {
   @override
   Future<List<ChatRoom>> rooms() async {
     _call('rooms');
+    if (roomsFail case final error?) throw error;
     return roomList;
   }
 
@@ -66,6 +71,7 @@ class FakeChatApi implements ChatApi {
       '${before == null ? '' : ' before $before'}'
       '${poll ? ' poll' : ''}',
     );
+    if (messagesFail case final error?) throw error;
     final all = histories[(roomId: roomId, threadId: threadId)] ?? const [];
     final end = before == null
         ? all.length

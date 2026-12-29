@@ -486,6 +486,46 @@ void main() {
     expect(room.gone, isFalse);
     expect(shown(room), ['a', 'b']);
   });
+  chatTest('a room given back shows again after a list that failed', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    api.messagesFail = const ApiError('weg', status: 404);
+    api.roomsFail = offline;
+    await tester.pump(chatPollInterval);
+    expect(room.gone, isTrue);
+
+    api.messagesFail = null;
+    api.roomsFail = null;
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(room.gone, isFalse);
+    expect(shown(room), ['a', 'b']);
+  });
+  chatTest('a thread that is gone is asked about only once more', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    api.messagesFail = const ApiError('weg', status: 404);
+    api.roomsFail = offline;
+    final thread = store.open('r', threadId: 'a');
+    await tester.pump();
+
+    api.roomsFail = null;
+    api.calls.clear();
+    await store.loadRooms();
+    await tester.pump();
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(thread.gone, isTrue);
+    expect(api.calls.where((c) => c.startsWith('messages r/a')), hasLength(1));
+  });
   chatTest('an unread room keeps its preview current', (tester) async {
     api.roomList = [
       const ChatRoom(
