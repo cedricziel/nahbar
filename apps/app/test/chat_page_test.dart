@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_rooms.dart';
 import 'package:nahbar/chat_timeline.dart';
@@ -53,6 +54,8 @@ void main() {
   /// Unmounts the pages, which ends the polling.
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    // Closing a room asks for the list once more.
+    await tester.pumpAndSettle();
     appState.dispose();
   }
 
@@ -223,6 +226,22 @@ void main() {
       tester.widget<ChatRoomList>(find.byType(ChatRoomList)).style,
       ChatRoomListStyle.roomy,
     );
+    await leave(tester);
+  });
+  testWidgets('switching the module off takes the menu entry away', (
+    tester,
+  ) async {
+    await open(tester, '/dashboard');
+    expect(find.byKey(const ValueKey('nav:/chat')), findsOneWidget);
+
+    final user = appState.currentUser!;
+    user.access = user.access.withModules(allModules.difference({'chat'}));
+    // As switching a module in the settings does.
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    appState.notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nav:/chat')), findsNothing);
     await leave(tester);
   });
 }

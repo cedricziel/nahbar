@@ -934,4 +934,23 @@ void main() {
       expect(seen.last, isTrue);
     });
   });
+  testWidgets('offers what arrives above a message that was refused', (
+    tester,
+  ) async {
+    final refused = _message(
+      'refused',
+      hour: 23,
+      delivery: ChatDelivery.rejected,
+    );
+    Widget room(int count) => ChatTimeline(entries: [..._many(count), refused]);
+    await pumpChat(tester, room(60));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 600));
+    await tester.pumpAndSettle();
+
+    await pumpChat(tester, room(61));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Neue Nachrichten'), findsOneWidget);
+  });
 }

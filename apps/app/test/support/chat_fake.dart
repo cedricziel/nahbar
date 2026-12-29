@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/chat_store.dart';
 
@@ -8,8 +10,17 @@ class FakeChatApi implements ChatApi {
   var roomList = <ChatRoom>[];
   var counted = const ChatCounters();
   final calls = <String>[];
+  final keys = <String?>[];
   final sent = <({String id, ChatDraft draft, String? threadId})>[];
   Object? fail;
+
+  /// Fail only the room list, or only the messages.
+  Object? roomsFail;
+  Object? messagesFail;
+
+  /// Holds the answer to a send back until completed.
+  Completer<void>? sendGate;
+  var reactionsOnSend = const <ChatReaction>[];
   String? firstUnreadId;
 
   static ChatMessageView message(
@@ -37,6 +48,7 @@ class FakeChatApi implements ChatApi {
   @override
   Future<List<ChatRoom>> rooms() async {
     _call('rooms');
+    if (roomsFail case final error?) throw error;
     return roomList;
   }
 
@@ -59,6 +71,7 @@ class FakeChatApi implements ChatApi {
       '${before == null ? '' : ' before $before'}'
       '${poll ? ' poll' : ''}',
     );
+    if (messagesFail case final error?) throw error;
     final all = histories[(roomId: roomId, threadId: threadId)] ?? const [];
     final end = before == null
         ? all.length
@@ -82,8 +95,9 @@ class FakeChatApi implements ChatApi {
     _call('send $roomId $id');
     sent.add((id: id, draft: draft, threadId: threadId));
     (histories[(roomId: roomId, threadId: threadId)] ??= []).add(
-      message(id, text: draft.text),
+      message(id, text: draft.text, reactions: reactionsOnSend),
     );
+    await sendGate?.future;
     return DateTime(2026, 12, 1, 9);
   }
 
@@ -137,7 +151,8 @@ class FakeChatApi implements ChatApi {
   }
 
   @override
-  Future<String> createRoom(ChatRoomDraft room) async {
+  Future<String> createRoom(ChatRoomDraft room, {String? key}) async {
+    keys.add(key);
     _call('create ${room.name}');
     drafts.add(room);
     return 'new';

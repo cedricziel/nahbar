@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,12 +14,15 @@ const _at = '2026-12-01T08:00:00Z';
 FakeApi _server({
   String role = 'office',
   Map<String, Object?>? sent,
+  List<Object?>? headers,
   List<Object> visits = const [],
+  List<Object> Function(String from)? visitsFrom,
 }) {
   return FakeApi((request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
     sent?[key] = request.data;
+    headers?.add(request.headers['Idempotency-Key']);
     return switch (key) {
       'POST /auth/login' => {'token': 'token'},
       'GET /me' => {
@@ -30,7 +34,12 @@ FakeApi _server({
         'tenantName': 'Betrieb',
         'team': '',
       },
-      'GET /visits' => {'items': visits},
+      'GET /visits' => {
+        'items':
+            visitsFrom?.call(request.uri.queryParameters['from'] ?? '') ??
+            visits,
+      },
+      'POST /chat/rooms' => {'id': 'n'},
       'GET /chat/rooms' => {
         'items': [
           {
@@ -221,6 +230,76 @@ void main() {
 
     final offered = await state.chatStore!.linkableVisits();
 
-    expect(offered.map((v) => v.id), ['a']);
+    // The fake answers every week with the same visits.
+    expect({for (final v in offered) v.id}, {'a'});
+  });
+  test('the visits to link are asked for week by week', () async {
+    var weekly = false;
+    final server = _server(
+      visitsFrom: (from) => [
+        if (weekly)
+          {
+            'id': from,
+            'plannedStart': _at,
+            'plannedEnd': _at,
+            'serviceName': 'Betreuung',
+            'status': 'planned',
+            'publishState': 'published',
+            'replanReason': '',
+          },
+      ],
+    );
+    final state = await _signIn(server);
+    server.calls.clear();
+    weekly = true;
+
+    final found = await state.chatStore!.api.visits(
+      DateTime(2026, 12, 1),
+      DateTime(2026, 12, 16),
+    );
+
+    expect(server.calls, [
+      'GET /api/v1/visits?from=2026-12-01&to=2026-12-07&limit=2000',
+      'GET /api/v1/visits?from=2026-12-08&to=2026-12-14&limit=2000',
+      'GET /api/v1/visits?from=2026-12-15&to=2026-12-16&limit=2000',
+    ]);
+    expect(
+      [for (final v in found) v.id],
+      ['2026-12-01', '2026-12-08', '2026-12-15'],
+    );
+  });
+
+  test('a room is created under the key given for retries', () async {
+    final headers = <Object?>[];
+    final state = await _signIn(_server(headers: headers));
+
+    await state.chatStore!.createRoom(
+      const ChatRoomDraft(name: 'Neu', membership: ChatMembership.all),
+      key: 'k1',
+    );
+
+    expect(headers, contains('k1'));
+  });
+  test('an id that is none never becomes part of a path', () async {
+    final server = _server();
+    final state = await _signIn(server);
+    final api = state.chatStore!.api;
+    server.calls.clear();
+
+    for (final id in ['..', '../counters?', 'a/b', 'a%2Fb', '']) {
+      await expectLater(
+        api.messages(id),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+        reason: id,
+      );
+      await expectLater(
+        api.messages('r', threadId: id),
+        throwsA(isA<ApiError>()),
+        reason: id,
+      );
+      await expectLater(api.delete('r', id), throwsA(isA<ApiError>()));
+    }
+
+    expect(server.calls, isEmpty);
   });
 }

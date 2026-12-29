@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/chat_store.dart';
@@ -391,6 +393,213 @@ void main() {
 
     await tester.pump(chatPollInterval * 3);
     expect(readsOf('b'), 2);
+  });
+
+  const general = ChatRoom(
+    id: 'r',
+    name: 'Allgemein',
+    membership: ChatMembership.all,
+  );
+
+  chatTest('closing a room reloads the list for its preview', (tester) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r');
+    await tester.pump();
+    api.calls.clear();
+
+    store.close(room);
+    await tester.pump();
+
+    expect(api.calls, ['rooms']);
+  });
+
+  chatTest('a room the person was removed from leaves the list', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    store.open('r');
+    await tester.pump();
+    api.roomList = [];
+    api.fail = const ApiError('weg', status: 404);
+
+    await tester.pump(chatPollInterval);
+
+    expect(api.calls.last, 'rooms');
+  });
+
+  for (final status in [403, 404, 409]) {
+    chatTest('a refusal with $status reloads the room', (tester) async {
+      api.roomList = [general];
+      await store.loadRooms();
+      final room = store.open('r');
+      await tester.pump();
+      api.fail = ApiError('nein', status: status);
+      api.calls.clear();
+
+      await expectLater(room.react('a', '👍'), throwsA(isA<ApiError>()));
+      expect(api.calls, ['react a 👍', 'rooms']);
+
+      api.calls.clear();
+      await expectLater(room.delete('a'), throwsA(isA<ApiError>()));
+      expect(api.calls, ['delete a', 'rooms']);
+
+      api.calls.clear();
+      room.send(const ChatDraft(text: 'x'));
+      await tester.pump();
+      expect(api.calls, containsAllInOrder(['send r new1', 'rooms']));
+    });
+  }
+
+  chatTest('„Neu“ is found when only a poll gets the first page', (
+    tester,
+  ) async {
+    api.firstUnreadId = 'b';
+    api.fail = offline;
+    final room = store.open('r');
+    await tester.pump();
+    api.fail = null;
+
+    await tester.pump(chatPollInterval);
+
+    expect(room.firstUnreadId, 'b');
+  });
+  chatTest('a room given back while its page is open shows it again', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    api.roomList = [];
+    api.fail = const ApiError('weg', status: 404);
+    await tester.pump(chatPollInterval);
+    expect(room.gone, isTrue);
+
+    api.fail = null;
+    await store.loadRooms();
+    api.roomList = [general];
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(room.gone, isFalse);
+    expect(shown(room), ['a', 'b']);
+  });
+  chatTest('a room given back shows again after a list that failed', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    api.messagesFail = const ApiError('weg', status: 404);
+    api.roomsFail = offline;
+    await tester.pump(chatPollInterval);
+    expect(room.gone, isTrue);
+
+    api.messagesFail = null;
+    api.roomsFail = null;
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(room.gone, isFalse);
+    expect(shown(room), ['a', 'b']);
+  });
+  chatTest('a thread that is gone is asked about only once more', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    api.messagesFail = const ApiError('weg', status: 404);
+    api.roomsFail = offline;
+    final thread = store.open('r', threadId: 'a');
+    await tester.pump();
+
+    api.roomsFail = null;
+    api.calls.clear();
+    await store.loadRooms();
+    await tester.pump();
+    await store.loadRooms();
+    await tester.pump();
+
+    expect(thread.gone, isTrue);
+    expect(api.calls.where((c) => c.startsWith('messages r/a')), hasLength(1));
+  });
+  chatTest('an unread room keeps its preview current', (tester) async {
+    api.roomList = [
+      const ChatRoom(
+        id: 'r',
+        name: 'Allgemein',
+        membership: ChatMembership.all,
+        unread: true,
+      ),
+    ];
+    api.counted = const ChatCounters(rooms: {'r': (unread: true, mentions: 0)});
+    await store.loadRooms();
+    store.showRooms();
+    api.calls.clear();
+
+    await store.refreshCounters();
+
+    expect(api.calls, ['counters', 'rooms']);
+
+    store.hideRooms();
+    api.calls.clear();
+    await store.refreshCounters();
+    await store.refreshCounters();
+    await store.refreshCounters();
+
+    expect(api.calls, ['counters', 'counters', 'counters']);
+  });
+  chatTest('a room that keeps refusing is not reloaded in a loop', (
+    tester,
+  ) async {
+    // The list says joined, the messages say otherwise.
+    api.roomList = [];
+    await store.loadRooms();
+    api.messagesFail = const ApiError('weg', status: 404);
+    final room = store.open('r');
+    await tester.pump();
+    api.roomList = [general];
+    api.calls.clear();
+
+    await store.loadRooms();
+    await tester.pump(chatPollInterval * 5);
+
+    // Revived once for being new, then left alone.
+    expect(api.calls, ['rooms', 'messages r', 'rooms']);
+    expect(room.gone, isTrue);
+
+    api.roomsFail = offline;
+    await store.loadRooms();
+    api.roomsFail = null;
+    api.calls.clear();
+    await store.loadRooms();
+    await tester.pump(chatPollInterval * 5);
+
+    expect(api.calls, ['rooms', 'messages r', 'rooms']);
+    expect(room.gone, isTrue);
+  });
+
+  chatTest('an answer to a send keeps what was loaded meanwhile', (
+    tester,
+  ) async {
+    final room = store.open('r');
+    await tester.pump();
+    api.sendGate = Completer();
+    api.reactionsOnSend = const [
+      ChatReaction(emoji: '👍', count: 1, mine: false),
+    ];
+    room.send(const ChatDraft(text: 'x'));
+    await tester.pump(chatPollInterval);
+
+    api.sendGate!.complete();
+    await tester.pump();
+
+    final sent = room.entries.last as ChatMessageView;
+    expect(sent.reactions, hasLength(1));
+    expect(sent.delivery, ChatDelivery.sent);
   });
 }
 

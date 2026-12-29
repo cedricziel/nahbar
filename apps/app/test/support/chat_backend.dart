@@ -17,7 +17,17 @@ class ChatBackend {
   /// What was written, as `METHOD path` to the last body sent there.
   final sent = <String, Object?>{};
 
+  /// Makes creating a room fail, as when its answer is lost.
+  var refuseCreate = false;
+
+  /// The Idempotency-Key of every room asked to be created.
+  final keys = <Object?>[];
+
   late final api = FakeApi((request) {
+    if (request.method == 'POST' && request.uri.path.endsWith('/chat/rooms')) {
+      keys.add(request.headers['Idempotency-Key']);
+      if (refuseCreate) throw FakeHttpError(503, {'error': 'weg'});
+    }
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
     if (request.method != 'GET') sent[key] = request.data;

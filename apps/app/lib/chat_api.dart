@@ -2,6 +2,7 @@
 /// `chat_models.dart`.
 library;
 
+import 'api_client.dart' show ApiError;
 import 'api_mapping.dart';
 import 'chat_mapping.dart';
 import 'chat_models.dart';
@@ -154,7 +155,8 @@ abstract interface class ChatApi {
   Future<ChatCandidates> candidates();
 
   /// Returns the id of the new room.
-  Future<String> createRoom(ChatRoomDraft room);
+  /// A [key] given again answers with the room made the first time.
+  Future<String> createRoom(ChatRoomDraft room, {String? key});
   Future<void> updateRoom(String roomId, ChatRoomDraft room);
 
   /// Sets the chosen people of a room: of a room of people its members, of a
@@ -176,6 +178,7 @@ typedef ChatRequest = Future<Json> Function(
   Object? data,
   Json? query,
   String? method,
+  Map<String, String>? headers,
   bool emptyOk,
 });
 
@@ -184,11 +187,19 @@ class HttpChatApi implements ChatApi {
 
   final ChatRequest _request;
 
-  static String _room(String roomId) => '/chat/rooms/$roomId';
+  static final _wellFormed = RegExp(r'^[A-Za-z0-9_-]+$');
+
+  /// [id] as a path segment. One that is none came from a typed or forged link
+  /// and must not reach another route.
+  static String _id(String id) => _wellFormed.hasMatch(id)
+      ? id
+      : throw const ApiError('Das gibt es nicht.', status: 404);
+
+  static String _room(String roomId) => '/chat/rooms/${_id(roomId)}';
 
   static String _messages(String roomId, String? threadId) => threadId == null
       ? '${_room(roomId)}/messages'
-      : '${_room(roomId)}/messages/$threadId/replies';
+      : '${_room(roomId)}/messages/${_id(threadId)}/replies';
 
   @override
   Future<List<ChatRoom>> rooms() async =>
@@ -247,7 +258,7 @@ class HttpChatApi implements ChatApi {
     String emoji,
   ) async => chatMessageFromJson(
     await _request(
-      '${_room(roomId)}/messages/$messageId/reactions',
+      '${_room(roomId)}/messages/${_id(messageId)}/reactions',
       data: {'emoji': emoji},
     ),
   );
@@ -256,7 +267,7 @@ class HttpChatApi implements ChatApi {
   Future<ChatMessageView> delete(String roomId, String messageId) async =>
       chatMessageFromJson(
         await _request(
-          '${_room(roomId)}/messages/$messageId',
+          '${_room(roomId)}/messages/${_id(messageId)}',
           method: 'DELETE',
         ),
       );
@@ -291,8 +302,13 @@ class HttpChatApi implements ChatApi {
   };
 
   @override
-  Future<String> createRoom(ChatRoomDraft room) async =>
-      (await _request('/chat/rooms', data: _roomBody(room)))['id'] as String;
+  Future<String> createRoom(ChatRoomDraft room, {String? key}) async =>
+      (await _request(
+            '/chat/rooms',
+            data: _roomBody(room),
+            headers: key == null ? null : {'Idempotency-Key': key},
+          ))['id']
+          as String;
 
   @override
   Future<void> updateRoom(String roomId, ChatRoomDraft room) =>
@@ -310,18 +326,36 @@ class HttpChatApi implements ChatApi {
   Future<void> archive(String roomId) =>
       _request('${_room(roomId)}/archive', method: 'POST');
 
+  /// A week at a time: one request for the whole period would stop at the
+  /// API's limit and leave its end out.
   @override
-  Future<List<ChatVisitView>> visits(DateTime first, DateTime last) async => [
-    for (final row in jsonRows(
-      (await _request(
-        '/visits',
-        query: {'from': apiDate(first), 'to': apiDate(last)},
-      ))['items'],
-    ))
-      // A visit still to be replanned is not binding, and the API refuses it.
-      if (row['publishState'] != 'draft' &&
-          row['status'] != 'cancelled' &&
-          (row['replanReason'] ?? '') == '')
-        chatVisitOptionFromJson(row),
-  ];
+  Future<List<ChatVisitView>> visits(DateTime first, DateTime last) async {
+    final weeks = <Future<Json>>[];
+    var from = first;
+    while (!from.isAfter(last)) {
+      final next = DateTime(from.year, from.month, from.day + 7);
+      final end = DateTime(next.year, next.month, next.day - 1);
+      weeks.add(
+        _request(
+          '/visits',
+          query: {
+            'from': apiDate(from),
+            'to': apiDate(end.isAfter(last) ? last : end),
+            'limit': 2000,
+          },
+        ),
+      );
+      from = next;
+    }
+    return [
+      for (final week in await Future.wait(weeks))
+        for (final row in jsonRows(week['items']))
+          // A visit still to be replanned is not binding, and the API refuses
+          // it.
+          if (row['publishState'] != 'draft' &&
+              row['status'] != 'cancelled' &&
+              (row['replanReason'] ?? '') == '')
+            chatVisitOptionFromJson(row),
+    ];
+  }
 }

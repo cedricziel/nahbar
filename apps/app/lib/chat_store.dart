@@ -89,6 +89,9 @@ class ChatStore extends ChangeNotifier {
 
   /// How many shells want the counters; the next starts before the last stops.
   var _holders = 0;
+
+  /// How many room lists are on screen.
+  var _lists = 0;
   var _foreground = true;
   var _sending = false;
   var _disposed = false;
@@ -98,10 +101,29 @@ class ChatStore extends ChangeNotifier {
   Future<void> loadRooms() async {
     try {
       final rooms = await api.rooms();
+      final before = {
+        for (final room in _rooms ?? const <ChatRoom>[])
+          if (room.joined) room.id,
+      };
       _rooms = rooms;
       _roomsError = null;
+      // Only a room newly there: asking again about a thread that is not would
+      // go on for ever.
+      for (final conversation in _conversations.values.toList()) {
+        final id = conversation.key.roomId;
+        if (conversation.gone &&
+            (!before.contains(id) || conversation._unconfirmed) &&
+            room(id)?.joined == true) {
+          conversation._revive();
+        }
+        conversation._unconfirmed = false;
+      }
     } catch (error) {
       _roomsError = error;
+      // The list kept here does not know yet what made a page go.
+      for (final conversation in _conversations.values) {
+        if (conversation.gone) conversation._unconfirmed = true;
+      }
     }
     notifyListeners();
   }
@@ -118,9 +140,12 @@ class ChatStore extends ChangeNotifier {
     }
     if (_disposed) return;
     final rooms = _rooms;
+    // An unread room may have newer messages that change no count. Only a
+    // list on screen needs them: asking for it is written to the access log.
     final changed =
         rooms != null &&
-        (counters.rooms.keys.any((id) => room(id)?.joined != true) ||
+        ((_lists > 0 && counters.rooms.values.any((r) => r.unread)) ||
+            counters.rooms.keys.any((id) => room(id)?.joined != true) ||
             rooms.any((r) {
               if (!r.joined) return false;
               final now = counters.rooms[r.id];
@@ -155,6 +180,13 @@ class ChatStore extends ChangeNotifier {
   void stop() {
     if (_holders > 0) _holders--;
     _schedule();
+  }
+
+  /// A room list came on screen; [hideRooms] when it leaves.
+  void showRooms() => _lists++;
+
+  void hideRooms() {
+    if (_lists > 0) _lists--;
   }
 
   /// Nothing is asked for while the app is not on screen.
@@ -226,6 +258,23 @@ class ChatStore extends ChangeNotifier {
   void close(ChatConversation conversation) {
     if (conversation._open > 0) conversation._open--;
     _schedule();
+    // What was written there is the preview in the list now.
+    if (conversation._open == 0) _reloadRooms();
+  }
+
+  /// Keeps a list that is shown in step with what has happened to a room.
+  void _reloadRooms() {
+    if (_rooms != null && !_disposed) unawaited(loadRooms());
+  }
+
+  /// A room may have been archived, or the person removed from it, meanwhile.
+  Future<T> _orReload<T>(Future<T> action) async {
+    try {
+      return await action;
+    } on ApiError catch (error) {
+      if (const [403, 404, 409].contains(error.status)) _reloadRooms();
+      rethrow;
+    }
   }
 
   /// What was typed and not sent, kept per room and thread.
@@ -255,8 +304,9 @@ class ChatStore extends ChangeNotifier {
   Future<ChatCandidates> candidates() => api.candidates();
 
   /// Creates the room and returns its id once the list holds it.
-  Future<String> createRoom(ChatRoomDraft room) async {
-    final id = await api.createRoom(room);
+  /// A [key] given again creates the room only once.
+  Future<String> createRoom(ChatRoomDraft room, {String? key}) async {
+    final id = await api.createRoom(room, key: key);
     await loadRooms();
     return id;
   }
@@ -348,14 +398,19 @@ class ChatStore extends ChangeNotifier {
       );
       if (_disposed) return false;
       _outbox.remove(pending);
-      _conversations[pending.key]?._put(
-        _delivered(waiting, ChatDelivery.sent, at: at),
-      );
+      // What a poll has loaded already may be newer than what was sent.
+      final conversation = _conversations[pending.key];
+      if (conversation != null) {
+        conversation._history.any((entry) => entry.id == waiting.id)
+            ? conversation.notifyListeners()
+            : conversation._put(_delivered(waiting, ChatDelivery.sent, at: at));
+      }
       if (_rooms != null) unawaited(loadRooms());
       return true;
     } catch (error) {
       final refusal = _refusal(error, waiting);
       if (refusal == null || _disposed) return false;
+      if (error case ApiError(status: 403 || 404 || 409)) _reloadRooms();
       pending.message = _delivered(
         waiting,
         ChatDelivery.rejected,
@@ -428,6 +483,9 @@ class ChatConversation extends ChangeNotifier {
   bool get gone => _gone;
   var _gone = false;
 
+  /// Gone, and the list has failed to load since.
+  var _unconfirmed = false;
+
   /// Another page lies over the view: nothing is asked for or marked read.
   set covered(bool value) {
     if (value == _covered || _disposed) return;
@@ -484,6 +542,7 @@ class ChatConversation extends ChangeNotifier {
     if (_refreshing || _disposed) return;
     _refreshing = true;
     final changes = _changes;
+    final first = !_loaded;
     try {
       final page = await _store.api.messages(
         key.roomId,
@@ -499,7 +558,7 @@ class ChatConversation extends ChangeNotifier {
         return await refresh(poll: poll);
       }
       _merge(page);
-      if (!poll) _firstUnreadId ??= page.firstUnreadId;
+      if (first || !poll) _firstUnreadId ??= page.firstUnreadId;
       _error = null;
       _gone = false;
       _loaded = true;
@@ -513,6 +572,7 @@ class ChatConversation extends ChangeNotifier {
         _root = null;
         _error = error;
         _store._schedule();
+        _store._reloadRooms();
         notifyListeners();
       } else if (!_loaded) {
         _error = error;
@@ -555,6 +615,19 @@ class ChatConversation extends ChangeNotifier {
       _store._conversations[(roomId: key.roomId, threadId: null)]?._readAgain();
     }
     await _store.refreshCounters(remark: false);
+  }
+
+  /// The person is in the room again.
+  void _revive() {
+    if (_open == 0 || _disposed) return;
+    _gone = false;
+    _error = null;
+    _loaded = false;
+    _atEnd = false;
+    _readUpTo = null;
+    notifyListeners();
+    _store._schedule();
+    unawaited(refresh());
   }
 
   void _readAgain() {
@@ -614,13 +687,14 @@ class ChatConversation extends ChangeNotifier {
 
   /// Sets or takes back a reaction on a message or the [root]. Throws when the
   /// server refuses.
-  Future<void> react(String messageId, String emoji) async =>
-      _put(await _store.api.react(key.roomId, messageId, emoji));
+  Future<void> react(String messageId, String emoji) async => _put(
+    await _store._orReload(_store.api.react(key.roomId, messageId, emoji)),
+  );
 
   /// Removes the content of a message for good. Throws when the server refuses.
   Future<void> delete(String messageId) async {
-    _put(await _store.api.delete(key.roomId, messageId));
-    if (_store._rooms != null) unawaited(_store.loadRooms());
+    _put(await _store._orReload(_store.api.delete(key.roomId, messageId)));
+    _store._reloadRooms();
   }
 
   /// Puts a message in place of the one of its id, or at the end.

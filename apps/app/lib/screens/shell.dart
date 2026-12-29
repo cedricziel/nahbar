@@ -36,8 +36,10 @@ class AdminShell extends StatelessWidget {
   void _logout(BuildContext context) => signOutAndLeave(context);
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
+  Widget build(BuildContext context) => ListenableBuilder(
+    // A module switched off takes its entry with it.
+    listenable: appState,
+    builder: (context, _) => LayoutBuilder(
       builder: (context, constraints) {
         final entries = shownNavEntries(appState);
         final index = _indexIn(entries);
@@ -123,8 +125,8 @@ class AdminShell extends StatelessWidget {
           ),
         );
       },
-    );
-  }
+    ),
+  );
 }
 
 /// The headed groups of the office navigation.
@@ -317,7 +319,6 @@ int _overdueInvoices() =>
     appState.invoices.where((i) => i.daysOverdue > 0).length;
 int _pendingAbsences() => appState.pendingAbsences;
 
-/// The entries [access] may open, in menu order.
 /// What the menu and the search offer in this session: the demo has no server
 /// and so no chat.
 List<NavEntry> shownNavEntries(AppState state) => [
@@ -325,6 +326,7 @@ List<NavEntry> shownNavEntries(AppState state) => [
     if (entry.path != '/chat' || state.chatStore != null) entry,
 ];
 
+/// The entries [access] may open, in menu order.
 List<NavEntry> navEntriesFor(Access access) =>
     navEntries.where((e) => mayOpen(access, e.path)).toList();
 

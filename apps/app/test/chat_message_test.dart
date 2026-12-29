@@ -521,9 +521,31 @@ void main() {
     );
     await tester.tap(find.text('Nachricht verwerfen'));
     await tester.pumpAndSettle();
+    // A send may be under way, or its answer may have been lost.
+    expect(find.text('Sie wird nicht gesendet.'), findsNothing);
+    expect(
+      find.text(
+        'Vielleicht ist sie schon angekommen, dann bleibt sie im Raum. '
+        'Sie wird nicht erneut gesendet.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Verwerfen'));
     await tester.pumpAndSettle();
     expect(dropped, 1);
+  });
+
+  testWidgets('a rejected message that is dropped is not sent', (tester) async {
+    await pumpChat(
+      tester,
+      _show(
+        _message(delivery: ChatDelivery.rejected),
+        actions: ChatActions(onDiscard: (_) {}),
+      ),
+    );
+    await tester.tap(find.text('Nachricht verwerfen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sie wird nicht gesendet.'), findsOneWidget);
   });
 
   testWidgets('a rejected message gives the reason', (tester) async {

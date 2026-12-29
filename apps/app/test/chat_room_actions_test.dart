@@ -47,6 +47,8 @@ void main() {
 
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    // Closing a room asks for the list once more.
+    await tester.pumpAndSettle();
     appState.dispose();
   }
 
@@ -154,6 +156,28 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Übernehmen'));
     expect(backend.sent, contains('POST /chat/rooms/x/takeover'));
     expect(at(router), '/chat/x');
+    await leave(tester);
+  });
+  testWidgets('an edited room is not created under the earlier key', (
+    tester,
+  ) async {
+    await open(tester, '/chat/f');
+    await tap(tester, find.text('Neuer Raum'));
+    final name = find.widgetWithText(TextField, 'Name');
+    await tester.enterText(name, 'Spätdienst');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Alle Mitarbeitenden'));
+
+    backend.refuseCreate = true;
+    await tap(tester, find.text('Raum anlegen'));
+    await tap(tester, find.text('Raum anlegen'));
+    await tester.enterText(name, 'Nachtdienst neu');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Raum anlegen'));
+
+    final [first, again, edited] = backend.keys;
+    expect(again, first);
+    expect(edited, isNot(first));
     await leave(tester);
   });
 }

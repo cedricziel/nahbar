@@ -76,7 +76,7 @@ class FixtureChat implements ChatApi {
   );
 
   @override
-  Future<String> createRoom(ChatRoomDraft room) async => 'room';
+  Future<String> createRoom(ChatRoomDraft room, {String? key}) async => 'room';
 
   @override
   Future<void> updateRoom(String roomId, ChatRoomDraft room) async {}
