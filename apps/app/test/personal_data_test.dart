@@ -8,6 +8,7 @@ import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/download.dart';
 import 'package:nahbar/models.dart';
+import 'package:nahbar/screens/chat_privacy.dart';
 import 'package:nahbar/screens/personal_data.dart';
 import 'package:nahbar/theme.dart';
 
@@ -70,8 +71,12 @@ Map<String, dynamic> _plan({
 void main() {
   setUpAll(() => initializeDateFormatting('de_DE'));
 
-  Future<void> pump(WidgetTester tester, Widget child) async {
-    tester.view.physicalSize = const Size(320, 800);
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    double width = 320,
+  }) async {
+    tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -267,4 +272,99 @@ void main() {
     );
     expect(find.text('Speichern'), findsNothing);
   });
+
+  testWidgets('chat messages are kept until a period is set', (tester) async {
+    final state = _live({
+      'GET /tenant': (_) => {'chatRetentionMonths': 12},
+      'PUT /tenant/retention/chat': (request) => {
+        'chatRetentionMonths': (request.data as Map)['months'],
+      },
+    });
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    await pump(
+      tester,
+      SingleChildScrollView(child: ChatRetentionCard(state: state)),
+    );
+    final months = find.byKey(const ValueKey('chat-retention'));
+    expect(find.text('12'), findsOneWidget);
+
+    await tester.enterText(months, '361');
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    expect(find.text('1 bis 360 Monate, oder leer.'), findsOneWidget);
+    expect(_requests.where((r) => r.method == 'PUT'), isEmpty);
+
+    await tester.enterText(months, '');
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    expect(_requests.singleWhere((r) => r.method == 'PUT').data, {
+      'months': null,
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 1280.0]) {
+    testWidgets('the chat search wants a reason and deletes a hit at '
+        '${width.toInt()} px', (tester) async {
+      final state = _live({
+        'POST /privacy/chat/search': (_) => {
+          'total': 201,
+          'items': [
+            {
+              'id': 'm1',
+              'roomId': 'r1',
+              'roomName': 'Dienstag',
+              'roomArchived': false,
+              'at': '2026-12-01T09:00:00Z',
+              'author': {'id': 'u1', 'name': 'Nicole Kurz'},
+              'text': 'Frau Meier ist heute gestürzt',
+            },
+          ],
+        },
+        'POST /privacy/chat/messages/m1/delete': (_) => <String, dynamic>{},
+      });
+      addTearDown(state.dispose);
+      await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: ChatPrivacySearchCard(state: state, initialQuery: 'Meier'),
+        ),
+        width: width,
+      );
+      Future<void> search(String reason) async {
+        await tester.enterText(
+          find.byKey(const ValueKey('chat-search-reason')),
+          reason,
+        );
+        await tester.tap(find.text('Suchen'));
+        await settle(tester);
+      }
+
+      await search('');
+      expect(find.text('Bitte den Anlass angeben.'), findsOneWidget);
+      await search('Frau meier bittet um Löschung');
+      expect(
+        find.text('Der Anlass darf den Suchbegriff nicht enthalten.'),
+        findsOneWidget,
+      );
+      expect(_requests.where((r) => r.path.contains('privacy')), isEmpty);
+
+      await search('Löschersuchen');
+      expect(find.text('Frau Meier ist heute gestürzt'), findsOneWidget);
+      expect(find.textContaining('201 Treffer'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Löschen'));
+      await tester.tap(find.text('Löschen'));
+      await settle(tester);
+      await tester.tap(find.text('Nachricht löschen'));
+      await settle(tester);
+      expect(_requests.singleWhere((r) => r.path.endsWith('/delete')).data, {
+        'reason': 'Löschersuchen',
+      });
+      expect(find.text('Frau Meier ist heute gestürzt'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

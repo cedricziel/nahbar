@@ -13,6 +13,7 @@ import 'models.dart';
 import 'personnel_model.dart';
 import 'offline_queue.dart';
 import 'payer_model.dart';
+import 'privacy_model.dart';
 import 'telemetry.dart';
 import 'dashboard_model.dart';
 import 'employee_document_model.dart';
@@ -1976,6 +1977,37 @@ class ApiClient {
       },
     ),
   );
+
+  /// After how many months chat messages are deleted; null keeps them.
+  Future<int?> chatRetentionMonths() async =>
+      (await _request('/tenant'))['chatRetentionMonths'] as int?;
+
+  Future<void> setChatRetention(int? months) => _request(
+    '/tenant/retention/chat',
+    method: 'PUT',
+    data: {'months': months},
+  );
+
+  /// The messages of all rooms that hold [query]; [reason] is logged.
+  Future<ChatPrivacyHits> searchChatForPrivacy(
+    String query,
+    String reason,
+  ) async {
+    final row = await _request(
+      '/privacy/chat/search',
+      data: {'query': query, 'reason': reason},
+    );
+    return (
+      items: [
+        for (final hit in row['items'] as List)
+          ChatPrivacyHit.fromJson(hit as Json),
+      ],
+      total: row['total'] as int,
+    );
+  }
+
+  Future<void> deleteChatPrivacyHit(String id, String reason) =>
+      _request('/privacy/chat/messages/$id/delete', data: {'reason': reason});
 
   /// What a contract end on [endDate] would do, without saving it.
   Future<ContractEnd> contractEndPreview(
