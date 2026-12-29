@@ -418,6 +418,7 @@ class ChatStore extends ChangeNotifier {
         .._gone = false
         .._error = null
         .._loaded = false
+        .._answered = false
         .._firstUnreadId = null
         .._covered = false
         .._atEnd = false
@@ -658,6 +659,10 @@ class ChatConversation extends ChangeNotifier {
   bool get loaded => _loaded;
   var _loaded = false;
 
+  /// Whether a page has arrived since opening. [loaded] is also true when only
+  /// the history of an earlier opening is shown.
+  var _answered = false;
+
   /// Why nothing could be loaded, or null.
   Object? get error => _error;
   Object? _error;
@@ -737,7 +742,7 @@ class ChatConversation extends ChangeNotifier {
     if (_refreshing || _disposed) return;
     _refreshing = true;
     final changes = _changes;
-    final first = !_loaded;
+    final first = !_answered;
     try {
       final page = await _store.api.messages(
         key.roomId,
@@ -757,6 +762,7 @@ class ChatConversation extends ChangeNotifier {
       _error = null;
       _gone = false;
       _loaded = true;
+      _answered = true;
       _answeredAt = _store._now();
       _failing = false;
       notifyListeners();
@@ -828,6 +834,7 @@ class ChatConversation extends ChangeNotifier {
     _gone = false;
     _error = null;
     _loaded = false;
+    _answered = false;
     _atEnd = false;
     _readUpTo = null;
     notifyListeners();

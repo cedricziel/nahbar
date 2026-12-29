@@ -299,4 +299,24 @@ void main() {
     expect(store.unsent.single.reason, 'Deine Rolle reicht nicht.');
     store.dispose();
   });
+
+  testWidgets('a room reopened offline still learns where „Neu“ starts', (
+    tester,
+  ) async {
+    final store = build();
+    final room = store.open('r');
+    await tester.pump();
+    store.close(room);
+
+    api.fail = _offline;
+    store.open('r');
+    await tester.pump();
+    api
+      ..fail = null
+      ..firstUnreadId = 'a';
+    await tester.pump(chatPollInterval);
+
+    expect(room.firstUnreadId, 'a');
+    store.dispose();
+  });
 }

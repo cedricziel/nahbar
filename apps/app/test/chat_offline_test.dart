@@ -58,6 +58,8 @@ void main() {
 
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    // Closing a room asks for the list once more.
+    await tester.pump(const Duration(milliseconds: 1));
     appState.openDemo();
   }
 
