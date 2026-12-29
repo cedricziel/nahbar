@@ -175,6 +175,10 @@ befristungsentscheidungen.json  Entscheidungen über die Befristung einer Kraft.
 vereinbarungen.json  Abweichende Beträge für Zusatzleistungen, die mit dem Kunden vereinbart sind, mit Notiz.
 hinweise.json   Hinweise, die an die Anmeldungen der Person zugestellt wurden.
 protokoll.json  Audit-Einträge zur Person und zu ihren Datensätzen.
+chat.json       Eigene Chat-Nachrichten und Reaktionen und die Vermerke, die die
+                Person in einem Raum nennen. Nachrichten anderer fehlen. Eigene
+                Nachrichten können Angaben über Dritte enthalten, etwa über
+                Kundinnen und Kunden: vor der Herausgabe prüfen.
 dokumente/      Vertragsdokumente.
 foto/           Das Foto der Person, falls eines gespeichert ist.
 anhaenge/       Fotos und Sprachmemos der Einsätze, je Einsatz ein Ordner.
@@ -230,6 +234,9 @@ func (s *Server) exportPersonalData(kind erasure.Kind) http.HandlerFunc {
 			if err = s.q(r).QueryRow(r.Context(), `SELECT jsonb_pretty((`+sec.sql+`))`, c.TenantID, id).Scan(&doc); err == nil {
 				err = add(sec.file, doc)
 			}
+		}
+		if err == nil && kind == erasure.Employee {
+			err = s.exportChat(r, id, add)
 		}
 		if err == nil && kind == erasure.Client {
 			err = s.exportClientFiles(r, id, add)

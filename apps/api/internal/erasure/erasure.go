@@ -212,12 +212,12 @@ func Execute(ctx context.Context, db DB, tenantID string, p Plan, actor Actor, n
 		return nil, errors.New("erasure is blocked: " + p.Blockers[0])
 	}
 	if p.Mode == ModeDelete {
-		if err := deleteRecord(ctx, db, tenantID, p); err != nil {
+		if err := deleteRecord(ctx, db, tenantID, p, actor); err != nil {
 			return nil, err
 		}
 		return []string{ActionDelete}, audit(ctx, db, tenantID, actor, ActionDelete, p)
 	}
-	if err := archive(ctx, db, tenantID, p, now); err != nil {
+	if err := archive(ctx, db, tenantID, p, actor, now); err != nil {
 		return nil, err
 	}
 	if err := audit(ctx, db, tenantID, actor, ActionArchive, p); err != nil {
@@ -312,7 +312,7 @@ func scrubAbsenceAudit(p Plan) stmt {
 	return q(`SELECT scrub_client_absence_audit($1::uuid, $2)`, p.ID, ownActions)
 }
 
-func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
+func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan, actor Actor) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
 	}
@@ -320,7 +320,9 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err != nil {
 		return err
 	}
-	stmts := []stmt{deleteNotices(tenantID, p), q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID), q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID)}
+	stmts := []stmt{deleteNotices(tenantID, p)}
+	stmts = append(stmts, leaveChat(tenantID, p.ID, actor)...)
+	stmts = append(stmts, q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID), q(`DELETE FROM employees WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID))
 	if p.Kind == Client {
 		stmts = []stmt{
 			deleteNotices(tenantID, p),
@@ -334,6 +336,24 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	return run(ctx, db, append(stmts, rows.loginsErased(tenantID)...)...)
 }
 
+// leaveChat takes the logins of an employee out of what only a person who can
+// still read has a use for: the selections of chat rooms, with the note a room
+// keeps about that, and the read state. Messages stay under the pseudonym of
+// the login.
+func leaveChat(tenantID, employeeID string, actor Actor) []stmt {
+	const logins = `SELECT id FROM users WHERE tenant_id=$1 AND employee_id=$2`
+	return []stmt{
+		q(`WITH gone AS (
+				DELETE FROM chat_room_members WHERE tenant_id=$1 AND user_id IN (`+logins+`)
+				RETURNING room_id, user_id)
+			INSERT INTO chat_messages (tenant_id, room_id, author_id, event, event_user_ids)
+			SELECT $1, room_id, NULLIF($3,'')::uuid, 'members_removed', array_agg(user_id) FROM gone GROUP BY room_id`,
+			tenantID, employeeID, actor.UserID),
+		q(`DELETE FROM chat_read_states WHERE tenant_id=$1 AND user_id IN (`+logins+`)`, tenantID, employeeID),
+		q(`DELETE FROM chat_thread_read_states WHERE tenant_id=$1 AND user_id IN (`+logins+`)`, tenantID, employeeID),
+	}
+}
+
 // intakeFields are the columns of the Erstgespräch (health and referral data
 // included). Archiving and anonymising empty them and their history entries.
 var intakeFields = []string{"billing_email", "directions", "home_care_service", "home_care_service_name", "gp_name", "gp_phone",
@@ -343,7 +363,7 @@ var intakeFields = []string{"billing_email", "directions", "home_care_service", 
 func withIntake(fields ...string) []string { return append(fields, intakeFields...) }
 
 // archive removes what no retention duty covers.
-func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
+func archive(ctx context.Context, db DB, tenantID string, p Plan, actor Actor, now time.Time) error {
 	rows, err := touchedBy(ctx, db, tenantID, p)
 	if err != nil {
 		return err
@@ -374,7 +394,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 			rows.scrub(tenantID, "visit", "team_hint", "team_hint_by", "team_hint_at"),
 		}, append(rows.forget(tenantID, "invoice", "invoice_line", "client_absence", "client_photo", "client_care_slot"), rows.loginsErased(tenantID)...)...)...)
 	}
-	return run(ctx, db, append([]stmt{
+	return run(ctx, db, append(append(leaveChat(tenantID, p.ID, actor),
 		q(`UPDATE employees SET archived_at=$3, active=false, email='', phone='', qualifications='[]', contract_end=NULL
 		 WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID, now),
 		q(`UPDATE absences SET note='' WHERE tenant_id=$1 AND employee_id=$2`, tenantID, p.ID),
@@ -390,7 +410,7 @@ func archive(ctx context.Context, db DB, tenantID string, p Plan, now time.Time)
 		q(`SELECT erase_logins(NULL, $1::uuid)`, p.ID),
 		rows.scrub(tenantID, "employee", "email", "phone", "qualifications", "contract_end"),
 		rows.scrub(tenantID, "absence", "note"),
-	}, append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document", "employee_contract_decision"), rows.loginsErased(tenantID)...)...)...)
+	), append(rows.forget(tenantID, "employee_wage", "employee_personnel", "employee_document", "employee_contract_decision"), rows.loginsErased(tenantID)...)...)...)
 }
 
 func eraseCareRecords(ctx context.Context, db DB, tenantID string, p Plan, now time.Time) error {
