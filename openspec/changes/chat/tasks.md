@@ -19,7 +19,7 @@
 ## 4. App
 
 - [x] 4.1 Bausteine für Raumliste, Nachricht und Eingabe mit Beispielen im Komponentenkatalog; Verifikation: Abgleich von Inventar und Katalog in der CI besteht
-- [ ] 4.2 Büro-App: Seite „Chat“ mit Raumliste, Raum und Antworten sowie Dialog „Neuer Raum“ mit Personensuche; Verifikation: UI-Story „Raum mit ausgewählten Personen“, Widget-Test bei 320 px und 1280 px, hell und dunkel
+- [x] 4.2 Büro-App: Seite „Chat“ mit Raumliste, Raum und Antworten sowie Dialog „Neuer Raum“ mit Personensuche; Verifikation: UI-Story „Raum mit ausgewählten Personen“, Widget-Test bei 320 px und 1280 px, hell und dunkel
 - [ ] 4.3 Feld-App: vierter Reiter, Raumliste, Raum und Antworten; Verifikation: UI-Story „Erwähnung“
 - [ ] 4.4 Schreiben ohne Verbindung und Entfernen des Verlaufs beim Abmelden; Verifikation: Story-Tests zu „Chat ohne Verbindung“
 
