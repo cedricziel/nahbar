@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../app_state.dart';
 import '../buttons.dart';
+import '../chat_polling.dart';
 import '../models.dart';
 import '../sign_out.dart';
 import '../theme.dart';
@@ -38,7 +39,7 @@ class AdminShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final entries = navEntriesFor(appState.access);
+        final entries = shownNavEntries(appState);
         final index = _indexIn(entries);
         final mobile = constraints.maxWidth < 900;
         final compact = constraints.maxWidth < 1180;
@@ -48,8 +49,9 @@ class AdminShell extends StatelessWidget {
               ? Drawer(
                   width: 276,
                   backgroundColor: context.colors.sidebar,
-                  child: Builder(
-                    builder: (drawerContext) => SafeArea(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([?appState.chatStore]),
+                    builder: (drawerContext, _) => SafeArea(
                       child: _Sidebar(
                         compact: false,
                         entries: entries,
@@ -73,44 +75,51 @@ class AdminShell extends StatelessWidget {
               : null,
           body: AnimatedBuilder(
             animation: appState,
-            builder: (context, _) {
-              return Row(
-                children: [
-                  if (!mobile)
-                    _Sidebar(
-                      compact: compact,
-                      entries: entries,
-                      index: index,
-                      onSelect: (i) => context.go(entries[i].path),
-                      onField: () => _openField(context),
-                      onLogout: () => _logout(context),
-                    ),
-                  Expanded(
-                    child: Builder(
-                      builder: (innerContext) => Column(
-                        children: [
-                          _TopBar(
-                            section: entries[index].breadcrumb,
-                            compact: compact || mobile,
-                            onLogout: () => _logout(context),
-                            onMenu: mobile
-                                ? () => Scaffold.of(innerContext).openDrawer()
-                                : null,
-                          ),
-                          Expanded(
-                            child: PullToRefresh(
-                              enabled: mobile,
-                              onRefresh: appState.refresh,
-                              child: child,
+            builder: (context, _) => ChatPolling(
+              store: appState.chatStore,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([?appState.chatStore]),
+                builder: (context, _) => Row(
+                  children: [
+                    if (!mobile)
+                      _Sidebar(
+                        compact: compact,
+                        entries: entries,
+                        index: index,
+                        onSelect: (i) => context.go(entries[i].path),
+                        onField: () => _openField(context),
+                        onLogout: () => _logout(context),
+                      ),
+                    Expanded(
+                      child: Builder(
+                        builder: (innerContext) => Column(
+                          children: [
+                            _TopBar(
+                              section: entries[index].breadcrumb,
+                              compact: compact || mobile,
+                              onLogout: () => _logout(context),
+                              onMenu: mobile
+                                  ? () => Scaffold.of(innerContext).openDrawer()
+                                  : null,
                             ),
-                          ),
-                        ],
+                            Expanded(
+                              child: PullToRefresh(
+                                // The chat keeps itself up to date and scrolls
+                                // its history from the bottom.
+                                enabled:
+                                    mobile && !location.startsWith('/chat'),
+                                onRefresh: appState.refresh,
+                                child: child,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       },
@@ -163,6 +172,13 @@ const navEntries = <NavEntry>[
     'Übersicht',
     Icons.space_dashboard_outlined,
     'Alles im Blick – heute und diesen Monat',
+  ),
+  NavEntry(
+    '/chat',
+    'Chat',
+    Icons.forum_outlined,
+    'Absprachen der Mitarbeitenden',
+    badge: _chatMentions,
   ),
   NavEntry(
     '/clients',
@@ -296,11 +312,19 @@ const navEntries = <NavEntry>[
 ];
 
 int _openInvoices() => appState.openInvoices;
+int _chatMentions() => appState.chatStore?.mentions ?? 0;
 int _overdueInvoices() =>
     appState.invoices.where((i) => i.daysOverdue > 0).length;
 int _pendingAbsences() => appState.pendingAbsences;
 
 /// The entries [access] may open, in menu order.
+/// What the menu and the search offer in this session: the demo has no server
+/// and so no chat.
+List<NavEntry> shownNavEntries(AppState state) => [
+  for (final entry in navEntriesFor(state.access))
+    if (entry.path != '/chat' || state.chatStore != null) entry,
+];
+
 List<NavEntry> navEntriesFor(Access access) =>
     navEntries.where((e) => mayOpen(access, e.path)).toList();
 

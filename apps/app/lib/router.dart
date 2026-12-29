@@ -9,6 +9,7 @@ import 'screens/billing_run.dart';
 import 'screens/care_demand_plan.dart';
 import 'screens/budgets.dart';
 import 'screens/change_log.dart';
+import 'screens/chat.dart';
 import 'screens/client_home.dart';
 import 'screens/clients.dart';
 import 'screens/dashboard.dart';
@@ -112,6 +113,23 @@ String demoRoute(String demo, {String path = '', String query = ''}) {
   return adminPaths[index];
 }
 
+/// [path] if it names a chat page of this app, else null: where the login may
+/// send a person on to, and nothing else.
+String? chatTarget(String? path) {
+  if (path == null || Uri.tryParse(path)?.path != path) return null;
+  final chat = [
+    ChatPage.path,
+    '/field/chat',
+  ].any((root) => path == root || path.startsWith('$root/'));
+  return chat ? path : null;
+}
+
+/// Chat links are passed on to people who are not signed in yet.
+String? _loginFirst(String path) =>
+    appState.connected || chatTarget(path) == null
+    ? null
+    : Uri(path: '/login', queryParameters: {'weiter': path}).toString();
+
 final appRouter = createRouter(initialRoute());
 
 /// The app's routes. Every navigation passes [redirectFor], so a deep link to
@@ -119,7 +137,9 @@ final appRouter = createRouter(initialRoute());
 GoRouter createRouter(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
   observers: telemetryNavigatorObservers(),
-  redirect: (_, state) => redirectFor(appState.access, state.uri.path),
+  redirect: (_, state) =>
+      _loginFirst(state.uri.path) ??
+      redirectFor(appState.access, state.uri.path),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
@@ -166,6 +186,23 @@ GoRouter createRouter(String initialLocation) => GoRouter(
           AdminShell(location: state.uri.path, child: child),
       routes: [
         GoRoute(path: '/dashboard', builder: (_, _) => const DashboardPage()),
+        // One page key for the three, so that moving between them keeps the
+        // list and the open room and does not animate.
+        for (final path in [
+          ChatPage.path,
+          '${ChatPage.path}/:room',
+          '${ChatPage.path}/:room/:message',
+        ])
+          GoRoute(
+            path: path,
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: const ValueKey(ChatPage.path),
+              child: ChatPage(
+                roomId: state.pathParameters['room'],
+                messageId: state.pathParameters['message'],
+              ),
+            ),
+          ),
         GoRoute(
           path: '/termine',
           builder: (_, state) => TerminePage(

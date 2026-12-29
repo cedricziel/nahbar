@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const officeMenu = [
   'Übersicht',
+  'Chat',
   'Kunden',
   'Budgetsteuerung',
   'Kassen & Kostenträger',
@@ -33,6 +34,7 @@ const officeMenu = [
 
 const teamleadMenu = [
   'Übersicht',
+  'Chat',
   'Kunden',
   'Budgetsteuerung',
   'Kassen & Kostenträger',
@@ -49,6 +51,10 @@ const teamleadMenu = [
   'Assistent',
   'Einstellungen',
 ];
+
+/// The shell under test runs the demo, which has no chat.
+Iterable<String> inDemo(List<String> menu) =>
+    menu.where((label) => label != 'Chat');
 
 void play(Access access) =>
     appState.openDemo(name: 'Test Person', demoRole: 'Test', access: access);
@@ -82,7 +88,8 @@ void main() {
       ('buero', officeMenu),
       ('pdl', officeMenu),
       ('teamleitung', teamleadMenu),
-      ('betreuungskraft', const <String>[]),
+      // Carers live in the field app; chat is the one desk page they may open.
+      ('betreuungskraft', const ['Chat']),
       ('kunde', const <String>[]),
     ]) {
       test('$role sees ${menu.length} entries', () {
@@ -142,7 +149,7 @@ void main() {
     ) async {
       playRole('teamleitung');
       await showShell(tester, 1400);
-      for (final label in teamleadMenu) {
+      for (final label in inDemo(teamleadMenu)) {
         expect(find.text(label), findsWidgets, reason: label);
       }
       expect(find.text('Rechnungen'), findsNothing);
@@ -154,7 +161,7 @@ void main() {
     ) async {
       playRole('teamleitung');
       await showShell(tester, 1000);
-      for (final label in teamleadMenu) {
+      for (final label in inDemo(teamleadMenu)) {
         expect(find.byTooltip(label), findsOne, reason: label);
       }
       expect(find.byTooltip('Rechnungen'), findsNothing);
@@ -167,7 +174,7 @@ void main() {
       await showShell(tester, 360);
       await tester.tap(find.byTooltip('Navigation'));
       await tester.pumpAndSettle();
-      for (final label in officeMenu) {
+      for (final label in inDemo(officeMenu)) {
         expect(find.text(label), findsWidgets, reason: label);
       }
     });

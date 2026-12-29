@@ -107,6 +107,20 @@ void main() {
     expect(homeFor(access), '/login');
   });
 
+  test('chat does not become the home of a role with a desk page', () {
+    Access custom(List<String> permissions) => Access.fromJson({
+      'kind': 'personal',
+      'permissions': permissions,
+      'modules': allModules.toList(),
+    });
+
+    expect(
+      homeFor(custom(['chat.nutzen', 'rechnungen.lesen:alle'])),
+      '/invoices',
+    );
+    expect(homeFor(custom(['chat.nutzen'])), '/chat');
+  });
+
   test('management roles can bill and only Admin can manage modules', () {
     final admin = Access.systemRole('buero');
     final executive = Access.systemRole('geschaeftsfuehrung');

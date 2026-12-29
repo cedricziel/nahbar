@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../api_client.dart';
 import '../app_state.dart';
+import '../router.dart' show chatTarget;
 import '../buttons.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -43,7 +44,12 @@ class _LoginPageState extends State<LoginPage> {
     final connected = await login;
     if (!mounted) return;
     setState(() {});
-    if (connected) _openHome();
+    if (!connected) return;
+    // The router checks the rights for a link as for any other way in.
+    final next = chatTarget(
+      GoRouterState.of(context).uri.queryParameters['weiter'],
+    );
+    next == null ? _openHome() : context.go(next);
   }
 
   void _enterDemo({

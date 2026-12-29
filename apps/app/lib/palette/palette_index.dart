@@ -45,7 +45,7 @@ class PaletteIndex {
       );
     }
 
-    for (final page in navEntriesFor(access)) {
+    for (final page in shownNavEntries(state)) {
       final item = PaletteItem.page(
         title: page.label,
         detail: page.subtitle,
