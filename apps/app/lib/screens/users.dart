@@ -135,6 +135,24 @@ class _UsersCardState extends State<UsersCard> {
     await _run(() => _app.setUserBlocked(user.id, blocked: user.active));
   }
 
+  /// A blocked staff login without an employee record has no erasure of its
+  /// own, so data protection replaces its name here.
+  bool _mayAnonymise(UserAccount user) =>
+      !user.active &&
+      user.employeeId == null &&
+      user.clientId == null &&
+      !user.email.endsWith('@invalid') &&
+      _app.can('datenschutz.verwalten');
+
+  Future<void> _anonymise(UserAccount user) async {
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (_) => _AnonymiseDialog(name: user.name),
+    );
+    if (typed == null) return;
+    await _run(() => _app.anonymiseLogin(user.id, typed));
+  }
+
   Future<void> _changeRoles(UserAccount user) async {
     final choices = _grantable(await _choices);
     if (!mounted) return;
@@ -181,6 +199,9 @@ class _UsersCardState extends State<UsersCard> {
                     onResend: () => _resend(user),
                     onToggleBlocked: () => _toggleBlocked(user),
                     onChangeRoles: () => _changeRoles(user),
+                    onAnonymise: _mayAnonymise(user)
+                        ? () => _anonymise(user)
+                        : null,
                   ),
               ],
             ),
@@ -198,10 +219,14 @@ class _UserRow extends StatelessWidget {
     required this.onResend,
     required this.onToggleBlocked,
     required this.onChangeRoles,
+    required this.onAnonymise,
   });
 
   final UserAccount user;
   final VoidCallback onReset, onResend, onToggleBlocked, onChangeRoles;
+
+  /// Null where the login is not one to anonymise.
+  final VoidCallback? onAnonymise;
 
   String get _status => switch (user) {
     UserAccount(active: false) => 'Gesperrt',
@@ -246,28 +271,35 @@ class _UserRow extends StatelessWidget {
               ],
             ),
           ),
-          if (user.manageable)
+          if (user.manageable || onAnonymise != null)
             PopupMenuButton<VoidCallback>(
               tooltip: 'Aktionen für ${user.name}',
               onSelected: (action) => action(),
               itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: onChangeRoles,
-                  child: const Text('Rollen ändern'),
-                ),
-                if (user.active)
+                if (user.manageable) ...[
                   PopupMenuItem(
-                    value: user.hasPassword ? onReset : onResend,
-                    child: Text(
-                      user.hasPassword
-                          ? 'Passwort zurücksetzen'
-                          : 'Einladung erneut senden',
-                    ),
+                    value: onChangeRoles,
+                    child: const Text('Rollen ändern'),
                   ),
-                PopupMenuItem(
-                  value: onToggleBlocked,
-                  child: Text(user.active ? 'Sperren' : 'Entsperren'),
-                ),
+                  if (user.active)
+                    PopupMenuItem(
+                      value: user.hasPassword ? onReset : onResend,
+                      child: Text(
+                        user.hasPassword
+                            ? 'Passwort zurücksetzen'
+                            : 'Einladung erneut senden',
+                      ),
+                    ),
+                  PopupMenuItem(
+                    value: onToggleBlocked,
+                    child: Text(user.active ? 'Sperren' : 'Entsperren'),
+                  ),
+                ],
+                if (onAnonymise != null)
+                  PopupMenuItem(
+                    value: onAnonymise,
+                    child: const Text('Anonymisieren'),
+                  ),
               ],
             ),
         ],
@@ -647,3 +679,66 @@ String? _deliveryLabel(String status) => switch (status) {
   'missing' => 'Nicht hinterlegt',
   _ => null,
 };
+
+/// Returns the typed name once it matches the login's.
+class _AnonymiseDialog extends StatefulWidget {
+  const _AnonymiseDialog({required this.name});
+  final String name;
+
+  @override
+  State<_AnonymiseDialog> createState() => _AnonymiseDialogState();
+}
+
+class _AnonymiseDialogState extends State<_AnonymiseDialog> {
+  final _confirm = TextEditingController();
+
+  @override
+  void dispose() {
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches =
+        _confirm.text.trim().split(RegExp(r'\s+')).join(' ') == widget.name;
+    return AlertDialog(
+      title: const Text('Zugang anonymisieren'),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Name und E-Mail-Adresse werden durch ein Pseudonym ersetzt, '
+              'Nachrichten im Chat bleiben. Das lässt sich nicht rückgängig '
+              'machen. Gib zur Bestätigung den Namen ein: ${widget.name}',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('anonymise-confirm'),
+              controller: _confirm,
+              autocorrect: false,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        AppButton.tertiary(
+          onPressed: () => Navigator.pop(context),
+          label: 'Abbrechen',
+        ),
+        AppButton.primary(
+          onPressed: matches
+              ? () => Navigator.pop(context, _confirm.text)
+              : null,
+          label: 'Anonymisieren',
+          tone: ButtonTone.destructive,
+        ),
+      ],
+    );
+  }
+}

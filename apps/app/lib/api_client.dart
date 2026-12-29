@@ -2009,6 +2009,13 @@ class ApiClient {
   Future<void> deleteChatPrivacyHit(String id, String reason) =>
       _request('/privacy/chat/messages/$id/delete', data: {'reason': reason});
 
+  /// Replaces a blocked login's name and address with a pseudonym.
+  Future<void> anonymiseLogin(String id, String confirmName) => _request(
+    '/users/$id/anonymize',
+    data: {'confirmName': confirmName},
+    emptyOk: true,
+  );
+
   /// What a contract end on [endDate] would do, without saving it.
   Future<ContractEnd> contractEndPreview(
     String clientId,

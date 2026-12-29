@@ -437,6 +437,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('anonymises a blocked staff login without employee', (
+    tester,
+  ) async {
+    final state = FakeApi((RequestOptions request) {
+      if (request.method != 'GET') {
+        bodies.add('${request.method} ${request.path} ${request.data}');
+      }
+      return switch ('${request.method} ${request.uri.path}') {
+        'GET /api/v1/users' => {
+          'items': [
+            {..._user('u7', 'Aylin Alt', active: false), 'employeeId': null},
+          ],
+        },
+        'GET /api/v1/roles' => {'items': _roles},
+        'POST /api/v1/users/u7/anonymize' => <String, dynamic>{},
+        _ => throw StateError('unexpected ${request.method} ${request.path}'),
+      };
+    }).state();
+    await pump(tester, state, width: 320);
+
+    await openMenu(tester, 'Aylin Alt', 'Anonymisieren');
+    final confirm = find.widgetWithText(FilledButton, 'Anonymisieren');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('anonymise-confirm')),
+      'Aylin Alt',
+    );
+    await tester.pump();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(bodies, ['POST /users/u7/anonymize {confirmName: Aylin Alt}']);
+    expect(tester.takeException(), isNull);
+  });
+
   test('a link points at the set-password page of the app', () {
     final link = PasswordLink.fromJson(_link);
     expect(

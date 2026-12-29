@@ -212,6 +212,8 @@ void main() {
     expect(find.text('Otto Alt'), findsOneWidget);
     await tester.tap(find.byTooltip('Datenauskunft (ZIP)'));
     await settle(tester);
+    await tester.tap(find.text('Herunterladen'));
+    await settle(tester);
     expect(saved.single.name, 'auskunft.zip');
     expect(tester.takeException(), isNull);
   });
@@ -510,4 +512,70 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('erasing a client offers to search the chat for the name', (
+    tester,
+  ) async {
+    final state = _live({'GET /clients/c1/erasure': (_) => _plan()});
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    String? searched;
+    await pump(
+      tester,
+      ErasureDialog(
+        kind: PersonKind.client,
+        id: 'c1',
+        state: state,
+        onSearchChat: (name) => searched = name,
+      ),
+    );
+    await tester.ensureVisible(find.text('Chat durchsuchen'));
+    await tester.tap(find.text('Chat durchsuchen'));
+    await settle(tester);
+    expect(searched, 'Becker');
+  });
+
+  testWidgets('an export warns of third party data or offers the search', (
+    tester,
+  ) async {
+    final state = _live({});
+    addTearDown(state.dispose);
+    await tester.runAsync(() => state.connect('office@matthias.de', 'x'));
+    String? searched;
+    await pump(
+      tester,
+      Builder(
+        builder: (context) => Column(
+          children: [
+            for (final kind in PersonKind.values)
+              TextButton(
+                onPressed: () => exportPersonalData(
+                  context,
+                  kind: kind,
+                  id: 'x',
+                  name: 'Anna Becker',
+                  state: state,
+                  onSearchChat: (name) => searched = name,
+                ),
+                child: Text(kind.name),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('employee'));
+    await settle(tester);
+    expect(find.textContaining('Angaben über Dritte'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(_requests.where((r) => r.path.endsWith('/export')), isEmpty);
+
+    await tester.tap(find.text('client'));
+    await settle(tester);
+    await tester.tap(find.text('Chat durchsuchen'));
+    await settle(tester);
+    expect(searched, 'Becker');
+    expect(tester.takeException(), isNull);
+  });
 }
