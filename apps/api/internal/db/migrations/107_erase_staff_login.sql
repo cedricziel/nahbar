@@ -39,9 +39,7 @@ AS $$
 DECLARE
     v_tenant UUID := nullif(current_setting('app.tenant_id', true), '')::uuid;
 BEGIN
-    IF v_tenant IS NULL THEN
-        RAISE EXCEPTION 'forget_device_names needs a tenant context' USING ERRCODE = '42501';
-    END IF;
+    PERFORM assert_current_tenant(v_tenant);
     PERFORM assert_history_erasable(v_tenant, 'user', p_users);
     UPDATE user_devices SET name = '' WHERE tenant_id = v_tenant AND user_id = ANY (p_users) AND name <> '';
     -- After the update, so that the entry it wrote is covered.
