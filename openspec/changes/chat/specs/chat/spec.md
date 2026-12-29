@@ -97,7 +97,12 @@ Das System SHALL Zugängen mit der Berechtigung, Räume zu verwalten, erlauben, 
 
 ### Requirement: Nachrichten schreiben
 
-Das System SHALL Mitgliedern erlauben, Textnachrichten zu schreiben, auf eine Nachricht zu antworten, mit Emojis zu reagieren und Mitglieder des Raums zu erwähnen. Antworten MUST bei ihrer Ausgangsnachricht stehen und nicht im Verlauf des Raums. Das System MUST NOT Nachrichten wegen ihres Inhalts ablehnen oder davor warnen.
+Das System SHALL Mitgliedern erlauben, Textnachrichten zu schreiben, auf eine Nachricht zu antworten, mit Emojis zu reagieren und Mitglieder des Raums zu erwähnen. Antworten MUST bei ihrer Ausgangsnachricht stehen und nicht im Verlauf des Raums. Das System MUST NOT Nachrichten wegen ihres Inhalts ablehnen oder davor warnen. Ein Text MUST höchstens 4000 Zeichen lang sein und darf nur das Nullzeichen nicht enthalten. Jede Nachricht MUST eine Kennung tragen, die das sendende Gerät wählt und die unter allen Einträgen eines Raums, Vermerken eingeschlossen, nur einmal vorkommt. Erneutes Senden mit derselben Kennung MUST dieselbe Nachricht bestätigen, ohne eine zweite anzulegen, auch wenn der Raum inzwischen archiviert ist. Eine Kennung, die für jemand anderen oder an anderer Stelle vergeben ist, MUST abgelehnt werden, ohne etwas darüber zu verraten. Die Antwort auf das Senden MUST nur Kennung und Zeitpunkt enthalten.
+
+#### Scenario: Antwort auf das Senden geht verloren
+
+- **WHEN** die App Petras Nachricht mit derselben Kennung ein zweites Mal sendet
+- **THEN** steht die Nachricht einmal im Raum, und das System bestätigt sie erneut
 
 #### Scenario: Antwort auf eine Nachricht
 

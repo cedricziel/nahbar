@@ -37,6 +37,8 @@ var userMessages = map[string]userMessage{
 	"could not update chat room":                                            {"", "Der Raum konnte nicht gespeichert werden."},
 	"could not take over chat room":                                         {"", "Der Raum konnte nicht übernommen werden."},
 	"could not archive chat room":                                           {"", "Der Raum konnte nicht archiviert werden."},
+	"could not load chat messages":                                          {"", "Die Nachrichten konnten nicht geladen werden."},
+	"could not send the chat message":                                       {"", "Die Nachricht konnte nicht gesendet werden."},
 	"could not mute chat room":                                              {"", "Die Stummschaltung konnte nicht gespeichert werden."},
 	"role not found":                                                        {"", "Diese Rolle gibt es nicht."},
 	"system roles cannot be changed":                                        {"system_role", "Systemrollen lassen sich nicht ändern oder löschen."},
