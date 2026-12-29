@@ -91,8 +91,8 @@ func budgetAccruals(ctx context.Context, q Querier) ([]budget.Accrual, error) {
 }
 
 // budgetInputs loads the account inputs of the given clients, or of all
-// clients when clientIDs is nil, with the visits on issued or paid payer invoices.
-func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []string) (map[string]*budget.Input, error) {
+// clients when clientIDs is nil, as of day, with the visits on issued or paid payer invoices.
+func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []string, day time.Time) (map[string]*budget.Input, error) {
 	schedules, err := budgetSchedules(ctx, q, tenantID)
 	if err != nil {
 		return nil, err
@@ -102,8 +102,9 @@ func budgetInputs(ctx context.Context, q Querier, tenantID string, clientIDs []s
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `
-		SELECT id::text, start_date, end_date, care_level, care_level_since, budget_cents, verhinderung_budget_cents
-		FROM clients WHERE tenant_id=$1 AND ($2::text[] IS NULL OR id::text = ANY($2))`, tenantID, clientIDs)
+		SELECT c.id::text, c.start_date, c.end_date, COALESCE(l.care_level, 0), l.valid_from, c.budget_cents, c.verhinderung_budget_cents
+		FROM clients c LEFT JOIN LATERAL client_care_level_on(c.id, $3) l ON true
+		WHERE c.tenant_id=$1 AND ($2::text[] IS NULL OR c.id::text = ANY($2))`, tenantID, clientIDs, day)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +248,7 @@ func apportion(total int, weights []float64) []int {
 // budgetCoverage returns the total of a draft payer invoice and how much of
 // it the client's account covers in the invoice's service months.
 func budgetCoverage(ctx context.Context, q Querier, tenantID, clientID, invoiceID string) (covered, total int, err error) {
-	inputs, err := budgetInputs(ctx, q, tenantID, []string{clientID})
+	inputs, err := budgetInputs(ctx, q, tenantID, []string{clientID}, budgetToday())
 	if err != nil || inputs[clientID] == nil {
 		return 0, 0, err
 	}
@@ -334,7 +335,7 @@ func (s *Server) getBudgetAccount(w http.ResponseWriter, r *http.Request) {
 
 // writeBudgetAccount answers with the client's account and adjustments of year.
 func (s *Server) writeBudgetAccount(w http.ResponseWriter, r *http.Request, clientID string, year, status int) {
-	inputs, err := budgetInputs(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, []string{clientID})
+	inputs, err := budgetInputs(r.Context(), s.q(r), claimsFrom(r.Context()).TenantID, []string{clientID}, budgetDay(s.now(r)))
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load budget account")
 		return
@@ -494,7 +495,7 @@ func (u *unbilledUse) byMonth() map[budget.YM]int {
 // clientBudgets computes the current account of the given clients, or of all
 // clients of the tenant when clientIDs is nil.
 func clientBudgets(ctx context.Context, q Querier, tenantID string, clientIDs []string, today time.Time, withForecast bool) (map[string]ClientBudget, error) {
-	inputs, err := budgetInputs(ctx, q, tenantID, clientIDs)
+	inputs, err := budgetInputs(ctx, q, tenantID, clientIDs, today)
 	if err != nil {
 		return nil, err
 	}

@@ -65,7 +65,7 @@ func (s *Server) signedProofsPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := make([]pdf.Part, len(proofs))
 	for i, p := range proofs {
-		insured, _, err := e.clientInsured(p.ClientID)
+		insured, _, err := e.clientInsured(p.ClientID, lastOfMonth(month))
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "could not load service proofs")
 			return

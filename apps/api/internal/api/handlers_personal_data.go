@@ -77,7 +77,7 @@ func auditJSON(col string, related ...string) string {
 	}
 	if col == "client_id" {
 		// A lifted absence or deleted agreement is gone from its table; its entries still name the client.
-		about += ` OR (a.entity IN ('client_absence', 'client_addon_price') AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
+		about += ` OR (a.entity IN ('client_absence', 'client_addon_price', 'client_care_level') AND COALESCE(a.after, a.before) ->> 'clientId' = $2::text)`
 	}
 	return `SELECT COALESCE(jsonb_agg(CASE WHEN ` + about + ` THEN to_jsonb(a) ELSE to_jsonb(a) - 'before' - 'after' END
 			ORDER BY a.created_at, a.id), '[]')
@@ -91,6 +91,8 @@ var exportSections = map[erasure.Kind][]exportSection{
 		{"stammdaten.json", `SELECT to_jsonb(c) || jsonb_build_object('payer_name', p.name)
 			FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
 			WHERE c.tenant_id=$1 AND c.id=$2`},
+		{"pflegegrade.json", `SELECT COALESCE(jsonb_agg(to_jsonb(l) - 'tenant_id' ORDER BY l.valid_from NULLS FIRST), '[]')
+			FROM client_care_levels l WHERE l.tenant_id=$1 AND l.client_id=$2`},
 		{"betreuungsbedarf.json", `SELECT COALESCE(jsonb_agg((to_jsonb(s) - 'tenant_id') || jsonb_build_object(
 				'care_service_type_name', st.name, 'employee_name', e.first_name || ' ' || e.last_name)
 			ORDER BY s.position), '[]')
@@ -129,7 +131,7 @@ var exportSections = map[erasure.Kind][]exportSection{
 			LEFT JOIN service_types st ON st.tenant_id=p.tenant_id AND st.id=p.service_type_id
 			WHERE p.tenant_id=$1 AND p.client_id=$2`},
 		{"hinweise.json", noticesJSON("client_id")},
-		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences", "client_addon_prices")},
+		{"protokoll.json", auditJSON("client_id", "visits", "assignments", "invoices", "client_absences", "client_addon_prices", "client_care_levels")},
 	},
 	// Visits leave out notes, signatures and files: they are the clients'
 	// health data (Art. 15 (4) DSGVO).

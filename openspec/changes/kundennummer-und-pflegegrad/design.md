@@ -10,6 +10,8 @@ Bestehende Kunden bekommen ihre Nummer in der Migration, in der Reihenfolge ihre
 
 Ein Eintrag besteht aus Pflegegrad und erstem Tag. Er gilt bis zum Tag vor dem nächsten Eintrag. Der heutige Pflegegrad und „Pflegegrad seit“ ergeben sich aus dem Verlauf. Kunden ohne bekanntes Datum behalten einen Eintrag ohne Beginn.
 
+Budget, Liste und Akte lesen den Pflegegrad nach Datum, damit ein künftiger Eintrag ohne Zutun an seinem ersten Tag gilt. Rechnung und Leistungsnachweis nennen den Pflegegrad am Ende ihres Zeitraums. Beginnt der Verlauf später, nennen sie den heutigen. Schickt eine Schnittstelle Pflegegrad und Beginn mit den Stammdaten, wird ein anderer Pflegegrad mit späterem Beginn ein neuer Eintrag; alles andere berichtigt den heutigen.
+
 ## Datenschutz
 
 - Die Kundennummer ist ein Pseudonym der Person. Beim Archivieren bleibt sie, weil Belege und Rückfragen sie brauchen. Bei der Anonymisierung wird sie samt Verlauf entfernt.

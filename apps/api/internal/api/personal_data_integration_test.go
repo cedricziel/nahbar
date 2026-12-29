@@ -79,7 +79,7 @@ func TestClientExportContainsEverythingButSecrets(t *testing.T) {
 		t.Fatalf("export: status %d: %s", status, body)
 	}
 	files := unzip(t, body)
-	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "betreuungsbedarf.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
+	for _, want := range []string{"LIESMICH.txt", "stammdaten.json", "pflegegrade.json", "betreuungsbedarf.json", "einsaetze.json", "rechnungen.json", "leistungsnachweise.json", "zugaenge.json", "protokoll.json"} {
 		if files[want] == nil {
 			t.Errorf("export lacks %s; has %v", want, keys(files))
 		}

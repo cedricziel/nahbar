@@ -34,7 +34,8 @@ func TestPayerInvoiceNeedsAndNamesTheInsuredPerson(t *testing.T) {
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
 	office := fx.Tokens["office"]
-	e.exec(t, `UPDATE clients SET insurance_number='', care_level=3 WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET insurance_number='' WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE client_care_levels SET care_level=3 WHERE client_id=$1`, fx.ClientID)
 	e.addVisit(t, fx, fx.ClientID, "completed", march, 60)
 	id := e.expect(t, 201, "POST", "/api/v1/invoices/generate", office, generateMarch(fx.ClientID))["id"].(string)
 

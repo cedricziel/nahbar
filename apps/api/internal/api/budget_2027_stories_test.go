@@ -156,7 +156,8 @@ func TestVerhinderungspflegeIsCappedByCareLevelFrom2027(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	yearly := func(level, year int) any {
-		e.exec(t, `UPDATE clients SET start_date='2026-01-01', care_level=$2, verhinderung_budget_cents=NULL WHERE id=$1`, fx.ClientID, level)
+		e.exec(t, `UPDATE client_care_levels SET care_level=$2 WHERE client_id=$1`, fx.ClientID, level)
+		e.exec(t, `UPDATE clients SET start_date='2026-01-01', verhinderung_budget_cents=NULL WHERE id=$1`, fx.ClientID)
 		return e.budgetAccount(t, fx, fx.ClientID, year)["verhinderung"].(map[string]any)["yearlyCents"]
 	}
 	for level, want := range map[int]float64{1: 0, 2: 110000, 3: 165000, 4: 237500, 5: 300000} {
@@ -173,7 +174,8 @@ func TestVerhinderungspflegeIsCappedByCareLevelFrom2027(t *testing.T) {
 func TestOwnAmountsKeepApplyingFrom2027(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
-	e.exec(t, `UPDATE clients SET start_date='2027-01-01', care_level=3, budget_cents=NULL, verhinderung_budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE client_care_levels SET care_level=3 WHERE client_id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET start_date='2027-01-01', budget_cents=NULL, verhinderung_budget_cents=NULL WHERE id=$1`, fx.ClientID)
 	for kind, cents := range map[string]int{"entlastung": 14000, "verhinderung": 200000} {
 		from := map[string]string{"entlastung": "2026-01-01", "verhinderung": "2027-01-01"}[kind]
 		e.expect(t, 201, "POST", "/api/v1/budget-rates", fx.Tokens["office"], map[string]any{"kind": kind, "validFrom": from, "amountCents": cents})

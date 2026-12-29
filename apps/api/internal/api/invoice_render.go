@@ -55,7 +55,7 @@ func (e actionEnv) renderInvoice(inv Invoice) ([]byte, error) {
 // renderProof renders the Leistungsnachweis for the visits an invoice bills
 // from the current data.
 func (e actionEnv) renderProof(inv Invoice) ([]byte, error) {
-	insured, _, err := e.clientInsured(inv.ClientID)
+	insured, _, err := e.clientInsured(inv.ClientID, inv.PeriodEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func (e actionEnv) insuredPerson(inv Invoice) (*pdf.Insured, error) {
 	if private, err := e.billedPrivately(inv); err != nil || private {
 		return nil, err
 	}
-	p, _, err := e.clientInsured(inv.ClientID)
+	p, _, err := e.clientInsured(inv.ClientID, inv.PeriodEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -180,17 +180,20 @@ func (e actionEnv) insuredPerson(inv Invoice) (*pdf.Insured, error) {
 }
 
 // clientInsured loads the client as insured person, with the name of the
-// payer on file (empty for self-payers).
-func (e actionEnv) clientInsured(clientID string) (pdf.Insured, string, error) {
+// payer on file (empty for self-payers) and the care level of day, or today's
+// when the history starts later.
+func (e actionEnv) clientInsured(clientID, day string) (pdf.Insured, string, error) {
 	var (
 		p     pdf.Insured
 		born  time.Time
 		payer string
 	)
 	err := e.Q.QueryRow(e.Ctx, `
-		SELECT c.first_name || ' ' || c.last_name, c.birth_date, c.insurance_number, c.care_level, COALESCE(p.name,'')
+		SELECT c.first_name || ' ' || c.last_name, c.birth_date, c.insurance_number,
+		       COALESCE((SELECT l.care_level FROM client_care_level_on(c.id, nullif($3, '')::date) l),
+		                (SELECT l.care_level FROM client_care_level_on(c.id, CURRENT_DATE) l), 0), COALESCE(p.name,'')
 		FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-		WHERE c.tenant_id=$1 AND c.id=$2`, e.Claims.TenantID, clientID).
+		WHERE c.tenant_id=$1 AND c.id=$2`, e.Claims.TenantID, clientID, day).
 		Scan(&p.Name, &born, &p.InsuranceNumber, &p.CareLevel, &payer)
 	p.BirthDate = deDay(born)
 	return p, payer, err

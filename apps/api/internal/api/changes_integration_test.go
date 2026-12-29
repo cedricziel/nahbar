@@ -83,8 +83,13 @@ func TestChangeFeedHidesToolArgumentsAndResults(t *testing.T) {
 		len(top["before"].(map[string]any)) != 1 || top["after"] != nil {
 		t.Fatalf("tool event exposes more than the tool name: %v", top)
 	}
-	if len(top["changes"].([]any)) != 1 {
-		t.Fatalf("the created client is missing under its event: %v", top)
+	var changed []string
+	for _, change := range top["changes"].([]any) {
+		changed = append(changed, change.(map[string]any)["entity"].(string))
+	}
+	slices.Sort(changed)
+	if !slices.Equal(changed, []string{"client", "client_care_level"}) {
+		t.Fatalf("the created client or its care level is missing under its event: %v", top)
 	}
 }
 

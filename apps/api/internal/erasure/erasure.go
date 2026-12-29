@@ -434,6 +434,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			// The amount and period stay for the invoices; the note may name a household.
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			q(`DELETE FROM client_care_levels WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, care_level_since=NULL, street='', zip='', city='',
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', client_number='', contacts='[]',
@@ -442,7 +443,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
 			        advance_directive='unknown', advance_directive_place=''
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
-		}, append(rows.forget(tenantID, "client_document"),
+		}, append(rows.forget(tenantID, "client_document", "client_care_level"),
 			rows.scrub(tenantID, "client_addon_price", "note"),
 			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level", "care_level_since",
 				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "identifier", "client_number", "contacts", "insurance_number")...))...)...)
