@@ -93,6 +93,13 @@ String firstNameOf(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 
+/// Whether [typed] confirms an irreversible action on the person [name].
+bool confirmsName(String typed, String name) =>
+    _singleSpaced(typed) == _singleSpaced(name);
+
+String _singleSpaced(String text) =>
+    text.trim().split(RegExp(r'\s+')).join(' ');
+
 /// The ISO week number of the week that contains [day].
 int isoWeekNumber(DateTime day) {
   final thursday = DateTime(day.year, day.month, day.day + 4 - day.weekday);

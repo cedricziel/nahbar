@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nahbar/models.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/app_state.dart';
@@ -435,6 +436,72 @@ void main() {
     expect(find.text('SMS · Nicht hinterlegt'), findsOneWidget);
     expect(find.byKey(const Key('password-link')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('anonymises a blocked staff login without employee', (
+    tester,
+  ) async {
+    final state = FakeApi((RequestOptions request) {
+      if (request.method != 'GET') {
+        bodies.add('${request.method} ${request.path} ${request.data}');
+      }
+      return switch ('${request.method} ${request.uri.path}') {
+        'GET /api/v1/users' => {
+          'items': [
+            {..._user('u7', 'Aylin Alt', active: false), 'employeeId': null},
+          ],
+        },
+        'GET /api/v1/roles' => {'items': _roles},
+        'POST /api/v1/users/u7/anonymize' => <String, dynamic>{},
+        _ => throw StateError('unexpected ${request.method} ${request.path}'),
+      };
+    }).state();
+    await pump(tester, state, width: 320);
+
+    await openMenu(tester, 'Aylin Alt', 'Anonymisieren');
+    expect(find.textContaining('ausgeschriebene Namen'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, 'Anonymisieren');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('anonymise-confirm')),
+      'Aylin Alt',
+    );
+    await tester.pump();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(bodies, ['POST /users/u7/anonymize {confirmName: Aylin Alt}']);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Anonymising takes no less than unblocking.
+  testWidgets('a login one may not manage cannot be anonymised', (
+    tester,
+  ) async {
+    final state = FakeApi((RequestOptions request) {
+      return switch ('${request.method} ${request.uri.path}') {
+        'GET /api/v1/users' => {
+          'items': [
+            {
+              ..._user('u7', 'Aylin Alt', active: false, manageable: false),
+              'employeeId': null,
+            },
+          ],
+        },
+        'GET /api/v1/roles' => {'items': _roles},
+        _ => throw StateError('unexpected ${request.method} ${request.path}'),
+      };
+    }).state();
+    await pump(tester, state, width: 320);
+
+    expect(find.text('Aylin Alt'), findsOneWidget);
+    expect(find.byTooltip('Aktionen für Aylin Alt'), findsNothing);
+  });
+
+  test('a name is confirmed whatever its spacing', () {
+    expect(confirmsName(' Anna  Becker ', 'Anna Becker'), isTrue);
+    expect(confirmsName('Anna Becker', 'Anna  Becker '), isTrue);
+    expect(confirmsName('Anna', 'Anna Becker'), isFalse);
   });
 
   test('a link points at the set-password page of the app', () {

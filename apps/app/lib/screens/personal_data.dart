@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
@@ -6,6 +7,79 @@ import '../buttons.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+
+/// Opens the privacy search of the chat for [term]. The term travels beside
+/// the route, so a name stays out of the address bar.
+void _openChatSearch(
+  BuildContext context,
+  String name,
+  ValueChanged<String>? onSearchChat,
+) {
+  // The last name finds more than the full name does, unless it is shorter
+  // than a search may be.
+  final last = name.trim().split(RegExp(r'\s+')).last;
+  final term = last.length < 3 ? name.trim() : last;
+  if (onSearchChat != null) return onSearchChat(term);
+  GoRouter.of(context).go('/settings/privacy', extra: term);
+}
+
+enum _ExportChoice { download, searchChat }
+
+/// Downloads the data access export of a person. Before that it says what the
+/// chat holds: an employee's messages can name third parties, and what was
+/// written about a client is only found by searching.
+Future<void> exportPersonalData(
+  BuildContext context, {
+  required PersonKind kind,
+  required String id,
+  required String name,
+  AppState? state,
+  ValueChanged<String>? onSearchChat,
+}) async {
+  final app = state ?? appState;
+  final client = kind == PersonKind.client;
+  final choice = await showDialog<_ExportChoice>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('Datenauskunft'),
+      content: SizedBox(
+        width: 460,
+        child: Text(
+          client
+              ? 'Nachrichten im Chat sind nicht mit Kundinnen und Kunden '
+                    'verknüpft und stehen nicht in der Auskunft. Durchsuche '
+                    'den Chat nach dem Namen.'
+              : 'Die Auskunft enthält die Chatnachrichten der Person. Sie '
+                    'können Angaben über Dritte enthalten. Prüfe sie, bevor '
+                    'du die Auskunft herausgibst.',
+        ),
+      ),
+      actions: [
+        AppButton.tertiary(
+          onPressed: () => Navigator.pop(dialog),
+          label: 'Abbrechen',
+        ),
+        if (client && app.can('datenschutz.verwalten'))
+          AppButton.secondary(
+            onPressed: () => Navigator.pop(dialog, _ExportChoice.searchChat),
+            label: 'Chat durchsuchen',
+          ),
+        AppButton.primary(
+          onPressed: () => Navigator.pop(dialog, _ExportChoice.download),
+          label: 'Herunterladen',
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  switch (choice) {
+    case _ExportChoice.download:
+      await runApiAction(context, () => app.downloadPersonalData(kind, id));
+    case _ExportChoice.searchChat:
+      _openChatSearch(context, name, onSearchChat);
+    case null:
+  }
+}
 
 /// Shows what erasing the person would do and runs it once the user typed
 /// the full name. Returns true when the person was deleted or archived.
@@ -27,6 +101,7 @@ class ErasureDialog extends StatefulWidget {
     required this.kind,
     required this.id,
     this.state,
+    this.onSearchChat,
   });
 
   final PersonKind kind;
@@ -34,6 +109,9 @@ class ErasureDialog extends StatefulWidget {
 
   /// Defaults to the global app state.
   final AppState? state;
+
+  /// Replaces the way to the chat search, for tests.
+  final ValueChanged<String>? onSearchChat;
 
   @override
   State<ErasureDialog> createState() => _ErasureDialogState();
@@ -60,8 +138,13 @@ class _ErasureDialogState extends State<ErasureDialog> {
     super.dispose();
   }
 
-  bool _confirmed(ErasurePlan plan) =>
-      _confirm.text.trim().split(RegExp(r'\s+')).join(' ') == plan.name;
+  void _searchChat(String name) {
+    // The dialog's context is gone once it closed, the navigator's is not.
+    final navigator = Navigator.of(context);
+    final outside = navigator.context;
+    if (navigator.canPop()) navigator.pop(false);
+    _openChatSearch(outside, name, widget.onSearchChat);
+  }
 
   Future<void> _run() async {
     setState(() => _busy = true);
@@ -104,6 +187,11 @@ class _ErasureDialogState extends State<ErasureDialog> {
                   plan: plan,
                   confirm: _confirm,
                   enabled: !_busy,
+                  onSearchChat:
+                      widget.kind == PersonKind.client &&
+                          _app.can('datenschutz.verwalten')
+                      ? () => _searchChat(plan.name)
+                      : null,
                 ),
               },
             ),
@@ -118,7 +206,9 @@ class _ErasureDialogState extends State<ErasureDialog> {
                   ? 'Archivieren'
                   : 'Endgültig löschen',
               onPressed:
-                  plan != null && plan.blockers.isEmpty && _confirmed(plan)
+                  plan != null &&
+                      plan.blockers.isEmpty &&
+                      confirmsName(_confirm.text, plan.name)
                   ? _run
                   : null,
               tone: ButtonTone.destructive,
@@ -136,9 +226,11 @@ class _PlanDetails extends StatelessWidget {
     required this.plan,
     required this.confirm,
     required this.enabled,
+    required this.onSearchChat,
   });
 
   final ErasurePlan plan;
+  final VoidCallback? onSearchChat;
   final TextEditingController confirm;
   final bool enabled;
 
@@ -181,6 +273,19 @@ class _PlanDetails extends StatelessWidget {
             'dokumentierte Arbeit. Der Datensatz wird mit allen Daten '
             'endgültig gelöscht, der Zugang gesperrt.',
           ),
+        if (onSearchChat != null) ...[
+          const SizedBox(height: 10),
+          WarningNotice(
+            'Nachrichten im Chat, die den Namen nennen, werden nicht '
+            'mitgelöscht. Durchsuche den Chat vorher.',
+            tone: NoticeTone.info,
+            action: AppButton.secondary(
+              onPressed: onSearchChat,
+              label: 'Chat durchsuchen',
+              size: ButtonSize.small,
+            ),
+          ),
+        ],
         for (final text in plan.blockerTexts) ...[
           const SizedBox(height: 10),
           WarningNotice(text),
@@ -265,9 +370,12 @@ class ArchiveDialog extends StatelessWidget {
                         tooltip: 'Datenauskunft (ZIP)',
                         icon: Icons.folder_zip_outlined,
                         size: ButtonSize.small,
-                        onPressed: () => runApiAction(
+                        onPressed: () => exportPersonalData(
                           context,
-                          () => app.downloadPersonalData(kind, item.id),
+                          kind: kind,
+                          id: item.id,
+                          name: item.name,
+                          state: app,
                         ),
                       ),
                     ),
@@ -435,14 +543,12 @@ Future<void> runPersonDataAction(
   String action, {
   required PersonKind kind,
   required String id,
+  required String name,
   required void Function() backToList,
 }) async {
   switch (action) {
     case 'export':
-      await runApiAction(
-        context,
-        () => appState.downloadPersonalData(kind, id),
-      );
+      await exportPersonalData(context, kind: kind, id: id, name: name);
     case 'erase':
       if (await showErasureDialog(context, kind: kind, id: id) &&
           context.mounted) {

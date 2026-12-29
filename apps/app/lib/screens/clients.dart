@@ -378,6 +378,7 @@ class ClientDetailPage extends StatelessWidget {
       action,
       kind: PersonKind.client,
       id: client.id,
+      name: client.name,
       backToList: () => context.go('/clients'),
     );
     void plan() => context.go(

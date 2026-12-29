@@ -4037,6 +4037,8 @@ class AppState extends ChangeNotifier implements ImportService {
       _api.searchChatForPrivacy(query, reason);
   Future<void> deleteChatPrivacyHit(String id, String reason) =>
       _api.deleteChatPrivacyHit(id, reason);
+  Future<void> anonymiseLogin(String id, String confirmName) =>
+      _api.anonymiseLogin(id, confirmName);
 
   /// What erasing the person would do. Demo mode keeps nothing to erase.
   Future<ErasurePlan> erasurePlan(PersonKind kind, String id) async {

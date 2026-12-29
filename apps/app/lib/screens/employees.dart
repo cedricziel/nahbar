@@ -410,6 +410,7 @@ class EmployeeDetailPage extends StatelessWidget {
       action,
       kind: PersonKind.employee,
       id: e.id,
+      name: e.name,
       backToList: () => context.go('/employees'),
     );
     final assignments = appState.assignments
