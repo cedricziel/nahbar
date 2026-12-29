@@ -13,6 +13,7 @@ import '../api_mapping.dart' show apiDate;
 import '../app_state.dart';
 import '../buttons.dart';
 import '../capture.dart';
+import '../chat_rooms.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../navigation.dart';
@@ -20,6 +21,7 @@ import '../sign_out.dart';
 import '../theme.dart';
 import '../visit_deviation.dart';
 import '../widgets.dart';
+import 'field_chat.dart';
 import 'notices.dart';
 import 'password.dart';
 import 'shell.dart' show NotificationsButton;
@@ -80,7 +82,14 @@ Future<bool> _checkIn(BuildContext context, String id) =>
 enum FieldPage {
   today('/field'),
   week('/field/week'),
+  chat('/field/chat'),
   profile('/field/profile');
+
+  /// The tabs of the session, in order; chat only for one that has it.
+  static List<FieldPage> get tabs => [
+    for (final page in values)
+      if (page != chat || appState.chatStore != null) page,
+  ];
 
   const FieldPage(this.path);
   final String path;
@@ -110,26 +119,39 @@ class FieldShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = _FieldContent(
+      page: page,
+      onPage: (next) {
+        if (next != page) _open(context, next);
+      },
+      week: week,
+      onWeek: (week) => _open(context, FieldPage.week, week: week),
+    );
+    return FieldFrame(
+      phone: Scaffold(
+        backgroundColor: context.colors.surface,
+        body: SafeArea(child: content),
+      ),
+      child: content,
+    );
+  }
+}
+
+/// A page of the field app. A phone gets [phone], full-bleed; only a wide
+/// window shows [child] in a handset frame as a preview.
+class FieldFrame extends StatelessWidget {
+  const FieldFrame({super.key, required this.phone, required this.child});
+
+  final Widget phone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final content = _FieldContent(
-          index: page.index,
-          onIndex: (i) {
-            if (i != page.index) _open(context, FieldPage.values[i]);
-          },
-          week: week,
-          onWeek: (week) => _open(context, FieldPage.week, week: week),
-        );
-        // A phone gets the app itself, full-bleed; only a wide window shows
-        // the handset frame as a preview.
-        if (constraints.maxWidth < _fieldPreviewWidth) {
-          return Scaffold(
-            backgroundColor: colors.surface,
-            body: SafeArea(child: content),
-          );
-        }
-        final phone = Container(
+        if (constraints.maxWidth < _fieldPreviewWidth) return this.phone;
+        final frame = Container(
           key: const Key('field-preview-frame'),
           width: 430,
           constraints: BoxConstraints(
@@ -150,7 +172,7 @@ class FieldShell extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: content,
+          child: child,
         );
         return Scaffold(
           backgroundColor: colors.fieldFrame,
@@ -158,7 +180,7 @@ class FieldShell extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                phone,
+                frame,
                 const SizedBox(width: 48),
                 SizedBox(
                   width: 320,
@@ -238,13 +260,13 @@ class FieldShell extends StatelessWidget {
 
 class _FieldContent extends StatelessWidget {
   const _FieldContent({
-    required this.index,
-    required this.onIndex,
+    required this.page,
+    required this.onPage,
     required this.week,
     required this.onWeek,
   });
-  final int index;
-  final ValueChanged<int> onIndex;
+  final FieldPage page;
+  final ValueChanged<FieldPage> onPage;
   final DateTime? week;
   final ValueChanged<DateTime> onWeek;
 
@@ -253,6 +275,8 @@ class _FieldContent extends StatelessWidget {
     return AnimatedBuilder(
       animation: appState,
       builder: (context, _) {
+        final tabs = FieldPage.tabs;
+        final index = tabs.indexOf(page);
         return Column(
           children: [
             Container(
@@ -267,7 +291,7 @@ class _FieldContent extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Avatar(initials: 'SV', size: 38),
+                      _OwnAvatar(size: 38),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -397,19 +421,22 @@ class _FieldContent extends StatelessWidget {
             if (appState.conflicts.isNotEmpty) const SyncConflictBanner(),
             Expanded(
               child: SwipeSwitcher(
-                onPrevious: index > 0 ? () => onIndex(index - 1) : null,
-                onNext: index < 2 ? () => onIndex(index + 1) : null,
-                child: switch (index) {
-                  0 => PullToRefresh(
+                onPrevious: index > 0 ? () => onPage(tabs[index - 1]) : null,
+                onNext: index < tabs.length - 1
+                    ? () => onPage(tabs[index + 1])
+                    : null,
+                child: switch (page) {
+                  FieldPage.today => PullToRefresh(
                     onRefresh: appState.refresh,
                     child: _TodayTab(),
                   ),
-                  1 => _WeekTab(
+                  FieldPage.week => _WeekTab(
                     key: ValueKey(week),
                     monday: week,
                     onWeek: onWeek,
                   ),
-                  _ => _ProfileTab(),
+                  FieldPage.chat => const FieldChatRooms(),
+                  FieldPage.profile => _ProfileTab(),
                 },
               ),
             ),
@@ -419,27 +446,32 @@ class _FieldContent extends StatelessWidget {
                 vertical: AppSpacing.sm,
                 horizontal: 18,
               ),
-              child: Row(
-                children: [
-                  _BottomNavItem(
-                    icon: Icons.today_outlined,
-                    label: 'Heute',
-                    selected: index == 0,
-                    onTap: () => onIndex(0),
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.calendar_view_week_outlined,
-                    label: 'Woche',
-                    selected: index == 1,
-                    onTap: () => onIndex(1),
-                  ),
-                  _BottomNavItem(
-                    icon: Icons.person_outline,
-                    label: 'Profil',
-                    selected: index == 2,
-                    onTap: () => onIndex(2),
-                  ),
-                ],
+              child: ListenableBuilder(
+                listenable: appState.chatStore ?? appState,
+                builder: (context, _) => Row(
+                  children: [
+                    for (final tab in tabs)
+                      _BottomNavItem(
+                        icon: switch (tab) {
+                          FieldPage.today => Icons.today_outlined,
+                          FieldPage.week => Icons.calendar_view_week_outlined,
+                          FieldPage.chat => Icons.forum_outlined,
+                          FieldPage.profile => Icons.person_outline,
+                        },
+                        label: switch (tab) {
+                          FieldPage.today => 'Heute',
+                          FieldPage.week => 'Woche',
+                          FieldPage.chat => 'Chat',
+                          FieldPage.profile => 'Profil',
+                        },
+                        mentions: tab == FieldPage.chat
+                            ? appState.chatStore?.mentions ?? 0
+                            : 0,
+                        selected: tab == page,
+                        onTap: () => onPage(tab),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -455,9 +487,11 @@ class _BottomNavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.mentions = 0,
   });
   final IconData icon;
   final String label;
+  final int mentions;
   final bool selected;
   final VoidCallback onTap;
 
@@ -465,24 +499,45 @@ class _BottomNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? context.colors.teal : context.colors.muted;
     return Expanded(
-      child: InkWell(
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        label: mentions > 0
+            ? '$label, ${ChatNewMark.mentionLabel(mentions)}'
+            : label,
         onTap: onTap,
-        borderRadius: AppRadius.md,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              Icon(icon, size: AppIconSize.lg, color: color),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.md,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(icon, size: AppIconSize.lg, color: color),
+                    if (mentions > 0)
+                      Positioned(
+                        left: AppIconSize.lg - AppSpacing.sm,
+                        top: -AppSpacing.xs,
+                        child: ChatNewMark(mentions: mentions),
+                      ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1147,7 +1202,7 @@ class _ProfileTab extends StatelessWidget {
           ),
           child: Column(
             children: [
-              const Avatar(initials: 'SV', size: 58),
+              _OwnAvatar(size: 58),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 appState.userName,
@@ -2004,5 +2059,18 @@ class _CapturedSignatureState extends State<CapturedSignature> {
     } on FormatException {
       return null;
     }
+  }
+}
+
+/// The avatar of the signed-in person.
+class _OwnAvatar extends StatelessWidget {
+  const _OwnAvatar({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = appState.userName.split(' ');
+    return Avatar(initials: initials(names.first, names.last), size: size);
   }
 }
