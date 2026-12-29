@@ -25,6 +25,18 @@ class FieldChatBackend {
     {'userId': 'aylin', 'name': 'Aylin Demir'},
   ];
 
+  /// The person who signs in.
+  var userId = 'user';
+
+  /// The chat requests do not reach the server.
+  var offline = false;
+
+  /// The status the server refuses new messages with.
+  int? refuse;
+
+  /// The texts of the messages the server has taken.
+  final sent = <String>[];
+
   late final api = FakeApi(_respond);
 
   Future<AppState> signIn() async {
@@ -35,12 +47,13 @@ class FieldChatBackend {
 
   Map<String, dynamic> _respond(RequestOptions request) {
     final path = request.path;
+    if (offline && path.startsWith('/chat')) throw const FakeHttpError(503);
     switch (path) {
       case '/auth/login':
         return {'token': 'test-token'};
       case '/me':
         return {
-          'id': 'user',
+          'id': userId,
           'name': 'Sabine Vogt',
           'email': 'feld@matthias.de',
           ...meAccess(role),
@@ -91,6 +104,8 @@ class FieldChatBackend {
     final rows = messages[key] ??= [];
     if (request.method == 'POST') {
       final data = request.data as Map<String, dynamic>;
+      if (refuse case final status?) throw FakeHttpError(status);
+      sent.add(data['text'] as String);
       rows.add(
         chatMessageRow(data['id'] as String, data['text'] as String, me: true),
       );

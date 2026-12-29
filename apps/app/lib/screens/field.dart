@@ -459,6 +459,9 @@ class _FieldContent extends StatelessWidget {
                         mentions: tab == FieldPage.chat
                             ? appState.chatStore?.mentions ?? 0
                             : 0,
+                        notSent:
+                            tab == FieldPage.chat &&
+                            (appState.chatStore?.unsent.isNotEmpty ?? false),
                         selected: tab == page,
                         onTap: () => onPage(tab),
                       ),
@@ -480,10 +483,14 @@ class _BottomNavItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.mentions = 0,
+    this.notSent = false,
   });
   final IconData icon;
   final String label;
   final int mentions;
+
+  /// A message was refused and waits to be seen.
+  final bool notSent;
   final bool selected;
   final VoidCallback onTap;
 
@@ -495,9 +502,11 @@ class _BottomNavItem extends StatelessWidget {
         container: true,
         button: true,
         selected: selected,
-        label: mentions > 0
-            ? '$label, ${ChatNewMark.mentionLabel(mentions)}'
-            : label,
+        label: [
+          label,
+          if (mentions > 0) ChatNewMark.mentionLabel(mentions),
+          if (notSent) 'Nachricht nicht gesendet',
+        ].join(', '),
         onTap: onTap,
         excludeSemantics: true,
         child: InkWell(
@@ -511,11 +520,14 @@ class _BottomNavItem extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Icon(icon, size: AppIconSize.lg, color: color),
-                    if (mentions > 0)
+                    if (mentions > 0 || notSent)
                       Positioned(
                         left: AppIconSize.lg - AppSpacing.sm,
                         top: -AppSpacing.xs,
-                        child: ChatNewMark(mentions: mentions),
+                        child: ChatNewMark(
+                          mentions: mentions,
+                          unreadLabel: 'Nachricht nicht gesendet',
+                        ),
                       ),
                   ],
                 ),
