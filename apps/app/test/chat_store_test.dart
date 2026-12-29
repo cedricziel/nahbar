@@ -392,6 +392,77 @@ void main() {
     await tester.pump(chatPollInterval * 3);
     expect(readsOf('b'), 2);
   });
+
+  const general = ChatRoom(
+    id: 'r',
+    name: 'Allgemein',
+    membership: ChatMembership.all,
+  );
+
+  chatTest('closing a room reloads the list for its preview', (tester) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    final room = store.open('r');
+    await tester.pump();
+    api.calls.clear();
+
+    store.close(room);
+    await tester.pump();
+
+    expect(api.calls, ['rooms']);
+  });
+
+  chatTest('a room the person was removed from leaves the list', (
+    tester,
+  ) async {
+    api.roomList = [general];
+    await store.loadRooms();
+    store.open('r');
+    await tester.pump();
+    api.roomList = [];
+    api.fail = const ApiError('weg', status: 404);
+
+    await tester.pump(chatPollInterval);
+
+    expect(api.calls.last, 'rooms');
+  });
+
+  for (final status in [403, 404, 409]) {
+    chatTest('a refusal with $status reloads the room', (tester) async {
+      api.roomList = [general];
+      await store.loadRooms();
+      final room = store.open('r');
+      await tester.pump();
+      api.fail = ApiError('nein', status: status);
+      api.calls.clear();
+
+      await expectLater(room.react('a', '👍'), throwsA(isA<ApiError>()));
+      expect(api.calls, ['react a 👍', 'rooms']);
+
+      api.calls.clear();
+      await expectLater(room.delete('a'), throwsA(isA<ApiError>()));
+      expect(api.calls, ['delete a', 'rooms']);
+
+      api.calls.clear();
+      room.send(const ChatDraft(text: 'x'));
+      await tester.pump();
+      expect(api.calls, containsAllInOrder(['send r new1', 'rooms']));
+    });
+  }
+
+  chatTest('„Neu“ is found when only a poll gets the first page', (
+    tester,
+  ) async {
+    api.firstUnreadId = 'b';
+    api.fail = offline;
+    final room = store.open('r');
+    await tester.pump();
+    api.fail = null;
+
+    await tester.pump(chatPollInterval);
+
+    expect(room.firstUnreadId, 'b');
+  });
 }
 
 typedef ChatDeliveryOf = ChatDelivery Function(String id);

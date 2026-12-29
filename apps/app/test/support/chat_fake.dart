@@ -8,6 +8,7 @@ class FakeChatApi implements ChatApi {
   var roomList = <ChatRoom>[];
   var counted = const ChatCounters();
   final calls = <String>[];
+  final keys = <String?>[];
   final sent = <({String id, ChatDraft draft, String? threadId})>[];
   Object? fail;
   String? firstUnreadId;
@@ -137,7 +138,8 @@ class FakeChatApi implements ChatApi {
   }
 
   @override
-  Future<String> createRoom(ChatRoomDraft room) async {
+  Future<String> createRoom(ChatRoomDraft room, {String? key}) async {
+    keys.add(key);
     _call('create ${room.name}');
     drafts.add(room);
     return 'new';

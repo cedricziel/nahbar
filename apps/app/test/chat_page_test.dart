@@ -53,6 +53,8 @@ void main() {
   /// Unmounts the pages, which ends the polling.
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    // Closing a room asks for the list once more.
+    await tester.pumpAndSettle();
     appState.dispose();
   }
 

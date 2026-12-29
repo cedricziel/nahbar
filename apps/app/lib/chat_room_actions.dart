@@ -3,6 +3,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import 'buttons.dart';
 import 'chat_members.dart';
@@ -23,12 +24,14 @@ Future<String?> openNewRoom(BuildContext context, ChatStore store) async {
   final candidates = offered;
   if (candidates == null || !context.mounted) return null;
   String? id;
+  // One per dialog, so that trying again does not create a second room.
+  final key = const Uuid().v4();
   await showNewRoomDialog(
     context,
     me: _me(store, candidates.people),
     people: candidates.people,
     roles: candidates.roles,
-    onCreate: (room) async => id = await store.createRoom(room),
+    onCreate: (room) async => id = await store.createRoom(room, key: key),
   );
   return id;
 }

@@ -317,7 +317,6 @@ int _overdueInvoices() =>
     appState.invoices.where((i) => i.daysOverdue > 0).length;
 int _pendingAbsences() => appState.pendingAbsences;
 
-/// The entries [access] may open, in menu order.
 /// What the menu and the search offer in this session: the demo has no server
 /// and so no chat.
 List<NavEntry> shownNavEntries(AppState state) => [
@@ -325,6 +324,7 @@ List<NavEntry> shownNavEntries(AppState state) => [
     if (entry.path != '/chat' || state.chatStore != null) entry,
 ];
 
+/// The entries [access] may open, in menu order.
 List<NavEntry> navEntriesFor(Access access) =>
     navEntries.where((e) => mayOpen(access, e.path)).toList();
 

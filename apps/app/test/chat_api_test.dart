@@ -13,12 +13,14 @@ const _at = '2026-12-01T08:00:00Z';
 FakeApi _server({
   String role = 'office',
   Map<String, Object?>? sent,
+  List<Object?>? headers,
   List<Object> visits = const [],
 }) {
   return FakeApi((request) {
     final key =
         '${request.method} ${request.uri.path.replaceFirst('/api/v1', '')}';
     sent?[key] = request.data;
+    headers?.add(request.headers['Idempotency-Key']);
     return switch (key) {
       'POST /auth/login' => {'token': 'token'},
       'GET /me' => {
@@ -31,6 +33,7 @@ FakeApi _server({
         'team': '',
       },
       'GET /visits' => {'items': visits},
+      'POST /chat/rooms' => {'id': 'n'},
       'GET /chat/rooms' => {
         'items': [
           {
@@ -221,6 +224,35 @@ void main() {
 
     final offered = await state.chatStore!.linkableVisits();
 
-    expect(offered.map((v) => v.id), ['a']);
+    // The fake answers every week with the same visits.
+    expect({for (final v in offered) v.id}, {'a'});
+  });
+  test('the visits to link are asked for week by week', () async {
+    final server = _server();
+    final state = await _signIn(server);
+    server.calls.clear();
+
+    await state.chatStore!.api.visits(
+      DateTime(2026, 12, 1),
+      DateTime(2026, 12, 16),
+    );
+
+    expect(server.calls, [
+      'GET /api/v1/visits?from=2026-12-01&to=2026-12-07&limit=2000',
+      'GET /api/v1/visits?from=2026-12-08&to=2026-12-14&limit=2000',
+      'GET /api/v1/visits?from=2026-12-15&to=2026-12-16&limit=2000',
+    ]);
+  });
+
+  test('a room is created under the key given for retries', () async {
+    final headers = <Object?>[];
+    final state = await _signIn(_server(headers: headers));
+
+    await state.chatStore!.createRoom(
+      const ChatRoomDraft(name: 'Neu', membership: ChatMembership.all),
+      key: 'k1',
+    );
+
+    expect(headers, contains('k1'));
   });
 }
