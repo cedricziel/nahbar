@@ -267,14 +267,25 @@ class OfflineStore {
     }
   }
 
-  Future<void> saveChat(String userId, String json) async {
+  /// False when the device refuses it (storage full); the messages then stay
+  /// in memory only, and the next change tries again.
+  Future<bool> saveChat(String userId, String json) async {
     try {
-      await (await SharedPreferences.getInstance()).setString(
+      return await (await SharedPreferences.getInstance()).setString(
         _chatKey(userId),
         json,
       );
     } on Object {
-      // The message stays in memory; the next change tries again.
+      return false;
+    }
+  }
+
+  /// How many chat messages of [userId] are kept.
+  Future<int> countChat(String userId) async {
+    try {
+      return (jsonDecode(await loadChat(userId) ?? '[]') as List).length;
+    } on Object {
+      return 0;
     }
   }
 

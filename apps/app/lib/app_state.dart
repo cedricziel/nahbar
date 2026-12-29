@@ -517,6 +517,14 @@ class AppState extends ChangeNotifier implements ImportService {
     await Future.wait([_fileWipe, if (user != null) _store.clear(user.id)]);
   }
 
+  /// The chat messages a manual sign-out would delete, also for a session
+  /// that no longer has the chat.
+  Future<int> unsentChatCount() async {
+    if (_chatStore case final chat?) return chat.unsentCount;
+    final user = currentUser;
+    return user == null ? 0 : _store.countChat(user.id);
+  }
+
   /// Signs out because the device was left alone. Like a manual sign-out, it
   /// drops the loaded customer data and downloaded files, but keeps unsent
   /// captures for the next sign-in; [message] is shown on the login screen.
@@ -4342,5 +4350,5 @@ class _ChatOutbox implements ChatOutbox {
   Future<String?> load() => _store.loadChat(_userId);
 
   @override
-  Future<void> save(String json) => _store.saveChat(_userId, json);
+  Future<bool> save(String json) => _store.saveChat(_userId, json);
 }

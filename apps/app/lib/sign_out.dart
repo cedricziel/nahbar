@@ -11,7 +11,8 @@ import 'widgets.dart';
 Future<void> signOutAndLeave(BuildContext context, {AppState? state}) async {
   final session = state ?? appState;
   final captures = session.queue.length;
-  final messages = session.chatStore?.unsentCount ?? 0;
+  final messages = await session.unsentChatCount();
+  if (!context.mounted) return;
   if (captures + messages > 0) {
     final confirmed = await confirmAction(
       context,
