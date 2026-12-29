@@ -3,12 +3,15 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Free text is linked to nobody, so a request for erasure or access of a person
@@ -35,13 +38,35 @@ type ChatHit struct {
 	Text         string     `json:"text"`
 }
 
+// searchForm is how the search compares text: without case, with composed
+// umlauts and with single spaces.
+func searchForm(s string) string {
+	return strings.ToLower(norm.NFC.String(strings.Join(strings.Fields(s), " ")))
+}
+
+// addressWords are words of a search term that name nobody on their own.
+var addressWords = map[string]bool{
+	"frau": true, "herr": true, "herrn": true, "familie": true, "der": true, "die": true,
+	"das": true, "den": true, "dem": true, "des": true, "und": true, "von": true, "vom": true,
+	"bei": true, "mit": true, "für": true, "zum": true, "zur": true, "ist": true, "hat": true,
+}
+
+// repeats reports whether the reason holds the search term or one of the words
+// in it that could name the person. Both are in searchForm.
+func repeats(reason, query string) bool {
+	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return strings.Contains(reason, query) || slices.ContainsFunc(words, func(word string) bool {
+		return utf8.RuneCountInString(word) >= privacyMinQuery && !addressWords[word] && strings.Contains(reason, word)
+	})
+}
+
 // privacyReasonOf checks the reason, which is kept on record: it must not be
 // empty nor repeat the text searched for.
 func privacyReasonOf(f fieldErrors, reason, query string) string {
 	reason = strings.TrimSpace(reason)
 	f.require("reason", reason)
 	f.ensure(utf8.RuneCountInString(reason) <= privacyMaxReason && !hasNUL(reason) &&
-		(query == "" || !strings.Contains(strings.ToLower(reason), query)), "reason", "invalid")
+		(query == "" || !repeats(searchForm(reason), query)), "reason", "invalid")
 	return reason
 }
 
@@ -54,7 +79,7 @@ func (s *Server) searchChatForPrivacy(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	query := strings.ToLower(strings.TrimSpace(req.Query))
+	query := searchForm(req.Query)
 	f := fieldErrors{}
 	f.ensure(utf8.RuneCountInString(query) >= privacyMinQuery, "query", "invalid")
 	reason := privacyReasonOf(f, req.Reason, query)
@@ -104,7 +129,7 @@ func (s *Server) matchChatMessages(r *http.Request, query string) ([]ChatHit, in
 			return nil, 0, err
 		}
 		text, _ := putMentions(m.Body, m.Mentions, m.MentionAt, names, "")
-		if !strings.Contains(strings.ToLower(text), query) {
+		if !strings.Contains(searchForm(text), query) {
 			continue
 		}
 		total++

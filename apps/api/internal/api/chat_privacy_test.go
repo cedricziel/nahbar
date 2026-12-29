@@ -114,6 +114,9 @@ func TestPrivacySearchNeedsAReasonAndThreeCharacters(t *testing.T) {
 		"long reason":       {"Meier", strings.Repeat("a", 201), "reason"},
 		"term in reason":    {"Meier", "Frau MEIER bittet", "reason"},
 		"NUL in the reason": {"Meier", "a\x00", "reason"},
+		"surname in reason": {"Hanna Meier", "Frau Meier bittet um Löschung", "reason"},
+		"spaces in term":    {"Frau  Meier", "Meier bittet", "reason"},
+		"decomposed reason": {"Müller", "Mu\u0308ller bittet", "reason"},
 	} {
 		out := e.expect(t, 422, "POST", privacySearchPath, fx.Tokens["office"], map[string]any{"query": c.query, "reason": c.reason})
 		if out["fields"].(map[string]any)[c.field] == nil {
@@ -175,5 +178,31 @@ func TestPrivacySearchShowsTheNewestHits(t *testing.T) {
 	hits := items(t, got)
 	if got["total"] != float64(202) || len(hits) != 200 || hits[0]["text"] != "Meier 202" {
 		t.Errorf("total %v, %d hits", got["total"], len(hits))
+	}
+}
+
+// A request is not answered by the term and the reason that names nobody.
+func TestPrivacySearchAcceptsAReasonWithTheFormOfAddress(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	e.expect(t, 200, "POST", privacySearchPath, fx.Tokens["office"],
+		map[string]any{"query": "Frau Meier", "reason": "Anfrage einer Frau vom 3. Mai"})
+}
+
+func TestPrivacySearchReadsSpellingsAndSpacesAlike(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	field := fx.Tokens["field"]
+	decomposed := e.say(t, field, room, "Frau Mu\u0308ller ruft an")
+	spaced := e.say(t, field, room, "Frau \n Müller war da")
+	for _, query := range []string{"frau müller", "Frau   Mu\u0308ller"} {
+		var found []string
+		for _, hit := range items(t, e.privacySearch(t, fx.Tokens["office"], query)) {
+			found = append(found, hit["id"].(string))
+		}
+		if !slices.Equal(found, []string{spaced, decomposed}) {
+			t.Errorf("%q: hits %v", query, found)
+		}
 	}
 }
