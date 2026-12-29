@@ -67,6 +67,10 @@ func TestAStalledClientDoesNotHoldUpAChatRoom(t *testing.T) {
 	pdl, field := fx.Tokens["pdl"], fx.Tokens["field"]
 	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
 	e.unhindered(t, "POST", messagesPath(room), field, e.sendWithin(pdl, room))
+	message := e.say(t, pdl, room, "Hallo")
+	for _, route := range []string{"/replies", "/reactions"} {
+		e.unhindered(t, "POST", messagesPath(room)+"/"+message+route, field, e.sendWithin(pdl, room))
+	}
 	e.unhindered(t, "PATCH", chatRoomsPath+"/"+room, pdl, e.sendWithin(pdl, room))
 }
 
@@ -78,6 +82,18 @@ func TestChatTextIsNotPartOfAStatement(t *testing.T) {
 	room := e.generalRoom(t, fx)
 	text := "Vertraulich " + uuid.NewString()
 	seen := e.statementsWriting(t, text, func() { e.say(t, fx.Tokens["pdl"], room, text) })
+	if len(seen) != 1 || strings.Contains(seen[0], text) {
+		t.Errorf("statements %q", seen)
+	}
+}
+
+func TestChatReplyTextIsNotPartOfAStatement(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	message := e.say(t, fx.Tokens["pdl"], room, "Hallo")
+	text := "Vertraulich " + uuid.NewString()
+	seen := e.statementsWriting(t, text, func() { e.reply(t, fx.Tokens["pdl"], room, message, text) })
 	if len(seen) != 1 || strings.Contains(seen[0], text) {
 		t.Errorf("statements %q", seen)
 	}

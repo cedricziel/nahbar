@@ -34,6 +34,11 @@ type ChatEntry struct {
 	// Text of a note is the sentence to show.
 	Text  string `json:"text"`
 	Event string `json:"event,omitempty"`
+	// ParentID is set on a reply.
+	ParentID  *string        `json:"parentId,omitempty"`
+	Mentions  []ChatMention  `json:"mentions,omitempty"`
+	Reactions []ChatReaction `json:"reactions,omitempty"`
+	Replies   *ChatReplies   `json:"replies,omitempty"`
 }
 
 // callerInChatRoom is the condition that the caller belongs to room r; $1 is
@@ -68,16 +73,20 @@ type chatMessageRow struct {
 	At              time.Time
 	AuthorID        *string
 	Body            string
+	ParentID        *string
+	Mentions        []string
+	MentionAt       []int32
+	DeletedAt       *time.Time
 	Event           *string
 	EventUserIDs    []string
 	EventMembership string
 }
 
 const chatMessageColumns = `m.id::text, m.seq, m.created_at, m.author_id::text, m.body,
-	m.event, m.event_user_ids::text[], m.event_membership`
+	m.event, m.event_user_ids::text[], m.event_membership, m.parent_id::text, m.mentions::text[], m.mention_at, m.deleted_at`
 
 func scanChatMessage(row pgx.CollectableRow) (m chatMessageRow, err error) {
-	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership)
+	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt)
 	return m, err
 }
 
@@ -110,17 +119,22 @@ func readChatPageRequest(w http.ResponseWriter, r *http.Request) (chatPageReques
 
 // chatPageOf loads a page of the room's history. It answers the request itself
 // and returns false when it cannot.
-func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room string, p chatPageRequest) (chatPage, bool) {
+// parent names the message whose replies are meant, "" the history itself.
+func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room, parent string, p chatPageRequest) (chatPage, bool) {
 	page := chatPage{}
 	where, args := "m.room_id = $1 AND m.parent_id IS NULL", []any{room}
+	if parent != "" {
+		where, args = "m.room_id = $1 AND m.parent_id = $2", []any{room, parent}
+	}
 	forward := p.oldest || p.after != ""
 	if cursor, field, cmp := p.before+p.after, "before", "<"; cursor != "" {
 		if p.after != "" {
 			field, cmp = "after", ">"
 		}
 		var seq int64
-		err := s.q(r).QueryRow(r.Context(), `SELECT m.seq FROM chat_messages m WHERE `+where+` AND m.id = $2`,
-			room, cursor).Scan(&seq)
+		n := "$" + itoa(len(args)+1)
+		err := s.q(r).QueryRow(r.Context(), `SELECT m.seq FROM chat_messages m WHERE `+where+` AND m.id = `+n,
+			append(slices.Clone(args), cursor)...).Scan(&seq)
 		if errors.Is(err, pgx.ErrNoRows) {
 			failValidation(w, fieldErrors{field: "unknown_reference"})
 			return page, false
@@ -129,7 +143,7 @@ func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room string,
 			fail(w, http.StatusInternalServerError, "could not load chat messages")
 			return page, false
 		}
-		where, args = where+" AND m.seq "+cmp+" $2", append(args, seq)
+		where, args = where+" AND m.seq "+cmp+" "+n, append(args, seq)
 	}
 	order := "DESC"
 	if forward {
@@ -177,6 +191,15 @@ func (s *Server) chatNames(r *http.Request, ids []string) (map[string]string, er
 	return names, err
 }
 
+// chatEntry is chatEntryViews for one entry.
+func (s *Server) chatEntry(r *http.Request, row chatMessageRow) (ChatEntry, error) {
+	views, err := s.chatEntryViews(r, []chatMessageRow{row})
+	if err != nil {
+		return ChatEntry{}, err
+	}
+	return views[0], nil
+}
+
 // chatEntryViews shows the entries as the caller sees them. What they need
 // besides is loaded once for all of them.
 func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatEntry, error) {
@@ -184,20 +207,46 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 	if len(rows) == 0 {
 		return []ChatEntry{}, nil
 	}
-	var people []string
+	var people, ids []string
 	for _, m := range rows {
+		ids = append(ids, m.ID)
 		if m.AuthorID != nil {
 			people = append(people, *m.AuthorID)
 		}
 		people = append(people, m.EventUserIDs...)
+		people = append(people, m.Mentions...)
+	}
+	reactions, err := s.chatReactionsOf(r, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range reactions {
+		people = append(people, x.user)
+	}
+	replies, err := s.chatRepliesOf(r, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, thread := range replies {
+		people = append(people, thread.people...)
 	}
 	names, err := s.chatNames(r, people)
 	if err != nil {
 		return nil, err
 	}
+	me := claimsFrom(r.Context()).UserID
+	grouped := groupChatReactions(reactions, names, me)
 	out := make([]ChatEntry, len(rows))
 	for i, m := range rows {
-		entry := ChatEntry{ID: m.ID, Type: "message", At: m.At, Author: chatAuthor(names, m.AuthorID), Text: m.Body}
+		entry := ChatEntry{ID: m.ID, Type: "message", At: m.At, Author: chatAuthor(names, m.AuthorID), ParentID: m.ParentID,
+			Reactions: grouped[m.ID]}
+		entry.Text, entry.Mentions = putMentions(m.Body, m.Mentions, m.MentionAt, names, me)
+		if thread, ok := replies[m.ID]; ok {
+			entry.Replies = &thread.ChatReplies
+			for _, id := range thread.people {
+				entry.Replies.People = append(entry.Replies.People, chatAuthor(names, &id))
+			}
+		}
 		if m.Event != nil {
 			entry.Type, entry.Event = "note", *m.Event
 			entry.Text = chatNote(entry.Author.Name, m, names)
@@ -205,6 +254,40 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 		out[i] = entry
 	}
 	return out, nil
+}
+
+type chatThread struct {
+	ChatReplies
+	// people are who replied, in the order they first did.
+	people []string
+}
+
+// chatRepliesOf sums up the replies below each of the messages, and lists who
+// wrote them.
+func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*chatThread, error) {
+	rows, err := s.q(r).Query(r.Context(), `SELECT parent_id::text, author_id::text, created_at FROM chat_messages
+		WHERE parent_id = ANY($1::uuid[]) ORDER BY seq`, messages)
+	if err != nil {
+		return nil, err
+	}
+	threads := map[string]*chatThread{}
+	var parent string
+	var author *string
+	var at time.Time
+	_, err = pgx.ForEachRow(rows, []any{&parent, &author, &at}, func() error {
+		t := threads[parent]
+		if t == nil {
+			t = &chatThread{}
+			threads[parent] = t
+		}
+		t.Count++
+		t.LastAt = at
+		if author != nil && !slices.Contains(t.people, *author) {
+			t.people = append(t.people, *author)
+		}
+		return nil
+	})
+	return threads, err
 }
 
 const chatUnknownPerson = "Unbekannt"
@@ -260,16 +343,57 @@ func (s *Server) listChatMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if page, ok := s.chatPageOf(w, r, room, p); ok {
+	if page, ok := s.chatPageOf(w, r, room, "", p); ok {
 		writeJSON(w, http.StatusOK, page)
 	}
+}
+
+// listChatReplies is a thread: the message and its replies. Naming a reply
+// opens its thread, so a link to either works.
+func (s *Server) listChatReplies(w http.ResponseWriter, r *http.Request) {
+	room, _, ok := s.messageRoom(w, r)
+	if !ok {
+		return
+	}
+	named, ok := s.chatMessage(w, r, room)
+	if !ok {
+		return
+	}
+	p, ok := readChatPageRequest(w, r)
+	if !ok {
+		return
+	}
+	parent := named.ID
+	if named.ParentID != nil {
+		parent = *named.ParentID
+	}
+	page, ok := s.chatPageOf(w, r, room, parent, p)
+	if !ok {
+		return
+	}
+	head := named
+	if named.ParentID != nil {
+		if head, ok = s.chatMessageByID(w, r, room, parent); !ok {
+			return
+		}
+	}
+	view, err := s.chatEntry(r, head)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load chat messages")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Parent ChatEntry `json:"parent"`
+		chatPage
+	}{view, page})
 }
 
 type chatMessageRequest struct {
 	// ID is chosen by the sender and stays with the message, so that a send
 	// whose answer got lost can be repeated.
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID       string               `json:"id"`
+	Text     string               `json:"text"`
+	Mentions []chatMentionRequest `json:"mentions"`
 }
 
 // chatReceipt answers a send. It carries no content, which must not outlive the
@@ -298,6 +422,19 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// parent is nil for a message of the history itself.
+	var parent *string
+	if chi.URLParam(r, "messageId") != "" {
+		answered, ok := s.chatMessage(w, r, room)
+		if !ok {
+			return
+		}
+		if answered.ParentID != nil {
+			fail(w, http.StatusNotFound, "chat message not found")
+			return
+		}
+		parent = &answered.ID
+	}
 	if !mustUUID(req.ID) {
 		failChatMessageID(w)
 		return
@@ -306,8 +443,8 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	receipt := chatReceipt{}
 	var same bool
 	err := s.q(r).QueryRow(r.Context(), `SELECT id::text, created_at,
-			room_id = $2 AND author_id = $3 AND event IS NULL AND parent_id IS NULL
-		FROM chat_messages WHERE id = $1`, req.ID, room, c.UserID).Scan(&receipt.ID, &receipt.At, &same)
+			room_id = $2 AND author_id = $3 AND event IS NULL AND parent_id IS NOT DISTINCT FROM $4::uuid
+		FROM chat_messages WHERE id = $1`, req.ID, room, c.UserID, parent).Scan(&receipt.ID, &receipt.At, &same)
 	switch {
 	case err == nil && same:
 		markReplayed(r.Context())
@@ -327,16 +464,27 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 	f := fieldErrors{}
 	f.require("text", req.Text)
 	f.ensure(utf8.RuneCountInString(req.Text) <= maxChatText && !hasNUL(req.Text), "text", "invalid")
+	body, mentioned, at, ok := cutMentions(req.Text, req.Mentions)
+	f.ensure(ok, "mentions", "invalid")
 	if len(f) > 0 {
 		failValidation(w, f)
+		return
+	}
+	member, err := s.allChatMembers(r, room, mentioned)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not send the chat message")
+		return
+	}
+	if !member {
+		failValidation(w, fieldErrors{"mentions": "unknown_reference"})
 		return
 	}
 	// The id of a message of another tenant conflicts without being visible.
 	// The text travels as a parameter: the driver otherwise writes it into the
 	// statement, which the database logs when it fails or is cancelled.
-	err = s.q(r).QueryRow(r.Context(), `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body)
-		VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING RETURNING id::text, created_at`,
-		pgx.QueryExecModeExec, req.ID, c.TenantID, room, c.UserID, req.Text).Scan(&receipt.ID, &receipt.At)
+	err = s.q(r).QueryRow(r.Context(), `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body, parent_id, mentions, mention_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7::uuid[],$8) ON CONFLICT (id) DO NOTHING RETURNING id::text, created_at`,
+		pgx.QueryExecModeExec, req.ID, c.TenantID, room, c.UserID, body, parent, mentioned, at).Scan(&receipt.ID, &receipt.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		failChatMessageID(w)
 		return
