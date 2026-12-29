@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/app_state.dart';
+import 'package:nahbar/chat_rooms.dart';
+import 'package:nahbar/chat_timeline.dart';
 import 'package:nahbar/router.dart';
 import 'package:nahbar/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,8 +31,10 @@ void main() {
     double width = 1280,
     Brightness brightness = Brightness.light,
     String role = 'office',
+    int messages = 1,
   }) async {
-    appState = (await tester.runAsync(ChatBackend(role: role).signIn))!;
+    final backend = ChatBackend(role: role, messages: messages);
+    appState = (await tester.runAsync(backend.signIn))!;
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -129,6 +133,95 @@ void main() {
     final router = await open(tester, '/chat', role: 'kunde');
 
     expect(at(router), isNot('/chat'));
+    await leave(tester);
+  });
+
+  testWidgets('a linked visit the app has not loaded does not open', (
+    tester,
+  ) async {
+    final router = await open(tester, '/chat/a');
+
+    await tester.tap(find.text('Erika Muster'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(at(router), '/chat/a');
+    expect(
+      find.text('Diesen Einsatz findest du im Einsatzplan.'),
+      findsOneWidget,
+    );
+    await leave(tester);
+  });
+
+  testWidgets('a link without a session leads through the login to its page', (
+    tester,
+  ) async {
+    appState = ChatBackend().api.state();
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = createRouter('/chat/a/m1');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: buildNahbarTheme(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+    expect(at(router), '/login');
+
+    await tester.enterText(find.byType(TextField).at(0), 'p@x.de');
+    await tester.enterText(find.byType(TextField).at(1), 'pw');
+    await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+    await tester.pumpAndSettle();
+
+    expect(at(router), '/chat/a/m1');
+    expect(message('Danke dir!'), findsOneWidget);
+    await leave(tester);
+  });
+
+  test('only a chat page of this app is a place to go on to', () {
+    expect(chatTarget('/chat'), '/chat');
+    expect(chatTarget('/chat/a/m1'), '/chat/a/m1');
+    expect(chatTarget('/field/chat/a'), '/field/chat/a');
+    for (final other in [
+      null,
+      '/dashboard',
+      '/chatter',
+      '//evil.example/chat/a',
+      'https://evil.example/chat/a',
+      '/chat/../settings',
+    ]) {
+      expect(chatTarget(other), isNull, reason: '$other');
+    }
+  });
+
+  testWidgets('closing the replies keeps the reading position', (tester) async {
+    final router = await open(tester, '/chat/a', width: 800, messages: 60);
+    await tester.drag(find.byType(ChatTimeline), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    final shown = tester.widgetList<ChatMessage>(
+      find.byType(ChatMessage).hitTestable(),
+    );
+    final read = message(shown.elementAt(shown.length ~/ 2).message.text);
+    final top = tester.getTopLeft(read).dy;
+
+    router.go('/chat/a/m1');
+    await tester.pumpAndSettle();
+    expect(read, findsNothing);
+    await tester.tap(find.byTooltip('Antworten schließen'));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(read).dy, top);
+    await leave(tester);
+  });
+
+  testWidgets('a narrow page shows what was last written in a room', (
+    tester,
+  ) async {
+    await open(tester, '/chat', width: 390);
+    expect(
+      tester.widget<ChatRoomList>(find.byType(ChatRoomList)).style,
+      ChatRoomListStyle.roomy,
+    );
     await leave(tester);
   });
 }

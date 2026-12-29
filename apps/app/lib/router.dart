@@ -113,6 +113,23 @@ String demoRoute(String demo, {String path = '', String query = ''}) {
   return adminPaths[index];
 }
 
+/// [path] if it names a chat page of this app, else null: where the login may
+/// send a person on to, and nothing else.
+String? chatTarget(String? path) {
+  if (path == null || Uri.tryParse(path)?.path != path) return null;
+  final chat = [
+    ChatPage.path,
+    '/field/chat',
+  ].any((root) => path == root || path.startsWith('$root/'));
+  return chat ? path : null;
+}
+
+/// Chat links are passed on to people who are not signed in yet.
+String? _loginFirst(String path) =>
+    appState.connected || chatTarget(path) == null
+    ? null
+    : Uri(path: '/login', queryParameters: {'weiter': path}).toString();
+
 final appRouter = createRouter(initialRoute());
 
 /// The app's routes. Every navigation passes [redirectFor], so a deep link to
@@ -120,7 +137,9 @@ final appRouter = createRouter(initialRoute());
 GoRouter createRouter(String initialLocation) => GoRouter(
   initialLocation: initialLocation,
   observers: telemetryNavigatorObservers(),
-  redirect: (_, state) => redirectFor(appState.access, state.uri.path),
+  redirect: (_, state) =>
+      _loginFirst(state.uri.path) ??
+      redirectFor(appState.access, state.uri.path),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => '/login'),
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),

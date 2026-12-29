@@ -77,12 +77,13 @@ class _ChatPageState extends State<ChatPage> {
     final two = width >= _listBesideWidth;
     final three = width >= _repliesBesideWidth;
     final line = VerticalDivider(width: 1, color: context.colors.border);
-    final showRoom = roomId != null && (three || messageId == null);
+    // Under the replies it stays where it was read, out of sight.
+    final coverRoom = !three && messageId != null;
     final showReplies = roomId != null && messageId != null;
 
     final list = SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.sm),
-      child: _rooms(context, store),
+      child: _rooms(context, store, roomy: !two),
     );
 
     return Column(
@@ -125,22 +126,36 @@ class _ChatPageState extends State<ChatPage> {
                           ),
                         ),
                       ),
-                    if (showRoom)
+                    if (roomId != null)
                       Expanded(
                         key: const ValueKey('room'),
-                        child: _room(context, store, roomId, back: !two),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Offstage(
+                              offstage: coverRoom,
+                              child: TickerMode(
+                                enabled: !coverRoom,
+                                child: _room(
+                                  context,
+                                  store,
+                                  roomId,
+                                  back: !two,
+                                ),
+                              ),
+                            ),
+                            if (coverRoom)
+                              _replies(context, store, roomId, messageId),
+                          ],
+                        ),
                       ),
-                    if (showReplies)
-                      if (three) ...[
-                        line,
-                        SizedBox(
-                          width: _repliesWidth,
-                          child: _replies(context, store, roomId, messageId),
-                        ),
-                      ] else
-                        Expanded(
-                          child: _replies(context, store, roomId, messageId),
-                        ),
+                    if (showReplies && three) ...[
+                      line,
+                      SizedBox(
+                        width: _repliesWidth,
+                        child: _replies(context, store, roomId, messageId),
+                      ),
+                    ],
                   ],
                 ),
         ),
@@ -148,7 +163,7 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  Widget _rooms(BuildContext context, ChatStore store) {
+  Widget _rooms(BuildContext context, ChatStore store, {required bool roomy}) {
     final rooms = store.rooms;
     if (rooms == null) {
       return store.roomsError == null
@@ -159,6 +174,8 @@ class _ChatPageState extends State<ChatPage> {
             );
     }
     return ChatRoomList(
+      // Alone on a narrow page there is room for what was last written.
+      style: roomy ? ChatRoomListStyle.roomy : ChatRoomListStyle.compact,
       rooms: [for (final room in rooms) room.view],
       selectedId: widget.roomId,
       onSelect: (room) => context.go(ChatPage.pathTo(room.id)),
@@ -222,6 +239,11 @@ class _ChatPageState extends State<ChatPage> {
       final path = '/visits/${visit.id}';
       // The card says nothing of the client to someone who may not open it.
       if (visit.id.isEmpty || !mayOpen(appState.access, path)) return;
+      // The visit page only shows what the app has loaded.
+      if (!appState.visits.any((v) => v.id == visit.id)) {
+        showNotice(context, 'Diesen Einsatz findest du im Einsatzplan.');
+        return;
+      }
       context.push(path);
     },
     linkTo: kIsWeb

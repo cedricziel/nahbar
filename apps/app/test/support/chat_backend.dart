@@ -7,9 +7,12 @@ const _at = '2026-12-01T08:00:00Z';
 
 /// A signed-in session of [role] whose API serves two rooms and their messages.
 class ChatBackend {
-  ChatBackend({this.role = 'office'});
+  ChatBackend({this.role = 'office', this.messages = 1});
 
   final String role;
+
+  /// How many messages the room „Allgemein“ holds; the first links a visit.
+  final int messages;
 
   late final api = FakeApi((request) {
     final key =
@@ -39,7 +42,19 @@ class ChatBackend {
         ],
       },
       'GET /chat/rooms/a/messages' => {
-        'items': [_message('m1', 'Winterreifen sind drauf.')],
+        'items': [
+          {
+            ..._message('m1', 'Winterreifen sind drauf.'),
+            'visit': {
+              'id': 'elsewhere',
+              'start': _at,
+              'end': _at,
+              'service': 'Hauswirtschaft',
+              'client': 'Erika Muster',
+            },
+          },
+          for (var i = 2; i <= messages; i++) _message('m$i', 'Nachricht $i'),
+        ],
       },
       'GET /chat/rooms/a/messages/m1/replies' => {
         'parent': _message('m1', 'Winterreifen sind drauf.'),
