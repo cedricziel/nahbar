@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../buttons.dart';
 import '../chat_conversation_view.dart';
 import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
@@ -42,13 +43,35 @@ class _FieldChatRoomsState extends State<FieldChatRooms> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            Semantics(header: true, child: Text('Räume', style: AppText.h1)),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.sm,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Räume', style: AppText.h1),
+                ),
+                if (appState.can('chatraeume.verwalten'))
+                  AppButton.secondary(
+                    label: 'Neuer Raum',
+                    icon: Icons.add,
+                    onPressed: () => _newRoom(store),
+                  ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
             _rooms(store),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _newRoom(ChatStore store) async {
+    final id = await openNewRoom(context, store);
+    if (id != null && mounted) context.go(fieldChatPath(id));
   }
 
   Widget _rooms(ChatStore store) {

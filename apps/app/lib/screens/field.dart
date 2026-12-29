@@ -80,10 +80,10 @@ Future<bool> _checkIn(BuildContext context, String id) =>
     });
 
 enum FieldPage {
-  today('/field'),
-  week('/field/week'),
-  chat('/field/chat'),
-  profile('/field/profile');
+  today('/field', 'Heute', Icons.today_outlined),
+  week('/field/week', 'Woche', Icons.calendar_view_week_outlined),
+  chat('/field/chat', 'Chat', Icons.forum_outlined),
+  profile('/field/profile', 'Profil', Icons.person_outline);
 
   /// The tabs of the session, in order; chat only for one that has it.
   static List<FieldPage> get tabs => [
@@ -91,8 +91,10 @@ enum FieldPage {
       if (page != chat || appState.chatStore != null) page,
   ];
 
-  const FieldPage(this.path);
+  const FieldPage(this.path, this.label, this.icon);
   final String path;
+  final String label;
+  final IconData icon;
 }
 
 /// Below this width the field app fills the screen; from here on it is shown
@@ -452,18 +454,8 @@ class _FieldContent extends StatelessWidget {
                   children: [
                     for (final tab in tabs)
                       _BottomNavItem(
-                        icon: switch (tab) {
-                          FieldPage.today => Icons.today_outlined,
-                          FieldPage.week => Icons.calendar_view_week_outlined,
-                          FieldPage.chat => Icons.forum_outlined,
-                          FieldPage.profile => Icons.person_outline,
-                        },
-                        label: switch (tab) {
-                          FieldPage.today => 'Heute',
-                          FieldPage.week => 'Woche',
-                          FieldPage.chat => 'Chat',
-                          FieldPage.profile => 'Profil',
-                        },
+                        icon: tab.icon,
+                        label: tab.label,
                         mentions: tab == FieldPage.chat
                             ? appState.chatStore?.mentions ?? 0
                             : 0,
