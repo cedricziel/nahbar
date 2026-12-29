@@ -102,6 +102,7 @@ class AppState extends ChangeNotifier implements ImportService {
             _api.staffChat,
             me: ChatPerson(id: user.id, name: user.name),
             now: _now,
+            outbox: _ChatOutbox(_store, user.id),
           );
   }
 
@@ -4330,3 +4331,16 @@ class AppState extends ChangeNotifier implements ImportService {
 
 /// The state the screens read. Tests replace it with one backed by a fake API.
 AppState appState = AppState();
+
+class _ChatOutbox implements ChatOutbox {
+  const _ChatOutbox(this._store, this._userId);
+
+  final OfflineStore _store;
+  final String _userId;
+
+  @override
+  Future<String?> load() => _store.loadChat(_userId);
+
+  @override
+  Future<void> save(String json) => _store.saveChat(_userId, json);
+}
