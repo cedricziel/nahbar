@@ -556,6 +556,15 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		visitID, visitStart, visitEnd, visitService = req.VisitID, linked.start, linked.end, linked.service
 	}
+	var taken bool
+	if err := s.q(r).QueryRow(r.Context(), `SELECT EXISTS (`+recordsNamed+`)`, []string{req.ID}).Scan(&taken); err != nil {
+		fail(w, http.StatusInternalServerError, "could not send the chat message")
+		return
+	}
+	if taken {
+		failChatMessageID(w)
+		return
+	}
 	// The id of a message of another tenant conflicts without being visible.
 	// The text travels as a parameter: the driver otherwise writes it into the
 	// statement, which the database logs when it fails or is cancelled.
