@@ -291,7 +291,7 @@ class _FieldContent extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Avatar(initials: 'SV', size: 38),
+                      _OwnAvatar(size: 38),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1202,7 +1202,7 @@ class _ProfileTab extends StatelessWidget {
           ),
           child: Column(
             children: [
-              const Avatar(initials: 'SV', size: 58),
+              _OwnAvatar(size: 58),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 appState.userName,
@@ -2059,5 +2059,18 @@ class _CapturedSignatureState extends State<CapturedSignature> {
     } on FormatException {
       return null;
     }
+  }
+}
+
+/// The avatar of the signed-in person.
+class _OwnAvatar extends StatelessWidget {
+  const _OwnAvatar({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = appState.userName.split(' ');
+    return Avatar(initials: initials(names.first, names.last), size: size);
   }
 }

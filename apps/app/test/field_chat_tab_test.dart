@@ -5,6 +5,7 @@ import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_rooms.dart';
 import 'package:nahbar/router.dart';
 import 'package:nahbar/theme.dart';
+import 'package:nahbar/widgets.dart';
 
 import 'support/chat.dart';
 import 'support/chat_field_backend.dart';
@@ -81,6 +82,22 @@ void main() {
     expect(find.text('Frühdienst'), findsOneWidget);
     await leave(tester);
     handle.dispose();
+  });
+
+  testWidgets('the avatar shows the signed-in person', (tester) async {
+    final backend = FieldChatBackend();
+    appState = (await tester.runAsync(backend.signIn))!;
+    appState.userName = 'Anna Müller';
+    final router = await open(tester, '/field');
+    Finder avatar() => find.byWidgetPredicate(
+      (widget) => widget is Avatar && widget.initials == 'AM',
+    );
+
+    expect(avatar(), findsOneWidget);
+    router.go('/field/profile');
+    await tester.pumpAndSettle();
+    expect(avatar(), findsNWidgets(2));
+    await leave(tester);
   });
 
   testWidgets('screen changes inside the field tabs are observed', (
