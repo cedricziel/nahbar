@@ -15,7 +15,7 @@ import (
 )
 
 var clientSelect = `
-	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, c.care_level, c.care_level_since,
+	SELECT c.id::text, c.first_name, c.last_name, c.birth_date, COALESCE(cl.care_level, 0), cl.valid_from,
 	       c.street, c.zip, c.city, c.lat, c.lng, c.phone, c.email,
 	       COALESCE(c.payer_id::text,''), COALESCE(p.name,''), c.billing_mode, c.assignment_signed,
 	       c.assignment_valid_from, c.assignment_valid_until, c.budget_cents, c.verhinderung_budget_cents, c.relief_in_use, c.status, c.start_date, c.end_date,
@@ -34,7 +34,8 @@ var clientSelect = `
 	       ph.client_id IS NOT NULL, COALESCE(` + strings.ReplaceAll(photoVersionSQL, "p.", "ph.") + `, ''),
 	       ` + intakeColumns + `
 	FROM clients c LEFT JOIN payers p ON p.id=c.payer_id
-	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id`
+	LEFT JOIN client_photos ph ON ph.tenant_id=c.tenant_id AND ph.client_id=c.id
+	LEFT JOIN LATERAL client_care_level_on(c.id, CURRENT_DATE) cl ON true`
 
 type clientRequest struct {
 	FirstName               string    `json:"firstName"`
@@ -101,7 +102,7 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	}
 	if level := r.URL.Query().Get("careLevel"); level != "" && level != "all" {
 		args = append(args, level)
-		where = append(where, "c.care_level=$"+itoa(len(args)))
+		where = append(where, "COALESCE(cl.care_level, 0)=$"+itoa(len(args)))
 	}
 	if payer := r.URL.Query().Get("payerId"); payer != "" {
 		args = append(args, payer)
@@ -285,13 +286,18 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	start := parseDateOrToday(req.StartDate)
 	end, _ := parseOptionalDate(req.EndDate)
 	contacts, _ := json.Marshal(defaultContacts(req.Contacts))
+	careLevel, careLevelSince, refusal := s.env(r).changeCurrentCareLevel(id, current, req)
+	if refusal != nil {
+		refusal.write(w)
+		return
+	}
 	args := append([]any{
-		req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street, req.Zip, req.City,
+		req.FirstName, req.LastName, req.BirthDate, careLevel, req.Street, req.Zip, req.City,
 		req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts), req.InsuranceNumber,
 		c.TenantID, id, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
 		req.SubstituteWanted == nil || *req.SubstituteWanted, req.PreferredEmployeeIDs, req.ExcludedEmployeeIDs, req.CareHints,
-		req.ReliefInUse, req.Identifier, nilIfEmpty(derefString(req.CareLevelSince)),
+		req.ReliefInUse, req.Identifier, careLevelSince,
 	}, req.ClientIntake.args()...)
 	tag, err := s.q(r).Exec(r.Context(), `
 		UPDATE clients SET first_name=$1, last_name=$2, birth_date=$3, care_level=$4, street=$5, zip=$6, city=$7,

@@ -142,7 +142,7 @@ func (e actionEnv) bundleDocuments(m billingMonth, to pdf.Recipient, invoices []
 		if err != nil {
 			return nil, err
 		}
-		insured, _, err := e.clientInsured(inv.ClientID)
+		insured, _, err := e.clientInsured(inv.ClientID, inv.PeriodEnd)
 		if err != nil {
 			return nil, err
 		}

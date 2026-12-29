@@ -312,6 +312,12 @@ func scrubAbsenceAudit(p Plan) stmt {
 	return q(`SELECT scrub_client_absence_audit($1::uuid, $2)`, p.ID, ownActions)
 }
 
+// scrubCareLevelAudit empties the data copies of the audit entries of the
+// client's care levels. It runs before the care levels are deleted.
+func scrubCareLevelAudit(p Plan) stmt {
+	return q(`SELECT scrub_client_care_level_audit($1::uuid, $2)`, p.ID, ownActions)
+}
+
 func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 	if err := scrubAudit(ctx, db, tenantID, p); err != nil {
 		return err
@@ -325,6 +331,7 @@ func deleteRecord(ctx context.Context, db DB, tenantID string, p Plan) error {
 		stmts = []stmt{
 			deleteNotices(tenantID, p),
 			scrubAbsenceAudit(p),
+			scrubCareLevelAudit(p),
 			q(`SELECT erase_logins($1::uuid, NULL)`, p.ID),
 			q(`DELETE FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'`, tenantID, p.ID),
 			q(`DELETE FROM clients WHERE tenant_id=$1 AND id=$2`, tenantID, p.ID),
@@ -434,6 +441,8 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			 WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			// The amount and period stay for the invoices; the note may name a household.
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
+			scrubCareLevelAudit(p),
+			q(`DELETE FROM client_care_levels WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, care_level_since=NULL, street='', zip='', city='',
 			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', client_number='', contacts='[]',
@@ -442,7 +451,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
 			        advance_directive='unknown', advance_directive_place=''
 			 FROM tenants t WHERE t.id=c.tenant_id AND c.tenant_id=$1 AND c.id=$2`, tenantID, p.ID, now),
-		}, append(rows.forget(tenantID, "client_document"),
+		}, append(rows.forget(tenantID, "client_document", "client_care_level"),
 			rows.scrub(tenantID, "client_addon_price", "note"),
 			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level", "care_level_since",
 				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "identifier", "client_number", "contacts", "insurance_number")...))...)...)

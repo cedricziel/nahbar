@@ -130,7 +130,8 @@ func TestVerhinderungspflegeCountsAgainstTheYearlyAmount(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	e.setBankDetails(t, fx.ID)
-	e.exec(t, `UPDATE clients SET start_date='2026-01-01', budget_cents=NULL, care_level=3 WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE clients SET start_date='2026-01-01', budget_cents=NULL WHERE id=$1`, fx.ClientID)
+	e.exec(t, `UPDATE client_care_levels SET care_level=3 WHERE client_id=$1`, fx.ClientID)
 	e.exec(t, `UPDATE service_types SET category='verhinderungspflege' WHERE id=$1`, fx.ServiceID)
 	e.billMonth(t, fx, fx.ClientID, time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC), 100000)
 

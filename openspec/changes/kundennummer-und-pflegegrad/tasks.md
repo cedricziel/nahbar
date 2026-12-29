@@ -6,8 +6,8 @@
 
 ## 2. Pflegegradverlauf
 
-- [ ] 2.1 Verlauf speichern, bestehende Pflegegrade übernehmen (Verifikation: Migrationstest in `internal/db`)
-- [ ] 2.2 Verlauf in Auskunft, Archivierung und Anonymisierung (Verifikation: Tests in `internal/erasure`)
+- [x] 2.1 Verlauf speichern, bestehende Pflegegrade übernehmen (Verifikation: Migrationstest in `internal/db`)
+- [x] 2.2 Verlauf in Auskunft, Archivierung und Anonymisierung (Verifikation: Tests in `internal/erasure`)
 - [ ] 2.3 „seit“ im Kopf, Verlauf bei den Stammdaten (Verifikation: Widget-Tests bei 320 px und 1280 px)
 
 ## 3. Auslieferung

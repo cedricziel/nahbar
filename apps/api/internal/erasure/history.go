@@ -55,6 +55,9 @@ const clientRows = `
 	UNION ALL SELECT 'client_care_slot', id::text FROM client_care_slots WHERE tenant_id=$1 AND client_id=$2
 	UNION ALL SELECT 'client_care_slot', entity_id::text FROM entity_changes
 	          WHERE tenant_id=$1 AND entity='client_care_slot' AND COALESCE(after, before) ->> 'client_id' = $2
+	UNION ALL SELECT 'client_care_level', id::text FROM client_care_levels WHERE tenant_id=$1 AND client_id=$2
+	UNION ALL SELECT 'client_care_level', entity_id::text FROM entity_changes
+	          WHERE tenant_id=$1 AND entity='client_care_level' AND COALESCE(after, before) ->> 'client_id' = $2
 	UNION ALL SELECT 'care_proof', id::text FROM care_proofs WHERE tenant_id=$1 AND client_id=$2
 	UNION ALL SELECT 'budget_adjustment', id::text FROM client_budget_adjustments WHERE tenant_id=$1 AND client_id=$2
 	UNION ALL SELECT 'invoice', id::text FROM invoices WHERE tenant_id=$1 AND client_id=$2 AND status='draft'
@@ -121,6 +124,6 @@ func (t touched) redactTripLabels(tenantID string) stmt {
 // deletedWithRecord are the kinds of rows an erasure deletes by deleting the
 // record, whose history goes with them.
 var deletedWithRecord = map[Kind][]string{
-	Client:   {"client", "assignment", "visit", "visit_attachment", "client_document", "client_photo", "client_absence", "client_addon_price", "client_care_slot", "care_proof", "budget_adjustment", "invoice", "invoice_line"},
+	Client:   {"client", "assignment", "visit", "visit_attachment", "client_document", "client_photo", "client_absence", "client_addon_price", "client_care_slot", "client_care_level", "care_proof", "budget_adjustment", "invoice", "invoice_line"},
 	Employee: {"employee", "assignment", "visit", "visit_attachment", "absence", "trip", "travel_statement", "work_day", "employee_wage", "employee_personnel", "employee_document", "employee_contract_decision"},
 }

@@ -45,8 +45,7 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e := s.env(r)
-	insured, _, err := e.clientInsured(id)
-	if err != nil || (ownOnly(c, "leistungsnachweise.lesen") && c.ClientID != id) {
+	if !s.clientExists(r, id) || (ownOnly(c, "leistungsnachweise.lesen") && c.ClientID != id) {
 		fail(w, http.StatusNotFound, "client not found")
 		return
 	}
@@ -54,6 +53,11 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 	start, err := time.ParseInLocation("2006-01", month, time.Local)
 	if err != nil {
 		fail(w, http.StatusBadRequest, "month must be YYYY-MM")
+		return
+	}
+	insured, _, err := e.clientInsured(id, lastOfMonth(start))
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load client")
 		return
 	}
 	provider, err := e.letterhead()
@@ -68,6 +72,8 @@ func (s *Server) clientProofPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	writePDF(w, "Leistungsnachweis_"+month, body)
 }
+
+func lastOfMonth(start time.Time) string { return start.AddDate(0, 1, -1).Format(dayLayout) }
 
 // monthProofPDF renders the Leistungsnachweis of a client for the month that
 // begins at start.

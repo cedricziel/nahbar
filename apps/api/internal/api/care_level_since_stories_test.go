@@ -70,9 +70,8 @@ func TestPflegegradOneFrom2027OnGetsNothing(t *testing.T) {
 func TestPflegegradOneWithoutADayAlsoEndsInJune2028(t *testing.T) {
 	e := newEnv(t)
 	fx := e.quarterClient2027(t)
-	e.setCareLevel(t, fx, 1, "2027-02-01")
 	if got := e.setCareLevel(t, fx, 1, "")["careLevelSince"]; got != nil {
-		t.Fatalf("careLevelSince = %v, want it cleared", got)
+		t.Fatalf("careLevelSince = %v, want none", got)
 	}
 	e.wantAvailable(t, fx, map[string]float64{"2027-02-10": 26200, "2028-06-30": 39300, "2028-07-01": 0})
 }

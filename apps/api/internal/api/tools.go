@@ -438,8 +438,8 @@ func runDashboardSummary(tc *ToolContext, _ map[string]any) (any, error) {
 func runListClients(tc *ToolContext, args map[string]any) (any, error) {
 	query := "%" + strings.ToLower(argString(args, "query")) + "%"
 	rows, err := tc.Q.Query(tc.Ctx, `
-		SELECT c.id::text, c.first_name || ' ' || c.last_name, c.care_level
-		FROM clients c
+		SELECT c.id::text, c.first_name || ' ' || c.last_name, COALESCE(l.care_level, 0)
+		FROM clients c LEFT JOIN LATERAL client_care_level_on(c.id, CURRENT_DATE) l ON true
 		WHERE c.tenant_id=$1 AND c.status='active'
 		  AND (lower(c.first_name || ' ' || c.last_name) LIKE $2 OR lower(c.city) LIKE $2)
 		ORDER BY c.last_name LIMIT 25`, tc.TenantID, query)

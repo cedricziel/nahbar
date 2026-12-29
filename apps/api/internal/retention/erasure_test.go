@@ -78,6 +78,14 @@ func TestEraseHonoursEachTenantsPeriods(t *testing.T) {
 	if got := e.count(t, `SELECT first_name || street || insurance_number || client_number || birth_date FROM clients WHERE id=$1`, allOver); got != "Anonymisiert1900-01-01" {
 		t.Errorf("client not anonymised: %q", got)
 	}
+	// Story: pflegegradverlauf: Anonymisierter Kunde
+	if got := e.count(t, `SELECT (SELECT count(*) FROM client_care_levels WHERE client_id=$1) || '/' || (SELECT count(*) FROM entity_changes
+		WHERE entity='client_care_level' AND COALESCE(after, before) ->> 'client_id' = $1::text)`, allOver); got != "0/0" {
+		t.Errorf("care levels / their change log after every period = %s, want none", got)
+	}
+	if got := e.count(t, `SELECT count(*) FROM client_care_levels WHERE client_id=$1`, careOver); got != "1" {
+		t.Errorf("%s care levels before the billing period ended, want 1", got)
+	}
 	if got := e.count(t, `SELECT count(*) FROM client_documents WHERE client_id=$1`, allOver); got != "0" {
 		t.Errorf("%s documents kept after every period", got)
 	}
