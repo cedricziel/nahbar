@@ -17,8 +17,11 @@ import (
 
 const tripSelect = `
 	SELECT t.id::text, t.employee_id::text, e.first_name || ' ' || e.last_name,
-	       to_char(t.trip_date,'YYYY-MM-DD'), t.from_label, t.to_label, t.distance_km,
-	       t.distance_source, t.rate_cents, t.amount_cents, t.status, COALESCE(t.statement_id::text,'')
+	       to_char(t.trip_date,'YYYY-MM-DD'),
+	       CASE WHEN t.kind='shopping' THEN 'Einkaufsfahrt' || CASE WHEN t.company_car THEN ' (Dienstwagen)' ELSE '' END
+	            ELSE t.from_label END, t.to_label, t.distance_km,
+	       t.distance_source, t.rate_cents, t.amount_cents, t.status, COALESCE(t.statement_id::text,''),
+	       t.kind, t.company_car, COALESCE(t.visit_id::text,'')
 	FROM trips t JOIN employees e ON e.id=t.employee_id`
 
 const travelStatementSelect = `
@@ -114,9 +117,9 @@ func (s *Server) listTrips(w http.ResponseWriter, r *http.Request) {
 }
 
 type tripRecord struct {
-	EmployeeID, StatementID, Status string
-	Km                              float64
-	Rate                            int
+	EmployeeID, StatementID, Status, Kind string
+	Km                                    float64
+	Rate                                  int
 }
 
 // tripAmountCents is the reimbursement for km at rate cents per kilometre.
@@ -133,10 +136,10 @@ func (s *Server) tripAccess(w http.ResponseWriter, r *http.Request, id, permissi
 		team string
 	)
 	err := s.q(r).QueryRow(r.Context(), `
-		SELECT t.employee_id::text, COALESCE(t.statement_id::text,''), t.status, t.distance_km, t.rate_cents, e.team
+		SELECT t.employee_id::text, COALESCE(t.statement_id::text,''), t.status, t.kind, t.distance_km, t.rate_cents, e.team
 		FROM trips t JOIN employees e ON e.id=t.employee_id
 		WHERE t.tenant_id=$1 AND t.id=$2`, c.TenantID, id).
-		Scan(&rec.EmployeeID, &rec.StatementID, &rec.Status, &rec.Km, &rec.Rate, &team)
+		Scan(&rec.EmployeeID, &rec.StatementID, &rec.Status, &rec.Kind, &rec.Km, &rec.Rate, &team)
 	switch {
 	case !mustUUID(id) || err != nil || !can(c, permission):
 		fail(w, http.StatusNotFound, "trip not found")
@@ -192,6 +195,10 @@ func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newKm := round1(*req.DistanceKm)
+	if trip.Kind == tripKindShopping && !validShoppingKm(newKm) {
+		fail(w, http.StatusBadRequest, "distanceKm must be above 0 and at most 300")
+		return
+	}
 	amount := tripAmountCents(newKm, trip.Rate)
 	if _, err := s.q(r).Exec(r.Context(), `
 		UPDATE trips SET distance_km=$1, amount_cents=$2, distance_source='manual', status='complete'
@@ -206,8 +213,9 @@ func (s *Server) correctTrip(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
-// discardTrip drops an incomplete trip that cannot be completed. The row stays
-// so the chain rebuild does not derive it again.
+// discardTrip drops an incomplete trip that cannot be completed, or a shopping
+// trip entered by mistake. The row stays so the chain rebuild does not derive
+// it again.
 func (s *Server) discardTrip(w http.ResponseWriter, r *http.Request) {
 	c := claimsFrom(r.Context())
 	id := chi.URLParam(r, "id")
@@ -225,12 +233,21 @@ func (s *Server) discardTrip(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if trip.Status != "incomplete" {
+	enteredTrip := trip.Kind == tripKindShopping && trip.Status == "complete"
+	if trip.Status != "incomplete" && !enteredTrip {
 		fail(w, http.StatusConflict, "only incomplete trips can be discarded")
+		return
+	}
+	if s.tripLocked(r, trip.StatementID) {
+		fail(w, http.StatusConflict, "travel statement is locked")
 		return
 	}
 	if _, err := s.q(r).Exec(r.Context(), `UPDATE trips SET status='discarded' WHERE tenant_id=$1 AND id=$2`, c.TenantID, id); err != nil {
 		fail(w, http.StatusInternalServerError, "could not discard trip")
+		return
+	}
+	if err := refreshOpenStatement(r.Context(), s.q(r), c.TenantID, trip.StatementID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not refresh travel statement")
 		return
 	}
 	s.audit(r, "discard", "trip", id, map[string]any{"status": trip.Status}, map[string]any{"status": "discarded", "reason": reason})
@@ -521,23 +538,29 @@ func (s *Server) approvedStatement(w http.ResponseWriter, r *http.Request) (Trav
 	return TravelStatement{}, nil, false
 }
 
-// statementRate is the common per-km rate of the trips in cents, or 0 when
-// the trips were reimbursed at different rates.
+// statementRate is the common per-km rate of the reimbursed trips in cents, 0
+// when they were reimbursed at different rates, and pdf.NoRate when every trip
+// was made in a company car.
 func statementRate(trips []Trip) int {
-	if len(trips) == 0 {
-		return 0
-	}
+	rate := pdf.NoRate
 	for _, t := range trips {
-		if t.RateCents != trips[0].RateCents {
+		switch {
+		case t.CompanyCar:
+		case rate == pdf.NoRate:
+			rate = t.RateCents
+		case rate != t.RateCents:
 			return 0
 		}
 	}
-	return trips[0].RateCents
+	return rate
 }
 
 func rateEuro(cents int) string {
-	if cents == 0 {
+	switch cents {
+	case 0:
 		return "gemischt"
+	case pdf.NoRate:
+		return "–"
 	}
 	return formatDecimal2(float64(cents)/100) + " EUR"
 }
@@ -660,12 +683,15 @@ func (s *Server) exportPayrollCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
-	// Per statement: the rate of its trips, or 0 when they differ.
+	// Per statement what statementRate tells for one.
 	rates := map[string]int{}
 	rateRows, err := s.q(r).Query(r.Context(), `
-		SELECT statement_id::text, CASE WHEN MIN(rate_cents)=MAX(rate_cents) THEN MIN(rate_cents) ELSE 0 END
+		SELECT statement_id::text, CASE
+		           WHEN bool_and(t.company_car) THEN `+strconv.Itoa(pdf.NoRate)+`
+		           WHEN MIN(rate_cents) FILTER (WHERE NOT t.company_car)=MAX(rate_cents) THEN MAX(rate_cents)
+		           ELSE 0 END
 		FROM trips t JOIN travel_statements ts ON ts.id=t.statement_id
-		WHERE t.tenant_id=$1 AND ts.status='approved' AND ts.signed_at IS NOT NULL
+		WHERE t.tenant_id=$1 AND t.status='complete' AND ts.status='approved' AND ts.signed_at IS NOT NULL
 		  AND ts.period_start >= $2 AND ts.period_start < $3
 		GROUP BY statement_id`, c.TenantID, start, start.AddDate(0, 1, 0))
 	if err != nil {
@@ -739,7 +765,7 @@ func scanTrip(row interface{ Scan(...any) error }) (Trip, error) {
 	var item Trip
 	err := row.Scan(&item.ID, &item.EmployeeID, &item.EmployeeName, &item.TripDate, &item.FromLabel,
 		&item.ToLabel, &item.DistanceKm, &item.DistanceSource, &item.RateCents, &item.AmountCents,
-		&item.Status, &item.StatementID)
+		&item.Status, &item.StatementID, &item.Kind, &item.CompanyCar, &item.VisitID)
 	return item, err
 }
 

@@ -639,6 +639,11 @@ type Trip struct {
 	AmountCents    int     `json:"amountCents"`
 	Status         string  `json:"status"`
 	StatementID    *string `json:"statementId,omitempty"`
+	// Kind is "travel" for a trip derived from check-in and check-out and
+	// "shopping" for one the carer entered on the visit VisitID.
+	Kind       string `json:"kind"`
+	CompanyCar bool   `json:"companyCar"`
+	VisitID    string `json:"visitId"`
 }
 
 type TravelStatement struct {

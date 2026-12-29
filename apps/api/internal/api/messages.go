@@ -114,6 +114,7 @@ var userMessages = map[string]userMessage{
 	"the series has no staffing pair":                                       {"no_staffing_pair", "Die Serie ist keine Doppelbesetzung."},
 	"validFrom must not lie before the series starts":                       {"", "Der Beginn der zweiten Kraft darf nicht vor dem Beginn der Serie liegen."},
 	"date, startTime and endTime must be valid and the end after the start": {"", "Bitte Datum, Beginn und Ende prüfen. Das Ende muss nach dem Beginn liegen."},
+	"distanceKm must be above 0 and at most 300":                            {"", "Die Kilometer einer Einkaufsfahrt müssen größer als 0 und höchstens 300 sein."},
 	"distanceKm must be between 0 and 5000":                                 {"", "Die Strecke muss zwischen 0 und 5.000 km liegen."},
 	"email and password are required":                                       {"", "Bitte E-Mail und Passwort eingeben."},
 	"entity must be a name like client and id a UUID":                       {"", "Bitte einen gültigen Datensatz angeben."},

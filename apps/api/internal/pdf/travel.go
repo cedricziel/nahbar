@@ -14,6 +14,9 @@ type TravelTrip struct {
 	AmountCents    int
 }
 
+// NoRate is the RateCents of a statement without reimbursed kilometres.
+const NoRate = -1
+
 // TravelStatement is an approved monthly travel cost statement. RateCents is
 // zero when the trips use different rates.
 type TravelStatement struct {
@@ -130,8 +133,11 @@ func travelConfirmation(doc *fpdf.Fpdf, st TravelStatement, width float64) {
 }
 
 func rateText(cents int) string {
-	if cents == 0 {
+	switch cents {
+	case 0:
 		return "gemischt"
+	case NoRate:
+		return "–"
 	}
 	return formatMoney(cents) + " € / km"
 }
