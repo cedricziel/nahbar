@@ -79,6 +79,7 @@ Client clientFromJson(Json row) => Client(
   careHints: row.text('careHints'),
   insuranceNumber: row.text('insuranceNumber'),
   identifier: row.text('identifier'),
+  clientNumber: row.text('clientNumber'),
   endDate: row.optionalDay('endDate'),
   assignmentValidFrom: row.optionalDay('assignmentValidFrom'),
   assignmentValidUntil: row.optionalDay('assignmentValidUntil'),
@@ -382,6 +383,12 @@ DocumentInterval documentIntervalFromJson(Json row) => DocumentInterval(
   months: (row['months'] as num?)?.toInt(),
   defaultMonths: (row['defaultMonths'] as num?)?.toInt(),
   custom: row['custom'] == true,
+);
+
+ClientNumberFormat clientNumberFormatFromJson(Json row) => ClientNumberFormat(
+  prefix: row.text('prefix'),
+  nextNumber: (row['nextNumber'] as num).toInt(),
+  digits: (row['digits'] as num).toInt(),
 );
 
 Personnel personnelFromJson(Json row) {

@@ -357,6 +357,7 @@ class _ClientDialogState extends State<ClientDialog>
       intake: intake.intake,
       insuranceNumber: normalizedInsuranceNumber,
       identifier: identifier.text.trim(),
+      clientNumber: widget.existing?.clientNumber ?? '',
       endDate: endDate,
       assignmentValidFrom: assignment ? assignmentFrom : null,
       assignmentValidUntil: assignment ? assignmentUntil : null,

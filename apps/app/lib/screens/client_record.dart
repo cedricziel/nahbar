@@ -110,6 +110,12 @@ class ClientRecord extends StatelessWidget {
           value: dateDe(client.birthDate),
           icon: Icons.cake_outlined,
         ),
+        if (client.clientNumber.isNotEmpty)
+          InfoRow(
+            label: 'Kundennummer',
+            value: client.clientNumber,
+            icon: Icons.numbers,
+          ),
         if (client.identifier.isNotEmpty)
           InfoRow(label: 'Kennung', value: client.identifier, icon: Icons.tag),
         InfoRow(

@@ -1924,6 +1924,19 @@ class ApiClient {
         emptyOk: true,
       );
 
+  Future<ClientNumberFormat> clientNumberFormat() async =>
+      clientNumberFormatFromJson(await _request('/tenant/client-numbers'));
+
+  Future<void> setClientNumberFormat(ClientNumberFormat format) => _request(
+    '/tenant/client-numbers',
+    method: 'PUT',
+    data: {
+      'prefix': format.prefix,
+      'nextNumber': format.nextNumber,
+      'digits': format.digits,
+    },
+  );
+
   Future<List<DocumentInterval>> documentIntervals() =>
       _list('/tenant/document-intervals', documentIntervalFromJson);
 

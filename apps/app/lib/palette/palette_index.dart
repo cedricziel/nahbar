@@ -179,7 +179,7 @@ class PaletteIndex {
                   ),
               ],
             ),
-            [c.street, c.zip, c.payer],
+            [c.clientNumber, c.street, c.zip, c.payer],
           ),
         );
       }

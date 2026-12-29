@@ -36,13 +36,15 @@ void main() {
     final lines = csvLines(file);
     expect(
       lines.first,
-      'Name;Kennung;Ort;Geburtsdatum;Alter;Pflegegrad;Telefon;'
+      'Name;Kundennummer;Kennung;Ort;Geburtsdatum;Alter;Pflegegrad;Telefon;'
       'Versichertennummer;Kostenträger;Abrechnung;Status',
     );
     expect(lines, hasLength(appState.clients.length + 1));
     expect(
       lines[1],
-      startsWith('${appState.clients.first.name};;Düsseldorf;12.03.1941;'),
+      startsWith(
+        '${appState.clients.first.name};10001;;Düsseldorf;12.03.1941;',
+      ),
     );
     expect(
       lines[1],
