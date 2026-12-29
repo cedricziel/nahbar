@@ -50,6 +50,8 @@ void main() {
   /// Ends the session's timers before the test ends.
   Future<void> leave(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    // Closing a room asks for the list once more.
+    await tester.pumpAndSettle();
     appState.openDemo();
   }
 
