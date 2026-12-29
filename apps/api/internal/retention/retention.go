@@ -12,7 +12,8 @@
 //
 // The job also deletes webhook deliveries from the log once they are
 // WebhookDeliveryDays old; they hold no payload, but they name the events a
-// tenant's systems received. OAuth codes, tokens, unused grants and clients are
+// tenant's systems received. Chat messages go only for a tenant that set a
+// period, as chat.go describes. OAuth codes, tokens, unused grants and clients are
 // removed as oauth.go describes.
 //
 // The job runs as the application role, one transaction per tenant with the
@@ -288,6 +289,7 @@ func RunAndLog(pool *pgxpool.Pool, days int) func(context.Context) {
 		_ = PurgeAndLog(ctx, pool, days)
 		_ = PurgeDeliveriesAndLog(ctx, pool)
 		_ = PurgeNoticesAndLog(ctx, pool)
+		_ = PurgeChatAndLog(ctx, pool)
 		_ = PurgeOAuthAndLog(ctx, pool)
 		_ = EraseAndLog(ctx, pool)
 		_ = MaintainAccessLogAndLog(ctx, pool)
