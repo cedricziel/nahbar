@@ -25,9 +25,9 @@
 
 ## 5. Aufbewahrung und Betroffenenrechte
 
-- [ ] 5.1 Einstellbare Frist im Aufbewahrungslauf; Verifikation: Story-Tests „Keine Frist eingestellt“ und „Frist eingestellt“ mit festgelegter Zeit
-- [ ] 5.2 Suche für den Datenschutz, Datenauskunft, Pseudonymisierung und Hinweis vor dem Löschen einer Kundin; Verifikation: Story-Tests „Löschersuchen einer Kundin“, „Suche ohne Berechtigung“, „Modul ausgeschaltet“ und „Datenauskunft einer Mitarbeiterin“
-- [ ] 5.3 `docs/protokollierung.md`, `docs/oberflaeche.md` und `docs/datenschutz/verarbeitungsverzeichnis.md` ergänzen; Verifikation: Angaben gegen den Code geprüft
+- [x] 5.1 Einstellbare Frist im Aufbewahrungslauf; Verifikation: Story-Tests „Keine Frist eingestellt“ und „Frist eingestellt“ mit festgelegter Zeit
+- [x] 5.2 Suche für den Datenschutz, Datenauskunft, Pseudonymisierung und Hinweis vor dem Löschen einer Kundin; Verifikation: Story-Tests „Löschersuchen einer Kundin“, „Suche ohne Berechtigung“, „Modul ausgeschaltet“ und „Datenauskunft einer Mitarbeiterin“
+- [x] 5.3 `docs/protokollierung.md`, `docs/oberflaeche.md` und `docs/datenschutz/verarbeitungsverzeichnis.md` ergänzen; Verifikation: Angaben gegen den Code geprüft
 
 ## 6. Verifikation und Auslieferung
 

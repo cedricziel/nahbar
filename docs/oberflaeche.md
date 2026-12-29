@@ -170,7 +170,8 @@ vergebene Bereich. Datumswerte erwarten `JJJJ-MM-TT`, Monatswerte `JJJJ-MM`.
 | `/settings` | Einstellungen, erster verfügbarer Reiter | `uebersicht.lesen:team` |
 | **Neu** `/settings/services` | Leistungen und Preise | `uebersicht.lesen:team` |
 | **Neu** `/settings/client-choices` | Kundenlisten: Aufgaben, Besonderheiten und Herkunft für das Erstgespräch | `uebersicht.lesen:team` und `klienten.lesen`, bearbeiten mit `kataloge.bearbeiten` |
-| **Neu** `/settings/tenant`, `/settings/billing`, `/settings/privacy` | Mandant, Rechnungsdaten, Datenschutz | `uebersicht.lesen:team` |
+| **Neu** `/settings/tenant`, `/settings/billing` | Mandant, Rechnungsdaten | `uebersicht.lesen:team` |
+| **Neu** `/settings/privacy` | Datenschutz: Aufbewahrungsfristen, „Chatnachrichten“ (Frist in Monaten, leer heißt unbegrenzt) und „Chat durchsuchen“. Die beiden Chat-Karten erscheinen nur mit Anmeldung. | `uebersicht.lesen:team`, Fristen ändern mit `mandant.verwalten`, „Chat durchsuchen“ nur mit `datenschutz.verwalten` |
 | **Neu** `/settings/users` | Benutzer und Zugänge | Anmeldung, `uebersicht.lesen:team` und `zugaenge.verwalten` |
 | **Neu** `/settings/webhooks` | Webhook-Liste | Anmeldung, `uebersicht.lesen:team` und `webhooks.verwalten` |
 | `/settings/webhooks/:id` | Webhook-Details | `webhooks.verwalten` |
@@ -197,6 +198,19 @@ ihren Entwurf oder das ausgewählte Objekt.
 - Einsätze erfassen, korrigieren, absagen oder vertreten, Abwesenheiten
   beantragen, Unterschriften oder Anhänge erfassen sowie Archivierung und Löschung
   bestätigen. Datumsauswahl, Suche, Hinweise und Bestätigungen bleiben temporär.
+- Datenauskunft herunterladen. Der Dialog weist vorher auf den Chat hin: bei
+  Mitarbeitenden auf mögliche Angaben über Dritte in ihren Nachrichten, bei
+  Kunden darauf, dass Nachrichten über sie in der Auskunft fehlen.
+- Einen gesperrten Zugang ohne Mitarbeiter- oder Kundendatensatz anonymisieren,
+  über das Menü der Zeile unter „Benutzer“, bestätigt mit dem Namen des Zugangs.
+  Der Eintrag erfordert `datenschutz.verwalten`.
+
+Bei Kunden bieten Datenauskunft und Löschdialog mit `datenschutz.verwalten` die
+Schaltfläche „Chat durchsuchen“. Sie öffnet `/settings/privacy` und trägt den
+Nachnamen als Suchbegriff ein, bei weniger als drei Zeichen den vollen Namen. Die
+Suche startet erst nach Angabe des Anlasses. Der Name geht über `extra` von
+`go_router` mit, nicht über den Pfad oder die Query. Schreibe Namen von Personen nie
+in eine Route.
 
 Verlauf und Versionsvergleich, Arbeitstag, Kundenabwesenheiten und
 Kundendokumente, Kontaktdaten und Anhänge am Einsatz sowie verbundene Apps
