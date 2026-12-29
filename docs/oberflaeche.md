@@ -203,7 +203,10 @@ ihren Entwurf oder das ausgewählte Objekt.
   Kunden darauf, dass Nachrichten über sie in der Auskunft fehlen.
 - Einen gesperrten Zugang ohne Mitarbeiter- oder Kundendatensatz anonymisieren,
   über das Menü der Zeile unter „Benutzer“, bestätigt mit dem Namen des Zugangs.
-  Der Eintrag erfordert `datenschutz.verwalten`.
+  Der Eintrag erfordert `datenschutz.verwalten` und erscheint nur bei Zugängen,
+  die man verwalten darf.
+- Eine Aufbewahrungsfrist für Chatnachrichten einstellen oder verkürzen, nach
+  Bestätigung, weil auch vorhandene Nachrichten gelöscht werden.
 
 Bei Kunden bieten Datenauskunft und Löschdialog mit `datenschutz.verwalten` die
 Schaltfläche „Chat durchsuchen“. Sie öffnet `/settings/privacy` und trägt den
