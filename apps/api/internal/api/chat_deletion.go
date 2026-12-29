@@ -29,7 +29,9 @@ func (s *Server) deleteChatMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	c := claimsFrom(r.Context())
 	var err error
-	if message.DeletedAt == nil {
+	if message.DeletedAt != nil {
+		markReplayed(r.Context())
+	} else {
 		var rows pgx.Rows
 		rows, err = s.q(r).Query(r.Context(), `UPDATE chat_messages m SET body = '', mentions = '{}', mention_at = '{}',
 				visit_id = NULL, visit_start = NULL, visit_end = NULL, visit_service = '', deleted_at = now(), deleted_by = $2
