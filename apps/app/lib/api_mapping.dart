@@ -35,7 +35,7 @@ DateTime monthOfApi(String key) {
       : DateTime(1970);
 }
 
-extension _Fields on Json {
+extension JsonFields on Json {
   String text(String key) => this[key] as String? ?? '';
   String? optionalText(String key) {
     final value = text(key);

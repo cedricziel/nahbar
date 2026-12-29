@@ -10,6 +10,7 @@ import 'api_mapping.dart';
 import 'appearance.dart';
 import 'care_demand_model.dart';
 import 'changes_model.dart';
+import 'chat_store.dart';
 import 'billing_run_model.dart';
 import 'care_proof_model.dart';
 import 'client_absence_model.dart';
@@ -81,6 +82,34 @@ class AppState extends ChangeNotifier implements ImportService {
   }
 
   bool get connected => currentUser != null;
+
+  /// The staff chat of the signed-in person; null in the demo, without the
+  /// module `chat` and without `chat.nutzen`.
+  ChatStore? get chatStore => _chatStore;
+  ChatStore? _chatStore;
+  ApiUser? _chatUser;
+
+  /// Ends the chat with the session or the right to it.
+  void _syncChat() {
+    final user = can('chat.nutzen') ? currentUser : null;
+    if (identical(user, _chatUser)) return;
+    _chatStore?.dispose();
+    _chatUser = user;
+    _chatStore = user == null
+        ? null
+        : ChatStore(
+            _api.staffChat,
+            me: ChatPerson(id: user.id, name: user.name),
+            now: _now,
+          );
+  }
+
+  @override
+  void notifyListeners() {
+    _syncChat();
+    super.notifyListeners();
+  }
+
   String? get token => connected ? _api.token : null;
   bool loading = false;
   DateTime? scheduleWeek;
@@ -3087,6 +3116,7 @@ class AppState extends ChangeNotifier implements ImportService {
   void dispose() {
     _network?.cancel();
     _syncRetry?.cancel();
+    _chatStore?.dispose();
     super.dispose();
   }
 
