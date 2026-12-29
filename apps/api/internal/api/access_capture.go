@@ -40,6 +40,8 @@ type accessRecord struct {
 	caller *Caller
 	entity string
 	ids    []string
+	// unlogged leaves a successful request out of the log, see noteUnlogged.
+	unlogged bool
 	// tools are the entries of the tool calls; logAccess writes them with the
 	// request's own once its transaction has ended and released its connection.
 	tools []accesslog.Entry
@@ -65,6 +67,17 @@ func noteAccessIDs(ctx context.Context, ids []string) {
 	if a := accessRecordFrom(ctx); a != nil {
 		a.mu.Lock()
 		a.ids = ids
+		a.mu.Unlock()
+	}
+}
+
+// noteUnlogged keeps the request out of the access log unless it fails, for the
+// chat's automatic polls and read state: at one poll every five seconds they
+// would fill the log with nothing but the fact that a room was left open.
+func noteUnlogged(ctx context.Context) {
+	if a := accessRecordFrom(ctx); a != nil {
+		a.mu.Lock()
+		a.unlogged = true
 		a.mu.Unlock()
 	}
 }
@@ -147,12 +160,12 @@ func (s *Server) logAccess(next http.Handler) http.Handler {
 				}
 			}
 			rec.mu.Lock()
-			caller, entity, ids, tools := rec.caller, rec.entity, rec.ids, rec.tools
+			caller, entity, ids, tools, unlogged := rec.caller, rec.entity, rec.ids, rec.tools, rec.unlogged
 			rec.mu.Unlock()
 			if finished && status == http.StatusOK && ww.BytesWritten() == 0 && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
 				status = http.StatusGatewayTimeout // nothing was written and the Timeout middleware answers 504
 			}
-			if !photoServed(r, status) {
+			if !photoServed(r, status) && (!unlogged || status >= http.StatusBadRequest) {
 				e := s.accessEntry(r, caller, status, started)
 				e.Entity, e.EntityIDs = entity, ids
 				s.access.Record(e)

@@ -1,5 +1,7 @@
 package api
 
+import "net/http"
+
 func (s *Server) chatRoutes(m moduleRouter) {
 	m.get("/chat/rooms", "chat.nutzen", s.listChatRooms)
 	m.post("/chat/rooms", "chatraeume.verwalten", s.idempotent(s.createChatRoom))
@@ -12,7 +14,10 @@ func (s *Server) chatRoutes(m moduleRouter) {
 	m.post("/chat/rooms/{id}/messages", "chat.nutzen", s.sendChatMessage)
 	m.get("/chat/rooms/{id}/messages/{messageId}/replies", "chat.nutzen", s.listChatReplies)
 	m.post("/chat/rooms/{id}/messages/{messageId}/replies", "chat.nutzen", s.sendChatMessage)
-	m.post("/chat/rooms/{id}/messages/{messageId}/reactions", "chat.nutzen", s.reactToChatMessage)
+	// A reaction is no event: it would keep who was in which room.
+	m.private(http.MethodPost, "/chat/rooms/{id}/messages/{messageId}/reactions", "chat.nutzen", s.reactToChatMessage)
 	m.delete("/chat/rooms/{id}/messages/{messageId}", "chatnachrichten.loeschen", s.deleteChatMessage)
+	m.private(http.MethodPost, "/chat/rooms/{id}/read", "chat.nutzen", s.markChatRead)
+	m.get("/chat/counters", "chat.nutzen", s.getChatCounters)
 	m.get("/chat/candidates", "chatraeume.verwalten", s.listChatCandidates)
 }

@@ -27,6 +27,8 @@ type ChatRoom struct {
 	// CanTakeOver is set on rooms the caller does not belong to.
 	CanTakeOver *bool `json:"canTakeOver,omitempty"`
 	*ChatRoomContent
+	// Activity is set in the list, on the caller's rooms.
+	*ChatRoomActivity
 }
 
 // ChatRoomContent is what only members see of a room.
@@ -56,11 +58,18 @@ func (s *Server) listChatRooms(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load chat rooms")
 		return
 	}
+	activity, err := s.chatActivity(r)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load chat rooms")
+		return
+	}
 	c := claimsFrom(r.Context())
 	items := []ChatRoom{}
 	for _, row := range rows {
 		if row.visibleTo(c) {
-			items = append(items, row.view(c))
+			room := row.view(c)
+			room.ChatRoomActivity = activity[row.ID]
+			items = append(items, room)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})

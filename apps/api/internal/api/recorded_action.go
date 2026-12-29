@@ -140,7 +140,7 @@ func (s *Server) recordAction(spec routeSpec) func(http.Handler) http.Handler {
 			r = r.WithContext(context.WithValue(r.Context(), actionBufferKey, buf))
 			flush := func(allowDefault bool) {
 				actions := buf.take()
-				if allowDefault && len(actions) == 0 && writesData(r.Method) && !spec.Dispatch && !buf.replayed && !buf.flushedBeforeCommit && claimsFrom(r.Context()) != nil {
+				if allowDefault && len(actions) == 0 && writesData(r.Method) && !spec.Dispatch && !spec.Private && !buf.replayed && !buf.flushedBeforeCommit && claimsFrom(r.Context()) != nil {
 					actions = append(actions, defaultAction(r, spec))
 				}
 				q := s.q(r)

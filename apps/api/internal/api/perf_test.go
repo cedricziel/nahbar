@@ -50,6 +50,8 @@ func perfCases(now time.Time) []perfCase {
 		{"dashboard team A", "/api/v1/dashboard?month=" + month + "&team=Team+A"},
 		{"dashboard team 1", "/api/v1/dashboard?month=" + month + "&team=Team+1"},
 		{"invoices team", "/api/v1/invoices?status=issued&team=Team+A"},
+		{"chat counters", "/api/v1/chat/counters"},
+		{"chat rooms", "/api/v1/chat/rooms"},
 	}
 }
 
@@ -129,7 +131,7 @@ func TestEndpointLatencyAtScale(t *testing.T) {
 func (e *itEnv) bulkLoad(t *testing.T, fx tenantFx) {
 	t.Helper()
 	t.Cleanup(func() {
-		for _, table := range []string{"trips", "visits", "invoice_lines", "invoices", "absences", "assignments", "travel_statements"} {
+		for _, table := range []string{"chat_messages", "trips", "visits", "invoice_lines", "invoices", "absences", "assignments", "travel_statements"} {
 			_, _ = e.owner.Exec(context.Background(), fmt.Sprintf(`DELETE FROM %s WHERE tenant_id=$1`, table), fx.ID)
 		}
 	})
@@ -168,13 +170,28 @@ func (e *itEnv) bulkLoad(t *testing.T, fx tenantFx) {
 		 FROM generate_series(1,3000) x(g)
 		 JOIN (SELECT id, row_number() OVER (ORDER BY id) rn FROM employees WHERE tenant_id=$1) e ON e.rn=1+(x.g::bigint*37)%61`,
 	}
+	statements = append(statements,
+		`INSERT INTO chat_rooms (tenant_id, name, kind) SELECT $1, 'Perf '||g, 'alle' FROM generate_series(1,19) g`,
+		// 60k messages, a fifth of them replies, some naming the office login.
+		`INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body)
+		 SELECT md5('perf'||$1||x.g)::uuid, $1, r.id, u.id, 'Perf '||x.g
+		 FROM generate_series(1,48000) x(g)
+		 JOIN (SELECT id, row_number() OVER (ORDER BY id) - 1 AS rn FROM chat_rooms WHERE tenant_id=$1) r ON r.rn=x.g%20
+		 JOIN (SELECT id, row_number() OVER (ORDER BY id) - 1 AS rn FROM users WHERE tenant_id=$1 AND client_id IS NULL) u
+		   ON u.rn=(x.g/7)%4
+		 ORDER BY x.g`,
+		`UPDATE chat_messages SET mentions=ARRAY[(SELECT id FROM users WHERE tenant_id=$1 AND email LIKE 'office@%')], mention_at='{0}'
+		 WHERE tenant_id=$1 AND seq%40=0`,
+		`INSERT INTO chat_messages (tenant_id, room_id, author_id, parent_id, body)
+		 SELECT $1, m.room_id, (SELECT id FROM users WHERE tenant_id=$1 AND email LIKE 'pdl@%'), m.id, 'Antwort'
+		 FROM chat_messages m WHERE m.tenant_id=$1 AND m.seq%4=0`)
 	// The simple protocol rejects unused arguments, so the fixture ids are
 	// substituted into the statements.
 	ids := strings.NewReplacer("$1", "'"+fx.ID+"'", "$2", "'"+fx.PayerID+"'", "$3", "'"+fx.ServiceID+"'")
 	for _, q := range statements {
 		e.exec(t, ids.Replace(q))
 	}
-	for _, table := range []string{"employees", "clients", "assignments", "visits", "trips", "invoices", "absences"} {
+	for _, table := range []string{"employees", "clients", "assignments", "visits", "trips", "invoices", "absences", "chat_messages"} {
 		e.exec(t, "ANALYZE "+table)
 	}
 }

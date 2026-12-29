@@ -71,6 +71,7 @@ func (s *Server) messageRoom(w http.ResponseWriter, r *http.Request) (id string,
 
 // chatMessageRow is a stored entry of a room.
 type chatMessageRow struct {
+	RoomID          string
 	ID              string
 	Seq             int64
 	At              time.Time
@@ -90,15 +91,14 @@ type chatMessageRow struct {
 	EventMembership string
 }
 
-const chatMessageColumns = `m.id::text, m.seq, m.created_at, m.author_id::text, m.body,
+const chatMessageColumns = `m.room_id::text, m.id::text, m.seq, m.created_at, m.author_id::text, m.body,
 	m.event, m.event_user_ids::text[], m.event_membership, m.parent_id::text, m.mentions::text[], m.mention_at, m.deleted_at,
 	m.visit_id::text, m.visit_start, m.visit_end, m.visit_service,
 	m.deleted_by::text`
 
 func scanChatMessage(row pgx.CollectableRow) (m chatMessageRow, err error) {
-	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt,
+	return m, row.Scan(&m.RoomID, &m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt,
 		&m.VisitID, &m.VisitStart, &m.VisitEnd, &m.VisitService, &m.DeletedBy)
-	return m, err
 }
 
 // chatPage is a slice of the history, oldest first.
@@ -114,13 +114,19 @@ type chatPageRequest struct {
 	before, after string
 	oldest        bool
 	limit         int
+	// poll marks a request the app repeats by itself.
+	poll bool
 }
 
 func readChatPageRequest(w http.ResponseWriter, r *http.Request) (chatPageRequest, bool) {
 	f := newListFilters(r)
-	f.only("before", "after", "from", "limit")
+	f.only("before", "after", "from", "limit", "poll")
 	p := chatPageRequest{before: f.uuid("before"), after: f.uuid("after"), limit: f.limit("limit", chatPageDefault, chatPageMax)}
-	p.oldest = f.oneOf("from", "newest", "oldest") == "oldest"
+	from := f.oneOf("from", "newest", "oldest")
+	p.oldest = from == "oldest"
+	// The app polls for what is new. Reading back is a view like any other,
+	// whatever the request says about itself.
+	p.poll = f.oneOf("poll", "true", "false") == "true" && p.before == "" && from == ""
 	// A page starts at one place only.
 	if p.before != "" && p.after != "" || p.oldest && p.before+p.after != "" {
 		f.invalid = true
@@ -296,8 +302,17 @@ type chatThread struct {
 // chatRepliesOf sums up the replies below each of the messages, and lists who
 // wrote them.
 func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*chatThread, error) {
-	rows, err := s.q(r).Query(r.Context(), `SELECT parent_id::text, author_id::text, created_at FROM chat_messages
-		WHERE parent_id = ANY($1::uuid[]) ORDER BY seq`, messages)
+	me := claimsFrom(r.Context()).UserID
+	// new: not read yet and by someone else; named: of those, a mention of the
+	// caller or an answer to their message.
+	rows, err := s.q(r).Query(r.Context(), `SELECT m.parent_id::text, m.author_id::text, m.created_at, x.new,
+			x.new AND (m.mentions @> ARRAY[$2::uuid] OR p.author_id IS NOT DISTINCT FROM $2::uuid)
+		FROM chat_messages m
+		JOIN chat_messages p ON p.id = m.parent_id
+		LEFT JOIN chat_thread_read_states t ON t.message_id = m.parent_id AND t.user_id = $2::uuid
+		CROSS JOIN LATERAL (SELECT m.seq > coalesce(t.last_read_seq, 0) AND m.deleted_at IS NULL
+			AND m.author_id IS DISTINCT FROM $2::uuid AS new) x
+		WHERE m.parent_id = ANY($1::uuid[]) ORDER BY m.seq`, messages, me)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +320,8 @@ func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*
 	var parent string
 	var author *string
 	var at time.Time
-	_, err = pgx.ForEachRow(rows, []any{&parent, &author, &at}, func() error {
+	var unread, named bool
+	_, err = pgx.ForEachRow(rows, []any{&parent, &author, &at, &unread, &named}, func() error {
 		t := threads[parent]
 		if t == nil {
 			t = &chatThread{}
@@ -313,6 +329,10 @@ func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*
 		}
 		t.Count++
 		t.LastAt = at
+		t.Unread = t.Unread || unread
+		if named {
+			t.Mentions++
+		}
 		if author != nil && !slices.Contains(t.people, *author) {
 			t.people = append(t.people, *author)
 		}
@@ -374,6 +394,9 @@ func (s *Server) listChatMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.noteChatRead(w, r, room, "", p.poll) {
+		return
+	}
 	if page, ok := s.chatPageOf(w, r, room, "", p); ok {
 		writeJSON(w, http.StatusOK, page)
 	}
@@ -397,6 +420,9 @@ func (s *Server) listChatReplies(w http.ResponseWriter, r *http.Request) {
 	parent := named.ID
 	if named.ParentID != nil {
 		parent = *named.ParentID
+	}
+	if !s.noteChatRead(w, r, room, parent, p.poll) {
+		return
 	}
 	page, ok := s.chatPageOf(w, r, room, parent, p)
 	if !ok {
