@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../buttons.dart';
 import '../chat_conversation_view.dart';
+import '../chat_polling.dart';
 import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
@@ -35,35 +36,38 @@ class _FieldChatRoomsState extends State<FieldChatRooms> {
   Widget build(BuildContext context) {
     final store = appState.chatStore;
     if (store == null) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => PullToRefresh(
-        onRefresh: store.loadRooms,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.sm,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text('Räume', style: AppText.h1),
-                ),
-                if (appState.can('chatraeume.verwalten'))
-                  AppButton.secondary(
-                    label: 'Neuer Raum',
-                    icon: Icons.add,
-                    onPressed: () => _newRoom(store),
+    return ChatRoomsOnScreen(
+      store: store,
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => PullToRefresh(
+          onRefresh: store.loadRooms,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text('Räume', style: AppText.h1),
                   ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _rooms(store),
-          ],
+                  if (appState.can('chatraeume.verwalten'))
+                    AppButton.secondary(
+                      label: 'Neuer Raum',
+                      icon: Icons.add,
+                      onPressed: () => _newRoom(store),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _rooms(store),
+            ],
+          ),
         ),
       ),
     );

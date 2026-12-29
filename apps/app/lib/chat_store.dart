@@ -89,6 +89,9 @@ class ChatStore extends ChangeNotifier {
 
   /// How many shells want the counters; the next starts before the last stops.
   var _holders = 0;
+
+  /// How many room lists are on screen.
+  var _lists = 0;
   var _foreground = true;
   var _sending = false;
   var _disposed = false;
@@ -137,10 +140,11 @@ class ChatStore extends ChangeNotifier {
     }
     if (_disposed) return;
     final rooms = _rooms;
-    // An unread room may have newer messages that change no count.
+    // An unread room may have newer messages that change no count. Only a
+    // list on screen needs them: asking for it is written to the access log.
     final changed =
         rooms != null &&
-        (counters.rooms.values.any((r) => r.unread) ||
+        ((_lists > 0 && counters.rooms.values.any((r) => r.unread)) ||
             counters.rooms.keys.any((id) => room(id)?.joined != true) ||
             rooms.any((r) {
               if (!r.joined) return false;
@@ -176,6 +180,13 @@ class ChatStore extends ChangeNotifier {
   void stop() {
     if (_holders > 0) _holders--;
     _schedule();
+  }
+
+  /// A room list came on screen; [hideRooms] when it leaves.
+  void showRooms() => _lists++;
+
+  void hideRooms() {
+    if (_lists > 0) _lists--;
   }
 
   /// Nothing is asked for while the app is not on screen.

@@ -6,6 +6,7 @@ import '../access.dart';
 import '../app_state.dart';
 import '../buttons.dart';
 import '../chat_conversation_view.dart';
+import '../chat_polling.dart';
 import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
@@ -220,7 +221,17 @@ class _ChatPageState extends State<ChatPage> {
     if (taken && context.mounted) context.go(ChatPage.pathTo(room.id));
   }
 
-  Widget _rooms(BuildContext context, ChatStore store, {required bool roomy}) {
+  Widget _rooms(BuildContext context, ChatStore store, {required bool roomy}) =>
+      ChatRoomsOnScreen(
+        store: store,
+        child: _roomList(context, store, roomy: roomy),
+      );
+
+  Widget _roomList(
+    BuildContext context,
+    ChatStore store, {
+    required bool roomy,
+  }) {
     final rooms = store.rooms;
     if (rooms == null) {
       return store.roomsError == null

@@ -537,11 +537,49 @@ void main() {
     ];
     api.counted = const ChatCounters(rooms: {'r': (unread: true, mentions: 0)});
     await store.loadRooms();
+    store.showRooms();
     api.calls.clear();
 
     await store.refreshCounters();
 
     expect(api.calls, ['counters', 'rooms']);
+
+    store.hideRooms();
+    api.calls.clear();
+    await store.refreshCounters();
+    await store.refreshCounters();
+    await store.refreshCounters();
+
+    expect(api.calls, ['counters', 'counters', 'counters']);
+  });
+  chatTest('a room that keeps refusing is not reloaded in a loop', (
+    tester,
+  ) async {
+    // The list says joined, the messages say otherwise.
+    api.roomList = [];
+    await store.loadRooms();
+    api.messagesFail = const ApiError('weg', status: 404);
+    final room = store.open('r');
+    await tester.pump();
+    api.roomList = [general];
+    api.calls.clear();
+
+    await store.loadRooms();
+    await tester.pump(chatPollInterval * 5);
+
+    // Revived once for being new, then left alone.
+    expect(api.calls, ['rooms', 'messages r', 'rooms']);
+    expect(room.gone, isTrue);
+
+    api.roomsFail = offline;
+    await store.loadRooms();
+    api.roomsFail = null;
+    api.calls.clear();
+    await store.loadRooms();
+    await tester.pump(chatPollInterval * 5);
+
+    expect(api.calls, ['rooms', 'messages r', 'rooms']);
+    expect(room.gone, isTrue);
   });
 
   chatTest('an answer to a send keeps what was loaded meanwhile', (
