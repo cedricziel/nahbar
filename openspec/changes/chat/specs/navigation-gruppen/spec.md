@@ -32,6 +32,7 @@ Die Büro-Navigation SHALL ihre Einträge in dieser Reihenfolge zeigen: ungruppi
 - **THEN** steht „Planungstafel“ in der Gruppe „Mitarbeiter“ zwischen „Dienstplan“ und „Auslastung“, `/utilization/board` öffnet sich, und „Planungstafel“ ist hervorgehoben, nicht „Auslastung“
 
 #### Scenario: Chat in der Navigation
+- **Story:** S23 AK2
 
 - **WHEN** Matthias in einem Raum erwähnt wurde und bei 1280 px Breite die Seitenleiste ansieht
 - **THEN** steht „Chat“ ungruppiert direkt unter „Übersicht“ und trägt den Zähler 1
