@@ -142,6 +142,13 @@ func readChatPageRequest(w http.ResponseWriter, r *http.Request) (chatPageReques
 // parent names the message whose replies are meant, "" the history itself.
 func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room, parent string, p chatPageRequest) (chatPage, bool) {
 	page := chatPage{}
+	// Looked up before the page, so it never names a message newer than that.
+	firstUnread, err := s.firstUnreadChat(r, room, parent)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load chat messages")
+		return page, false
+	}
+	page.FirstUnreadID = firstUnread
 	where, args := "m.room_id = $1 AND m.parent_id IS NULL", []any{room}
 	if parent != "" {
 		where, args = "m.room_id = $1 AND m.parent_id = $2", []any{room, parent}
@@ -187,9 +194,6 @@ func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room, parent
 	}
 	if err == nil {
 		page.Items, err = s.chatEntryViews(r, entries)
-	}
-	if err == nil {
-		page.FirstUnreadID, err = s.firstUnreadChat(r, room, parent)
 	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not load chat messages")

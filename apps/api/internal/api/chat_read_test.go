@@ -1,9 +1,12 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -269,5 +272,48 @@ func TestChatReactionsLeaveNoEvent(t *testing.T) {
 	}
 	if got := len(e.actions(t, fx.ID)); got != before {
 		t.Errorf("reacting left %d events", got-before)
+	}
+}
+
+// A message that arrives while the page is put together is in neither: the
+// divider would otherwise point at an entry the app does not have.
+func TestFirstUnreadChatMessageIsNotNewerThanThePage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	pdl, field := fx.Tokens["pdl"], fx.Tokens["field"]
+	e.markRead(t, field, room, e.say(t, pdl, room, "gelesen"))
+
+	// The page is read before the reactions on it, so holding those back stops
+	// the request half way.
+	ctx := context.Background()
+	lock, err := e.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Rollback(ctx) }()
+	if _, err := lock.Exec(ctx, `LOCK TABLE chat_reactions IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	answered := make(chan map[string]any, 1)
+	go func() {
+		var out map[string]any
+		_ = json.Unmarshal(e.send("GET", messagesPath(room), nil, withHeader("Authorization", "Bearer "+field)).Body.Bytes(), &out)
+		answered <- out
+	}()
+	for deadline := time.Now().Add(5 * time.Second); e.scalar(t,
+		`SELECT count(*)::text FROM pg_locks WHERE relation = 'chat_reactions'::regclass AND NOT granted`) == "0"; {
+		if time.Now().After(deadline) {
+			t.Fatal("the request did not reach the reactions")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	e.exec(t, `INSERT INTO chat_messages (tenant_id, room_id, author_id, body) VALUES ($1,$2,$3,'dazwischen')`,
+		fx.ID, room, e.chatUser(t, fx, "pdl"))
+	if err := lock.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-answered; got["firstUnreadId"] != nil {
+		t.Errorf("first unread %v is not in %v", got["firstUnreadId"], got["items"])
 	}
 }
