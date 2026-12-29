@@ -170,7 +170,7 @@ class ChatStore extends ChangeNotifier {
         _foreground &&
         !_disposed &&
         (_outbox.any((p) => p.message.delivery == ChatDelivery.waiting) ||
-            _conversations.values.any((c) => c._open > 0 && !c.gone));
+            _conversations.values.any((c) => c._polled));
     if (!polling) {
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -182,7 +182,7 @@ class ChatStore extends ChangeNotifier {
   void _tick() {
     unawaited(_flush());
     for (final conversation in _conversations.values.toList()) {
-      if (conversation._open > 0 && !conversation.gone) {
+      if (conversation._polled) {
         unawaited(conversation.refresh(poll: true));
       }
     }
@@ -194,7 +194,13 @@ class ChatStore extends ChangeNotifier {
     final key = (roomId: roomId, threadId: threadId);
     final conversation = _conversations[key] ??= ChatConversation._(this, key);
     if (conversation._open++ == 0) {
-      conversation._firstUnreadId = null;
+      // Asks again about a room the person may have joined since.
+      conversation
+        .._gone = false
+        .._error = null
+        .._firstUnreadId = null
+        .._covered = false
+        .._atEnd = false;
       unawaited(conversation.refresh());
     }
     _schedule();
@@ -372,6 +378,28 @@ class ChatConversation extends ChangeNotifier {
   bool get gone => _gone;
   var _gone = false;
 
+  /// Another page lies over the view: nothing is asked for or marked read.
+  set covered(bool value) {
+    if (value == _covered || _disposed) return;
+    _covered = value;
+    _store._schedule();
+    if (_polled) unawaited(refresh(poll: true));
+  }
+
+  var _covered = false;
+
+  /// The view shows the newest entry, so what arrives there is seen. Only then
+  /// is the conversation marked read.
+  set atEnd(bool value) {
+    if (value == _atEnd || _disposed) return;
+    _atEnd = value;
+    if (value) unawaited(_markRead());
+  }
+
+  var _atEnd = false;
+
+  bool get _polled => _open > 0 && !_gone && !_covered;
+
   /// The message a thread hangs under.
   ChatMessageView? get root => _root;
   ChatMessageView? _root;
@@ -461,7 +489,7 @@ class ChatConversation extends ChangeNotifier {
   Future<void> _markRead() async {
     final newest = _history.lastOrNull?.id;
     if (newest == null || newest == _readUpTo) return;
-    if (_open == 0 || !_store._foreground) return;
+    if (_open == 0 || _covered || !_atEnd || !_store._foreground) return;
     try {
       await _store.api.markRead(key.roomId, newest);
     } catch (_) {

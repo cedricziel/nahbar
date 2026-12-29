@@ -35,14 +35,67 @@ void main() {
       (id) =>
           (c.entries.firstWhere((e) => e.id == id) as ChatMessageView).delivery;
 
-  chatTest('opening loads the history and marks it read', (tester) async {
+  chatTest('opening loads the history and marks it read once seen', (
+    tester,
+  ) async {
     api.firstUnreadId = 'b';
     final room = store.open('r');
     await tester.pump();
 
     expect(shown(room), ['a', 'b']);
     expect(room.firstUnreadId, 'b');
-    expect(api.calls, containsAllInOrder(['messages r', 'read r b']));
+    expect(api.calls, isNot(contains('read r b')), reason: 'not seen yet');
+
+    room.atEnd = true;
+    await tester.pump();
+    expect(api.calls, contains('read r b'));
+  });
+
+  chatTest('nothing is marked read while the reader is further up', (
+    tester,
+  ) async {
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    room.atEnd = false;
+    api.history('r', ['a', 'b', 'c']);
+    api.calls.clear();
+
+    await tester.pump(chatPollInterval);
+    expect(shown(room), ['a', 'b', 'c']);
+    expect(api.calls, isNot(contains('read r c')));
+  });
+
+  chatTest('a covered conversation is not polled nor marked read', (
+    tester,
+  ) async {
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    room.covered = true;
+    api.history('r', ['a', 'b', 'c']);
+    api.calls.clear();
+
+    await tester.pump(chatPollInterval * 3);
+    expect(api.calls, isEmpty);
+
+    room.covered = false;
+    await tester.pump();
+    expect(api.calls, containsAllInOrder(['messages r poll', 'read r c']));
+  });
+
+  chatTest('a room left and joined again is polled again', (tester) async {
+    final room = store.open('r');
+    await tester.pump();
+    api.fail = const ApiError('weg', status: 404);
+    await tester.pump(chatPollInterval);
+    expect(room.gone, isTrue);
+    store.close(room);
+
+    api.fail = null;
+    store.open('r');
+    await tester.pump();
+    api.history('r', ['a', 'b', 'c']);
+    await tester.pump(chatPollInterval);
+    expect(shown(room), ['a', 'b', 'c']);
   });
 
   chatTest('an open room is polled every 5 s until closed', (tester) async {
@@ -208,7 +261,7 @@ void main() {
     tester,
   ) async {
     api.history('r', ['x'], threadId: 'a');
-    final thread = store.open('r', threadId: 'a');
+    final thread = store.open('r', threadId: 'a')..atEnd = true;
     await tester.pump();
 
     expect(thread.root?.id, 'a');
