@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/chat_store.dart';
@@ -8,12 +11,24 @@ const _offline = ApiError('offline');
 
 class _Box implements ChatOutbox {
   String? kept;
+  var full = false;
+
+  /// Holds back [load] until completed.
+  Completer<void>? held;
 
   @override
-  Future<String?> load() async => kept;
+  Future<String?> load() async {
+    final before = kept;
+    await held?.future;
+    return before;
+  }
 
   @override
-  Future<void> save(String json) async => kept = json;
+  Future<bool> save(String json) async {
+    if (full) return false;
+    kept = json;
+    return true;
+  }
 }
 
 void main() {
@@ -173,6 +188,135 @@ void main() {
     api.fail = null;
     await tester.pump(chatPollInterval);
     expect(room.asOf, isNull);
+    store.dispose();
+  });
+
+  testWidgets('a server error is not called a lost connection', (tester) async {
+    final store = build();
+    final room = store.open('r');
+    await tester.pump();
+
+    api.fail = const ApiError('kaputt', status: 500);
+    await room.refresh();
+    expect(room.asOf, isNotNull);
+    expect(room.offline, isFalse);
+
+    api.fail = _offline;
+    await room.refresh();
+    expect(room.offline, isTrue);
+    store.dispose();
+  });
+
+  testWidgets('an empty room reopened offline shows what waits', (
+    tester,
+  ) async {
+    api.history('leer', []);
+    final store = build();
+    final room = store.open('leer');
+    await tester.pump();
+    store.close(room);
+
+    api.fail = _offline;
+    store.open('leer').send(const ChatDraft(text: 'Hallo'));
+    await tester.pump();
+
+    expect(room.loaded, isTrue);
+    expect(room.error, isNull);
+    expect(room.entries, hasLength(1));
+    store.dispose();
+  });
+
+  testWidgets('one damaged entry does not drop the others', (tester) async {
+    final first = build();
+    api.fail = _offline;
+    first.open('r')
+      ..send(const ChatDraft(text: 'eins'))
+      ..send(const ChatDraft(text: 'zwei'));
+    await tester.pump();
+    first.dispose();
+    final entries = jsonDecode(box.kept!) as List;
+    box.kept = jsonEncode([
+      entries.first,
+      {'id': 'kaputt'},
+      entries.last,
+    ]);
+
+    api.fail = null;
+    final next = build();
+    await tester.pump();
+    expect([for (final s in api.sent) s.draft.text], ['eins', 'zwei']);
+    next.dispose();
+  });
+
+  testWidgets('writing before the restore ends keeps both', (tester) async {
+    final first = build();
+    api.fail = _offline;
+    first.open('r').send(const ChatDraft(text: 'alt'));
+    await tester.pump();
+    first.dispose();
+
+    box.held = Completer();
+    final next = build();
+    next.open('r').send(const ChatDraft(text: 'neu'));
+    box.held!.complete();
+    await tester.pump();
+
+    expect(box.kept, allOf(contains('alt'), contains('neu')));
+    next.dispose();
+  });
+
+  testWidgets('a full device is not promised to send later', (tester) async {
+    final store = build();
+    api.fail = _offline;
+    box.full = true;
+    final room = store.open('r')..send(const ChatDraft(text: 'Hallo'));
+    await tester.pump();
+
+    expect((room.entries.last as ChatMessageView).kept, isFalse);
+    box.full = false;
+    room.send(const ChatDraft(text: 'noch eins'));
+    await tester.pump();
+    expect((room.entries.last as ChatMessageView).kept, isTrue);
+    store.dispose();
+  });
+
+  testWidgets('a refused visit without text keeps the visit', (tester) async {
+    final store = build();
+    api.fail = const ApiError('weg', status: 409);
+    store.open('r').send(ChatDraft(text: '', visit: visit));
+    await tester.pump();
+
+    expect(store.unsent.single.visit?.service, 'Betreuung');
+    store.dispose();
+  });
+
+  testWidgets('a 403 gives the reason it came with', (tester) async {
+    final store = build();
+    api.fail = const ApiError('Deine Rolle reicht nicht.', status: 403);
+    store.open('r').send(const ChatDraft(text: 'Hallo'));
+    await tester.pump();
+
+    expect(store.unsent.single.reason, 'Deine Rolle reicht nicht.');
+    store.dispose();
+  });
+
+  testWidgets('a room reopened offline still learns where „Neu“ starts', (
+    tester,
+  ) async {
+    final store = build();
+    final room = store.open('r');
+    await tester.pump();
+    store.close(room);
+
+    api.fail = _offline;
+    store.open('r');
+    await tester.pump();
+    api
+      ..fail = null
+      ..firstUnreadId = 'a';
+    await tester.pump(chatPollInterval);
+
+    expect(room.firstUnreadId, 'a');
     store.dispose();
   });
 }

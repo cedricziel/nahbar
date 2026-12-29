@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 
 import 'fake_api.dart';
@@ -25,6 +26,24 @@ class FieldChatBackend {
     {'userId': 'aylin', 'name': 'Aylin Demir'},
   ];
 
+  /// The person who signs in.
+  var userId = 'user';
+
+  /// Off: the chat module is not part of the tenant any more.
+  var chat = true;
+
+  /// The status the server answers chat requests for history with.
+  int? broken;
+
+  /// The chat requests do not reach the server.
+  var offline = false;
+
+  /// The status the server refuses new messages with.
+  int? refuse;
+
+  /// The texts of the messages the server has taken.
+  final sent = <String>[];
+
   late final api = FakeApi(_respond);
 
   Future<AppState> signIn() async {
@@ -35,15 +54,20 @@ class FieldChatBackend {
 
   Map<String, dynamic> _respond(RequestOptions request) {
     final path = request.path;
+    if (offline && path.startsWith('/chat')) throw const FakeOffline();
+    if (broken case final status? when path.endsWith('/messages')) {
+      throw FakeHttpError(status);
+    }
     switch (path) {
       case '/auth/login':
         return {'token': 'test-token'};
       case '/me':
         return {
-          'id': 'user',
+          'id': userId,
           'name': 'Sabine Vogt',
           'email': 'feld@matthias.de',
           ...meAccess(role),
+          if (!chat) 'modules': [...allModules.where((m) => m != 'chat')],
           'tenantId': 'tenant',
           'tenantName': 'Testbetrieb',
           'team': '',
@@ -91,6 +115,8 @@ class FieldChatBackend {
     final rows = messages[key] ??= [];
     if (request.method == 'POST') {
       final data = request.data as Map<String, dynamic>;
+      if (refuse case final status?) throw FakeHttpError(status);
+      sent.add(data['text'] as String);
       rows.add(
         chatMessageRow(data['id'] as String, data['text'] as String, me: true),
       );

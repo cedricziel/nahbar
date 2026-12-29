@@ -30,7 +30,9 @@ typedef ChatKey = ({String roomId, String? threadId});
 /// Keeps what one person has not sent yet on the device.
 abstract interface class ChatOutbox {
   Future<String?> load();
-  Future<void> save(String json);
+
+  /// False when the device has no room for it.
+  Future<bool> save(String json);
 }
 
 /// A message the server refused, to show also when its room is out of reach.
@@ -40,6 +42,7 @@ typedef ChatUnsent = ({
   DateTime at,
   String text,
   String reason,
+  ChatVisitView? visit,
 });
 
 /// A message the server has not confirmed yet.
@@ -125,6 +128,7 @@ ChatMessageView _delivered(
   ChatDelivery delivery, {
   DateTime? at,
   String? rejection,
+  bool kept = true,
 }) => ChatMessageView(
   id: message.id,
   author: message.author,
@@ -134,6 +138,7 @@ ChatMessageView _delivered(
   visit: message.visit,
   delivery: delivery,
   rejection: rejection,
+  kept: kept,
 );
 
 class ChatStore extends ChangeNotifier {
@@ -203,6 +208,7 @@ class ChatStore extends ChangeNotifier {
           at: pending.message.at,
           text: pending.message.text,
           reason: pending.message.rejection!,
+          visit: pending.message.visit,
         ),
   ];
 
@@ -229,7 +235,11 @@ class ChatStore extends ChangeNotifier {
     try {
       final raw = await outbox!.load() ?? '[]';
       for (final data in jsonDecode(raw) as List) {
-        restored.add(_Pending.fromJson(data as Map<String, dynamic>, me));
+        try {
+          restored.add(_Pending.fromJson(data as Map<String, dynamic>, me));
+        } on Object {
+          // One damaged entry must not cost the others.
+        }
       }
     } on Object {
       // What cannot be read cannot be sent.
@@ -238,6 +248,8 @@ class ChatStore extends ChangeNotifier {
     if (_disposed || restored.isEmpty) return;
     // Before anything written since, which waits its turn.
     _outbox.insertAll(0, restored);
+    // What was written meanwhile has replaced them on the device.
+    _keep();
     _outboxChanged();
     _schedule();
     unawaited(_flush());
@@ -246,9 +258,19 @@ class ChatStore extends ChangeNotifier {
   /// Called after every change of [_outbox], never from [dispose]: the end of a
   /// session must not empty what the next one sends.
   void _keep() {
-    if (_disposed) return;
-    unawaited(outbox?.save(jsonEncode([for (final p in _outbox) p.toJson()])));
+    if (_disposed || outbox == null) return;
+    unawaited(_save(jsonEncode([for (final p in _outbox) p.toJson()])));
   }
+
+  Future<void> _save(String json) async {
+    final full = !await outbox!.save(json);
+    if (_disposed || full == _full) return;
+    _full = full;
+    _outboxChanged();
+  }
+
+  /// The device did not take the latest [_keep].
+  var _full = false;
 
   Future<void> loadRooms() async {
     try {
@@ -396,6 +418,7 @@ class ChatStore extends ChangeNotifier {
         .._gone = false
         .._error = null
         .._loaded = false
+        .._answered = false
         .._firstUnreadId = null
         .._covered = false
         .._atEnd = false
@@ -588,7 +611,7 @@ class ChatStore extends ChangeNotifier {
     return switch (error.status) {
       null || 401 || 408 || 429 => null,
       >= 500 => null,
-      403 || 404 => 'Du gehörst nicht mehr zu diesem Raum.',
+      404 => 'Du gehörst nicht mehr zu diesem Raum.',
       409 => 'Der Raum ist archiviert.',
       422 when message.text.runes.length > 4000 => 'Die Nachricht ist zu lang.',
       _ => error.message,
@@ -636,6 +659,10 @@ class ChatConversation extends ChangeNotifier {
   bool get loaded => _loaded;
   var _loaded = false;
 
+  /// Whether a page has arrived since opening. [loaded] is also true when only
+  /// the history of an earlier opening is shown.
+  var _answered = false;
+
   /// Why nothing could be loaded, or null.
   Object? get error => _error;
   Object? _error;
@@ -645,6 +672,10 @@ class ChatConversation extends ChangeNotifier {
   DateTime? get asOf => _failing ? _answeredAt : null;
   DateTime? _answeredAt;
   var _failing = false;
+
+  /// Whether that latest request reached no server.
+  bool get offline => _failing && _unreachable;
+  var _unreachable = false;
 
   /// The person left the room or it is gone; nothing more is asked for.
   bool get gone => _gone;
@@ -700,7 +731,9 @@ class ChatConversation extends ChangeNotifier {
       ..._history,
       for (final pending in _store._outbox)
         if (pending.key == key && !known.contains(pending.message.id))
-          pending.message,
+          _store._full && pending.message.delivery == ChatDelivery.waiting
+              ? _delivered(pending.message, ChatDelivery.waiting, kept: false)
+              : pending.message,
     ];
   }
 
@@ -709,7 +742,7 @@ class ChatConversation extends ChangeNotifier {
     if (_refreshing || _disposed) return;
     _refreshing = true;
     final changes = _changes;
-    final first = !_loaded;
+    final first = !_answered;
     try {
       final page = await _store.api.messages(
         key.roomId,
@@ -729,6 +762,7 @@ class ChatConversation extends ChangeNotifier {
       _error = null;
       _gone = false;
       _loaded = true;
+      _answered = true;
       _answeredAt = _store._now();
       _failing = false;
       notifyListeners();
@@ -740,13 +774,16 @@ class ChatConversation extends ChangeNotifier {
         _history = [];
         _root = null;
         _error = error;
+        _answeredAt = null;
+        _failing = false;
         _store._schedule();
         _store._reloadRooms();
         notifyListeners();
-      } else if (_history.isNotEmpty) {
-        // What was loaded before stays readable.
+      } else if (_answeredAt != null) {
+        // What was loaded before stays readable, an empty room too.
         _loaded = true;
         _failing = true;
+        _unreachable = error is ApiError && error.status == null;
         notifyListeners();
       } else if (!_loaded) {
         _error = error;
@@ -797,6 +834,7 @@ class ChatConversation extends ChangeNotifier {
     _gone = false;
     _error = null;
     _loaded = false;
+    _answered = false;
     _atEnd = false;
     _readUpTo = null;
     notifyListeners();

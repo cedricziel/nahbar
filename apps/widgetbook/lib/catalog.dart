@@ -12,6 +12,7 @@ import 'use_cases/chat_new_room/chat_new_room.dart';
 import 'use_cases/chat_room_actions/chat_room_actions.dart';
 import 'use_cases/chat_rooms/chat_rooms.dart';
 import 'use_cases/chat_timeline/chat_timeline.dart';
+import 'use_cases/chat_unsent/chat_unsent.dart';
 import 'use_cases/chat_visit/chat_visit_card.dart';
 import 'use_cases/care_slot_list/care_slot_list.dart';
 import 'use_cases/date_time_fields/date_field.dart';
@@ -134,6 +135,7 @@ final List<WidgetbookNode> catalog = [
   home('chat_new_room.dart', [newRoomDialog(), showNewRoomDialogCase()]),
   home('chat_members.dart', [chatMemberList(), showChatMembersCase()]),
   home('chat_room_actions.dart', [chatRoomActions(), openNewRoomCase()]),
+  home('chat_unsent.dart', [chatUnsentList(), chatNotSentMark()]),
   home('planning_board.dart', [
     planningBoard(),
     planningBoardList(),

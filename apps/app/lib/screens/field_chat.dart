@@ -8,6 +8,7 @@ import '../chat_polling.dart';
 import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
+import '../chat_unsent.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'field.dart';
@@ -65,6 +66,10 @@ class _FieldChatRoomsState extends State<FieldChatRooms> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              ChatUnsentList(
+                messages: store.unsent,
+                onDiscard: store.discardUnsent,
+              ),
               _rooms(store),
             ],
           ),

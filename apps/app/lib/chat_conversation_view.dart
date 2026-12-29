@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'models.dart';
+import 'theme.dart';
 import 'chat_composer.dart';
 import 'chat_store.dart';
 import 'chat_timeline.dart';
@@ -186,6 +188,21 @@ class _ChatConversationViewState extends State<ChatConversationView> {
       final thread = widget.threadId != null;
       return Column(
         children: [
+          if (_conversation.asOf case final asOf?)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Text(
+                  '${_conversation.offline ? 'Keine Verbindung' : 'Nicht aktualisiert'} · Stand ${timeDe(asOf)}',
+                  textAlign: TextAlign.center,
+                  style: context.smallText,
+                ),
+              ),
+            ),
           Expanded(
             child: _OwnContextMenu(
               child: _history(_actions(archived: archived)),

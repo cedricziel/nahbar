@@ -406,7 +406,9 @@ class _ChatMessageState extends State<ChatMessage> {
           _status(
             context,
             Icons.schedule,
-            'Wartet – wird gesendet, sobald du online bist',
+            _message.kept
+                ? 'Wartet – wird gesendet, sobald du online bist'
+                : 'Wartet – Gerätespeicher voll, bitte die App offen lassen',
           )
         else
           _status(

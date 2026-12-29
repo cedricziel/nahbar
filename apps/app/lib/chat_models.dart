@@ -167,6 +167,7 @@ class ChatMessageView extends ChatEntry {
     this.delivery = ChatDelivery.sent,
     this.rejection,
     this.deletion,
+    this.kept = true,
   });
 
   final ChatPerson author;
@@ -183,6 +184,10 @@ class ChatMessageView extends ChatEntry {
   /// Set for a deleted message; its text, mentions, visit and reactions are
   /// not shown.
   final ChatDeletion? deletion;
+
+  /// False for a waiting message the device had no room to keep: it is lost
+  /// with the app.
+  final bool kept;
 }
 
 /// What a person has written. [mentions] says who is named where in [text], in
