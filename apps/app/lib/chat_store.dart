@@ -86,7 +86,9 @@ class ChatStore extends ChangeNotifier {
 
   Timer? _countersTimer;
   Timer? _pollTimer;
-  var _started = false;
+
+  /// How many shells want the counters; the next starts before the last stops.
+  var _holders = 0;
   var _foreground = true;
   var _sending = false;
   var _disposed = false;
@@ -132,16 +134,16 @@ class ChatStore extends ChangeNotifier {
     if (changed) await loadRooms();
   }
 
-  /// Asks for the counters now and every [chatCountersInterval].
+  /// Asks for the counters now and every [chatCountersInterval], until as many
+  /// [stop]s as starts have come.
   void start() {
-    if (_started || _disposed) return;
-    _started = true;
+    if (_disposed || _holders++ > 0) return;
     _schedule();
     if (_foreground) unawaited(refreshCounters());
   }
 
   void stop() {
-    _started = false;
+    if (_holders > 0) _holders--;
     _schedule();
   }
 
@@ -151,12 +153,12 @@ class ChatStore extends ChangeNotifier {
     _foreground = value;
     _schedule();
     if (!value) return;
-    if (_started) unawaited(refreshCounters());
+    if (_holders > 0) unawaited(refreshCounters());
     _tick();
   }
 
   void _schedule() {
-    final counters = _started && _foreground && !_disposed;
+    final counters = _holders > 0 && _foreground && !_disposed;
     if (!counters) {
       _countersTimer?.cancel();
       _countersTimer = null;
@@ -194,10 +196,12 @@ class ChatStore extends ChangeNotifier {
     final key = (roomId: roomId, threadId: threadId);
     final conversation = _conversations[key] ??= ChatConversation._(this, key);
     if (conversation._open++ == 0) {
-      // Asks again about a room the person may have joined since.
+      // Loads anew, to learn where the unread part starts now, and asks again
+      // about a room the person may have joined since.
       conversation
         .._gone = false
         .._error = null
+        .._loaded = false
         .._firstUnreadId = null
         .._covered = false
         .._atEnd = false;

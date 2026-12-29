@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/chat_models.dart';
@@ -767,6 +768,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Neu'), findsOneWidget);
+  });
+
+  testWidgets('scrolling up after a poll leaves nothing blank above', (
+    tester,
+  ) async {
+    Widget room() => ChatTimeline(entries: _many(60), firstUnreadId: '5');
+    await pumpChat(tester, room());
+    await tester.pumpAndSettle();
+    // A poll with nothing new.
+    await pumpChat(tester, room());
+    await tester.pumpAndSettle();
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.byType(ChatTimeline)));
+    for (var i = 0; i < 20; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -200)));
+      await tester.pumpAndSettle();
+    }
+
+    final top = tester.getTopLeft(find.byType(ChatTimeline)).dy;
+    // The first day of the room stands at the very top.
+    expect(_top(tester, 'Montag, 14.12.2026') - top, lessThan(30));
+  });
+
+  group('tells whether the newest message is in view', () {
+    Future<List<bool>> show(
+      WidgetTester tester,
+      List<ChatEntry> entries, {
+      String? firstUnreadId,
+      List<bool>? into,
+    }) async {
+      final seen = into ?? <bool>[];
+      await pumpChat(
+        tester,
+        ChatTimeline(
+          entries: entries,
+          firstUnreadId: firstUnreadId,
+          onAtEnd: seen.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return seen;
+    }
+
+    testWidgets('as the reader scrolls', (tester) async {
+      final seen = await show(tester, _many(60));
+      expect(seen, [true]);
+
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(seen.last, isFalse);
+
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(seen.last, isTrue);
+    });
+
+    testWidgets('never while it opens at an unread message far up', (
+      tester,
+    ) async {
+      final seen = await show(tester, _many(60), firstUnreadId: '10');
+      expect(seen, [false]);
+    });
+
+    testWidgets('and offers to jump to what arrives below', (tester) async {
+      final seen = await show(tester, _many(60));
+      await show(tester, _many(61), into: seen);
+      expect(find.text('Neue Nachrichten'), findsNothing);
+
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(find.text('Neue Nachrichten'), findsNothing);
+      await show(tester, _many(62), into: seen);
+      await tester.tap(find.text('Neue Nachrichten'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nachricht 61'), findsOneWidget);
+      expect(find.text('Neue Nachrichten'), findsNothing);
+      expect(seen.last, isTrue);
+    });
   });
 
   testWidgets('shows the empty, loading and failed states', (tester) async {
