@@ -86,7 +86,9 @@ class _ChatConversationViewState extends State<ChatConversationView> {
   Future<void> _loadMembers() async {
     try {
       final members = await widget.store.members(widget.roomId);
-      if (mounted) setState(() => _members = members);
+      if (!mounted) return;
+      // Whoever cannot take part cannot be mentioned.
+      setState(() => _members = [...members.where((m) => !m.inactive)]);
     } catch (_) {}
   }
 

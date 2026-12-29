@@ -19,6 +19,21 @@ NewRoomDialog _dialog({Future<void> Function(ChatRoomDraft)? onCreate}) =>
 WidgetbookComponent newRoomDialog() => component('NewRoomDialog', [
   useCase('Standard', (_) => _dialog(), scroll: false),
   useCase(
+    'Raum ändern',
+    (context) => NewRoomDialog(
+      me: chatNicole,
+      people: _people,
+      roles: fixtureRoomRoles,
+      initial: const ChatRoomDraft(
+        name: 'Frühdienst',
+        membership: ChatMembership.people,
+        personIds: ['e-nicole', 'e-petra'],
+      ),
+      onCreate: (_) async => tapped(context)(),
+    ),
+    scroll: false,
+  ),
+  useCase(
     'vom Server abgelehnt',
     (_) => _dialog(
       onCreate: (_) async =>

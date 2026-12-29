@@ -5,6 +5,13 @@ import 'api_mapping.dart';
 import 'chat_api.dart';
 import 'chat_models.dart';
 
+/// The API's name of each kind of membership.
+const chatMembershipKinds = {
+  ChatMembership.all: 'alle',
+  ChatMembership.roles: 'rollen',
+  ChatMembership.people: 'personen',
+};
+
 const _membershipKinds = {
   'alle': ChatMembership.all,
   'rollen': ChatMembership.roles,
@@ -73,8 +80,11 @@ ChatPerson _author(Json row) =>
     ChatPerson(id: row.text('id'), name: row.text('name'));
 
 /// A member of a room.
-ChatPerson chatPersonFromJson(Json row) =>
-    ChatPerson(id: row['userId'] as String, name: row['name'] as String);
+ChatPerson chatPersonFromJson(Json row) => ChatPerson(
+  id: row['userId'] as String,
+  name: row['name'] as String,
+  inactive: row['inactive'] == true,
+);
 
 ChatMessageView chatMessageFromJson(Json row) {
   final replies = row['replies'] as Json?;
@@ -144,3 +154,29 @@ ChatVisitView chatVisitOptionFromJson(Json row) => ChatVisitView(
   service: row.text('serviceName'),
   client: row.optionalText('clientName'),
 );
+
+/// Who may be chosen for a room, and the staff roles by key. A person's role
+/// names tell namesakes apart.
+ChatCandidates chatCandidatesFromJson(Json data) {
+  final roles = {
+    for (final role in jsonRows(data['roles']))
+      role['key'] as String: role['name'] as String,
+  };
+  return ChatCandidates(
+    roles: roles,
+    people: [
+      for (final row in jsonRows(data['users']))
+        ChatPerson(
+          id: row['userId'] as String,
+          name: row['name'] as String,
+          roleKeys: [...?(row['roleKeys'] as List?)?.cast<String>()],
+          role: switch ([
+            for (final key in row['roleKeys'] as List? ?? const []) ?roles[key],
+          ]) {
+            [] => null,
+            final names => names.join(', '),
+          },
+        ),
+    ],
+  );
+}

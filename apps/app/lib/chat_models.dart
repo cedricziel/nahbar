@@ -25,6 +25,7 @@ class ChatPerson {
     this.role,
     this.roleKeys = const [],
     this.pseudonymised = false,
+    this.inactive = false,
   });
 
   final String id;
@@ -38,6 +39,9 @@ class ChatPerson {
   /// The roles the login holds; only a new room for certain roles needs them.
   final List<String> roleKeys;
   final bool pseudonymised;
+
+  /// Chosen for a room but not able to take part just now.
+  final bool inactive;
 }
 
 /// Someone named in a text: the characters from [start] to [end] are „@“ and

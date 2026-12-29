@@ -112,6 +112,14 @@ class ChatCounters {
   final Map<String, ({bool unread, int mentions})> rooms;
 }
 
+/// What „Neuer Raum“ offers.
+class ChatCandidates {
+  const ChatCandidates({this.people = const [], this.roles = const {}});
+
+  final List<ChatPerson> people;
+  final Map<String, String> roles;
+}
+
 /// The chat as the server offers it. [threadId] names the message whose
 /// replies are meant; without it the history of the room is.
 abstract interface class ChatApi {
@@ -143,6 +151,20 @@ abstract interface class ChatApi {
   Future<void> markRead(String roomId, String messageId);
   Future<void> mute(String roomId, bool muted);
   Future<List<ChatPerson>> members(String roomId);
+  Future<ChatCandidates> candidates();
+
+  /// Returns the id of the new room.
+  Future<String> createRoom(ChatRoomDraft room);
+  Future<void> updateRoom(String roomId, ChatRoomDraft room);
+
+  /// Sets the chosen people of a room: of a room of people its members, of a
+  /// room of roles those who keep having taken it over. Leaving one out removes
+  /// them.
+  Future<void> setSelection(String roomId, List<String> personIds);
+
+  /// Joins a room in which nobody can manage it any more.
+  Future<void> takeOver(String roomId);
+  Future<void> archive(String roomId);
 
   /// The published visits from [first] to [last] the person may open.
   Future<List<ChatVisitView>> visits(DateTime first, DateTime last);
@@ -255,6 +277,38 @@ class HttpChatApi implements ChatApi {
       jsonRows((await _request('${_room(roomId)}/members'))['items'])
           .map(chatPersonFromJson)
           .toList();
+
+  @override
+  Future<ChatCandidates> candidates() async =>
+      chatCandidatesFromJson(await _request('/chat/candidates'));
+
+  static Json _roomBody(ChatRoomDraft room) => {
+    'name': room.name,
+    'purpose': room.purpose,
+    'kind': chatMembershipKinds[room.membership],
+    if (room.membership == ChatMembership.roles) 'roleKeys': room.roleKeys,
+    if (room.membership == ChatMembership.people) 'userIds': room.personIds,
+  };
+
+  @override
+  Future<String> createRoom(ChatRoomDraft room) async =>
+      (await _request('/chat/rooms', data: _roomBody(room)))['id'] as String;
+
+  @override
+  Future<void> updateRoom(String roomId, ChatRoomDraft room) =>
+      _request(_room(roomId), method: 'PATCH', data: _roomBody(room));
+
+  @override
+  Future<void> setSelection(String roomId, List<String> personIds) =>
+      _request(_room(roomId), method: 'PATCH', data: {'userIds': personIds});
+
+  @override
+  Future<void> takeOver(String roomId) =>
+      _request('${_room(roomId)}/takeover', method: 'POST');
+
+  @override
+  Future<void> archive(String roomId) =>
+      _request('${_room(roomId)}/archive', method: 'POST');
 
   @override
   Future<List<ChatVisitView>> visits(DateTime first, DateTime last) async => [
