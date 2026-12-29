@@ -136,10 +136,10 @@ var routes = []route{
 	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/members", Roles: staff, Kind: "chatRoom"},
 	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/messages", Roles: staff, Kind: "chatRoom"},
 	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/messages", Roles: staff, Kind: "chatRoom"},
-	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/replies", Roles: staff, Kind: "chatRoom"},
-	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/replies", Roles: staff, Kind: "chatRoom"},
-	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/reactions", Roles: staff, Kind: "chatRoom"},
-	{Method: "DELETE", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}", Roles: officePDL, Kind: "chatRoom"},
+	{Method: "GET", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/replies", Roles: staff, Kind: "chatMessage"},
+	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/replies", Roles: staff, Kind: "chatMessage"},
+	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}/reactions", Roles: staff, Kind: "chatMessage"},
+	{Method: "DELETE", Pattern: "/api/v1/chat/rooms/{id}/messages/{messageId}", Roles: officePDL, Kind: "chatMessage"},
 	{Method: "POST", Pattern: "/api/v1/chat/rooms/{id}/read", Roles: staff, Kind: "chatRoom"},
 	{Method: "GET", Pattern: "/api/v1/chat/counters", Roles: staff},
 	{Method: "GET", Pattern: "/api/v1/chat/candidates", Roles: officePDLTeamlead},
@@ -324,9 +324,14 @@ func (r route) deniedRoles() []string {
 }
 
 // path fills the URL parameters: {id}, {deliveryId}, {deviceId}, {paymentId} and {adjustmentId} with id, {level} and
-// {version} with 1, {entity} with client (the Kind of the history routes).
+// {version} with 1, {entity} with client (the Kind of the history routes). The
+// id of a message route is "room/message" and fills {id} and {messageId}.
 func (r route) path(id string) string {
-	return strings.NewReplacer("{id}", id, "{messageId}", id, "{deliveryId}", id, "{deviceId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client", "{kind}", "task").Replace(r.Pattern)
+	room, message, ok := strings.Cut(id, "/")
+	if !ok {
+		message = room
+	}
+	return strings.NewReplacer("{id}", room, "{messageId}", message, "{deliveryId}", id, "{deviceId}", id, "{paymentId}", id, "{adjustmentId}", id, "{level}", "1", "{version}", "1", "{entity}", "client", "{kind}", "task").Replace(r.Pattern)
 }
 
 func TestRouteTableMatchesRouter(t *testing.T) {

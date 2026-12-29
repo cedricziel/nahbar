@@ -103,6 +103,10 @@ func snapshot(t *testing.T, b *tenantFx) map[string][]byte {
 		out[kind] = withoutVolatile(t, kind, b.office().get(t, path).body)
 	}
 	out["tenant"] = b.office().get(t, "/api/v1/tenant").body
+	for _, id := range b.ids["chatMessage"] {
+		room, _, _ := strings.Cut(id, "/")
+		out["chat "+room] = b.office().get(t, chatMessagesPath(room)).body
+	}
 	return out
 }
 
@@ -182,6 +186,35 @@ func TestOtherTenantsObjectsAreUnreachableByID(t *testing.T) {
 				if found := leaks(res.body, foreign); len(found) > 0 {
 					t.Errorf("%s %s as %s reveals the other tenant's data: %v", r.Method, path, role, found)
 				}
+			}
+		}
+		assertUnchanged(t, before, foreign)
+	})
+}
+
+// A message of the other tenant is not there under a room of one's own either,
+// and its id cannot be taken.
+func TestOtherTenantsMessagesAreUnreachableThroughOwnRooms(t *testing.T) {
+	eachDirection(t, func(t *testing.T, own, foreign *tenantFx) {
+		if len(own.ids["chatMessage"]) == 0 || len(foreign.ids["chatMessage"]) == 0 {
+			t.Fatal("the demo tenants have no chat messages")
+		}
+		before := snapshot(t, foreign)
+		room, _, _ := strings.Cut(own.ids["chatMessage"][0], "/")
+		_, message, _ := strings.Cut(foreign.ids["chatMessage"][0], "/")
+		base := chatMessagesPath(room)
+		for _, probe := range []struct {
+			method, path string
+			body         any
+		}{
+			{"GET", base + "/" + message + "/replies", nil},
+			{"POST", base + "/" + message + "/reactions", map[string]any{"emoji": "👍"}},
+			{"DELETE", base + "/" + message, nil},
+			{"POST", base, map[string]any{"id": message, "text": "security probe"}},
+		} {
+			res := own.office().do(t, probe.method, probe.path, probe.body)
+			if is2xx(res.status) || res.status >= 500 {
+				t.Errorf("%s %s: status %d, want 4xx: %s", probe.method, probe.path, res.status, res.body)
 			}
 		}
 		assertUnchanged(t, before, foreign)

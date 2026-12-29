@@ -12,9 +12,9 @@
 
 ## 3. Nachrichten
 
-- [ ] 3.1 Nachrichten, Antworten, Reaktionen, Erwähnungen und Einsatzverweis; Verifikation: Story-Tests, darunter „Mitglied ohne Zugriff auf den Einsatz“
-- [ ] 3.2 Lesestand und Zähler, automatische Abfragen ohne Eintrag im Zugriffsprotokoll; Verifikation: Story-Tests zu „Ungelesenes und Erwähnungen“ und „Automatische Abfrage im Chat“, Zählerabfrage unter 100 ms in `make perf`
-- [ ] 3.3 Löschen mit sichtbarer Spur, Antwort auf das Senden ohne Text; Verifikation: Story-Tests zu „Nachrichten löschen“, Test des Speichers für wiederholte Anfragen
+- [x] 3.1 Nachrichten, Antworten, Reaktionen, Erwähnungen und Einsatzverweis; Verifikation: Story-Tests, darunter „Mitglied ohne Zugriff auf den Einsatz“
+- [x] 3.2 Lesestand und Zähler, automatische Abfragen ohne Eintrag im Zugriffsprotokoll; Verifikation: Story-Tests zu „Ungelesenes und Erwähnungen“ und „Automatische Abfrage im Chat“, Zählerabfrage unter 100 ms in `make perf`
+- [x] 3.3 Löschen mit sichtbarer Spur, Antwort auf das Senden ohne Text; Verifikation: Story-Tests zu „Nachrichten löschen“, Test des Speichers für wiederholte Anfragen
 
 ## 4. App
 

@@ -165,6 +165,33 @@ func TestChatMessagesAreForMembersOnly(t *testing.T) {
 	}
 }
 
+// Story: chat: Anderer Mandant
+func TestChatMessageOfAnotherTenantIsAbsent(t *testing.T) {
+	e := newEnv(t)
+	fx, other := e.newTenant(t), e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	foreign := e.say(t, other.Tokens["pdl"], e.generalRoom(t, other), "fremd")
+	pdl := fx.Tokens["pdl"]
+	e.expect(t, 404, "GET", repliesPath(room, foreign), pdl, nil)
+	e.expect(t, 404, "POST", repliesPath(room, foreign), pdl, map[string]any{"id": uuid.NewString(), "text": "x"})
+	e.expect(t, 404, "POST", messagesPath(room)+"/"+foreign+"/reactions", pdl, map[string]any{"emoji": "👍"})
+	e.expect(t, 404, "DELETE", messagesPath(room)+"/"+foreign, pdl, nil)
+	e.expect(t, 422, "POST", chatRoomsPath+"/"+room+"/read", pdl, map[string]any{"messageId": foreign})
+}
+
+// Story: chat: Eigene Rolle des Mandanten
+func TestStaffWithOnlyAnOwnRoleWritesInTheChat(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	e.newRole(t, fx.Tokens["office"], "eigene", "chat.nutzen")
+	thomas := e.holdOnly(t, fx.Tokens["office"], "field@"+fx.Slug+".test", "eigene")
+	e.say(t, thomas, room, "Hallo")
+	if got := texts(e.history(t, thomas, room)); !slices.Equal(got, []string{"Hallo"}) {
+		t.Errorf("history %v", got)
+	}
+}
+
 // The cheap member check of the message routes agrees with the computed
 // membership for every kind of room.
 func TestChatMessageAccessFollowsMembership(t *testing.T) {

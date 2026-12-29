@@ -223,11 +223,14 @@ func (f *tenantFx) first(t *testing.T, kind string) string {
 	return f.ids[kind][0]
 }
 
-// allIDs lists every collected object ID of the tenant.
+// allIDs lists every collected object ID of the tenant. A message counts by its
+// own id, its room is listed as one.
 func (f *tenantFx) allIDs() []string {
 	var out []string
 	for _, ids := range f.ids {
-		out = append(out, ids...)
+		for _, id := range ids {
+			out = append(out, id[strings.Index(id, "/")+1:])
+		}
 	}
 	return out
 }
@@ -273,8 +276,20 @@ func loadTenant(t *testing.T, base string, emails map[string]string) *tenantFx {
 			f.ids[kind] = append(f.ids[kind], item["id"].(string))
 		}
 	}
+	for _, room := range f.office().get(t, listsByKind["chatRoom"]).items(t) {
+		if room["isMember"] != true {
+			continue
+		}
+		for _, entry := range f.office().get(t, chatMessagesPath(room["id"].(string))).items(t) {
+			if entry["type"] == "message" {
+				f.ids["chatMessage"] = append(f.ids["chatMessage"], room["id"].(string)+"/"+entry["id"].(string))
+			}
+		}
+	}
 	return f
 }
+
+func chatMessagesPath(room string) string { return "/api/v1/chat/rooms/" + room + "/messages" }
 
 var (
 	fxOnce sync.Once

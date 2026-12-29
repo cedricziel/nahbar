@@ -82,7 +82,13 @@ func (e *itEnv) measure(t *testing.T, path, token string) time.Duration {
 // assertWithinBudget skips the invoice endpoints unless the role may read invoices.
 func (e *itEnv) assertWithinBudget(t *testing.T, label, token string, billing bool) {
 	t.Helper()
-	for _, c := range perfCases(time.Now()) {
+	cases := perfCases(time.Now())
+	for _, room := range items(t, e.expect(t, 200, "GET", chatRoomsPath, token, nil)) {
+		if room["general"] == true {
+			cases = append(cases, perfCase{"chat history", messagesPath(room["id"].(string))})
+		}
+	}
+	for _, c := range cases {
 		if !billing && strings.HasPrefix(c.path, "/api/v1/invoices") {
 			continue
 		}
