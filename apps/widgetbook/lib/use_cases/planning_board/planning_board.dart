@@ -64,15 +64,14 @@ WidgetbookComponent planningBoard() => component('PlanningBoard', [
     ),
   ),
   useCase(
-    'mit Vorschlägen',
+    'mit aufgenommener Karte',
     (context) => PlanningBoard(
       rows: fixtureBoardRows,
       weekA: boardWeekA,
       weekB: boardWeekB,
       picked: fixtureDemandCard(draggable: true),
-      suggested: {
-        for (final (index, cell) in fixtureBoardSuggestions.indexed)
-          cell.cellKey: index + 1,
+      possible: {
+        for (final cell in fixtureBoardSuggestions) cell.cellKey: cell,
       },
       blocked: {
         boardCellKey(fixtureBoardRows[2].employeeId, true, 4):
@@ -122,7 +121,6 @@ BoardSuggestion _check({
   employeeId: fixtureBoardRows.first.employeeId,
   weekA: true,
   weekday: 1,
-  rank: fits ? 1 : 0,
   start: '08:00',
   end: '09:30',
   fits: fits,
@@ -204,11 +202,6 @@ WidgetbookComponent moveBar() => component('MoveBar', [
       onCancel: tapped(context, 'Abbrechen'),
     ),
   ),
-]);
-
-WidgetbookComponent suggestionBadge() => component('SuggestionBadge', [
-  for (final number in const [1, 5])
-    useCase('Nummer $number', (_) => SuggestionBadge(number)),
 ]);
 
 WidgetbookComponent suggestionPanel() => component('SuggestionPanel', [

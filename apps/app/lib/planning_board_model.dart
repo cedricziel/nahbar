@@ -176,7 +176,6 @@ class BoardSuggestion {
     required this.employeeId,
     required this.weekA,
     required this.weekday,
-    required this.rank,
     required this.start,
     required this.end,
     required this.fits,
@@ -194,8 +193,6 @@ class BoardSuggestion {
   /// 1 = Monday.
   final int weekday;
 
-  /// 1 for the best cell, 0 for a cell that is blocked.
-  final int rank;
   final String start;
   final String end;
   final bool fits;
@@ -216,18 +213,18 @@ class BoardSuggestion {
     '${weekdayNames[weekday - 1].substring(0, 2)} ${weekA ? 'A' : 'B'}',
     '$start–$end',
     detourKm == null ? 'Weg unbekannt' : '+${amountDe(detourKm!)} km',
-    '${amountDe(remainingHours)} Std. bis Soll',
+    remainingHours < 0
+        ? '${amountDe(-remainingHours)} Std. über Soll'
+        : '${amountDe(remainingHours)} Std. bis Soll',
   ].join(' · ');
 }
 
-/// The best [limit] cells of the answer, in its order: the ones that fit.
-List<BoardSuggestion> bestSuggestions(
-  List<BoardSuggestion> cells, {
-  int limit = 5,
-}) => [
+/// The cells of the answer that can take the card, in its order: by carer,
+/// then by day.
+List<BoardSuggestion> possibleCells(List<BoardSuggestion> cells) => [
   for (final cell in cells)
-    if (cell.fits && cell.rank > 0) cell,
-].take(limit).toList();
+    if (cell.fits) cell,
+];
 
 String boardCellKey(String employeeId, bool weekA, int weekday) =>
     '$employeeId-${weekA ? 'a' : 'b'}-$weekday';

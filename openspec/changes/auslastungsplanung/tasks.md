@@ -13,7 +13,7 @@ Fehlt einer davon, wartet die Gruppe. Sie baut nichts davon nach.
 
 - die Story-Tests von „Bedarf in Serien einplanen“ in `story_betreuungsbedarf_test.go` und `story_bedarf_einsaetze_test.go`, denn ohne `intervalWeeks` gilt der Rhythmus des Bedarfs wie bisher;
 - `series_edit_integration_test.go`, denn `split` ändert sich nur um `?board=`;
-- `story_vertretungsvorschlag_test.go`, denn die Tafel sortiert mit einer eigenen Funktion und nutzt aus `suggestion_ranking.go` nur die Gründe.
+- `story_vertretungsvorschlag_test.go`, denn die Vertretung behält ihre Rangfolge; die Tafel nutzt aus `suggestion_ranking.go` nur die Texte.
 
 Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 
@@ -48,19 +48,19 @@ Jede Gruppe ist ein PR mit weniger als etwa 500 Zeilen.
 - [x] 5.1 `split` und `PUT /assignments/{id}` liefern mit `?board=` die geänderten Zeilen; Verifikation: Story-Tests „Ab einem Datum zu einer anderen Kraft“, „14-tägig in die andere Woche“, „Datum in der Vergangenheit“
 - [x] 5.2 App: Einträge von Serien ziehbar, wenn die Zeile `editable` ist, Bestätigung „Ab wann?“ mit erstem Termin ab heute; Einzeleinsätze öffnen den Dienstplan; Verifikation: Widget-Test für Serie, Einzeleinsatz und fremdes Team
 
-## 6. Vorschlags-API
+## 6. API der Angaben je Zelle
 
-- [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): Zellen mit Lücke, Umweg (Luftlinie mal Umwegfaktor), Reststunden, Gründen, Warnungen und Sperrgrund; ausgeschlossene, nicht verfügbare, belegte Zellen fallen weg; Verifikation: Story-Tests „Vorschläge mit Gründen“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
-- [x] 6.2 Reihenfolge Stammkraft, bevorzugt, übrige; darin ohne Warnung, Umweg, Reststunden, Bekanntheit; nur das eigene Team für Teamleitungen; Gründe-Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Unit-Tabellentest der Sortierung, Story-Tests „Stammkraft zuerst“, „Über dem Soll nachrangig“, „Teamleitung bekommt ihr Team vorgeschlagen“
-- [x] 6.3 OSRM nur für die besten zehn Zellen, parallel, Budget 600 ms, Rest „≈“; Entfernungen je Anfrage zwischengespeichert; Verifikation: `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms) und Story-Test „Antwortzeit bei voller Tafel“
+- [x] 6.1 `POST /utilization/board/suggestions` (eingetragen in `securitytest/routes_test.go`): jede Zelle mit Bekanntheit, Lücke, Umweg (Luftlinie mal Umwegfaktor), Stunden bis Soll und Warnungen; ausgeschlossene, nicht verfügbare und belegte Zellen sind gesperrt und nennen den Grund; Verifikation: Story-Tests „Angaben ohne Rangfolge“, „Wie gut die Kraft den Kunden kennt“, „Über dem Soll gleichrangig möglich“, „Weg unbekannt“, „Ausgeschlossen, nicht verfügbar oder belegt“
+- [x] 6.2 Keine Rangfolge: Antwort nach Name der Kraft, Woche und Tag, ohne `rank`; nur das eigene Team für Teamleitungen; Texte aus `suggestion_ranking.go` wiederverwenden; Verifikation: Story-Tests „Angaben ohne Rangfolge“ und „Teamleitung sieht ihr Team“
+- [x] 6.3 OSRM für die Strecken aller möglichen Zellen, jede Strecke einmal, höchstens 32 gleichzeitig, Budget 600 ms, Rest „≈“; Verifikation: `TestBoardSuggestionsRouteEveryPossibleCell` und `TestBoardSuggestionsUnderOneSecond` mit Router-Stub (50 ms, Story-Test „Antwortzeit bei voller Tafel“)
 
-## 7. Hervorhebung der Vorschläge (App)
+## 7. Hervorhebung der möglichen Zellen (App)
 
-- [x] 7.1 Beim Aufnehmen einer Karte Vorschläge laden, die besten fünf nummeriert hervorheben, gesperrte Zellen grau mit Grund, Gründe über `SuggestionDetails`; geänderter Beginn in der Bestätigungsleiste prüft neu mit `start`; Verifikation: Widget-Test mit Stub-Antwort
-- [x] 7.2 Listenmodus: „Einplanen“ an der Karte zeigt die besten fünf Vorschläge, ein Tipp führt zur Bestätigung; Verifikation: UI-Story „Listenmodus auf schmalem Bildschirm“
+- [x] 7.1 Beim Aufnehmen einer Karte die Angaben laden, alle möglichen Zellen gleich hervorheben und ihre Angaben in der Zelle zeigen, gesperrte Zellen grau mit Grund; geänderter Beginn in der Bestätigungsleiste prüft neu mit `start`; Verifikation: Widget-Test mit Stub-Antwort
+- [x] 7.2 Listenmodus: „Einplanen“ an der Karte zeigt alle möglichen Zellen nach Kraft und Tag, ohne Nummern, ein Tipp führt zur Bestätigung; Verifikation: UI-Story „Listenmodus auf schmalem Bildschirm“
 
 ## 8. Verifikation und Auslieferung
 
-- [x] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in die vorgeschlagene Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
+- [x] 8.1 Journey-Test `TestJourneyAuslastungsplanung` in `apps/api/internal/e2etest/journey_auslastungsplanung_test.go` und UI-Story „Karte in eine mögliche Zelle ziehen“; alle Story-Tests ohne `pending`; Verifikation: alle laufen in CI grün
 - [x] 8.2 `verify`-Skill, `flutter analyze --no-fatal-infos`, `flutter test`, `openspec validate --all`; Verifikation: alle grün, `make score-ratchet` besteht
 - [ ] 8.3 Deploy nach Hive (Orchestrator) und URL melden; Verifikation: Migration 086 ist gelaufen, `/readyz` der neuen Version antwortet, Nicole öffnet auf Hive die Planungstafel und sieht Karten des offenen Bedarfs

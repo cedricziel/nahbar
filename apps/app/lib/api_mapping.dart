@@ -1142,7 +1142,6 @@ BoardSuggestion boardSuggestionFromJson(Json cell) => BoardSuggestion(
   employeeId: cell.text('employeeId'),
   weekA: cell['week'] == 'a',
   weekday: cell.integer('weekday'),
-  rank: cell.integer('rank'),
   start: cell.text('start'),
   end: cell.text('end'),
   fits: cell['fits'] == true,

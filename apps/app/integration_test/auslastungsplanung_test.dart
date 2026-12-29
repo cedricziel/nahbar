@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nahbar/planning_board.dart';
 import 'package:nahbar/router.dart';
 import 'package:nahbar/screens/planning_board_page.dart';
+import 'package:nahbar/two_weeks_model.dart';
 
 import 'story.dart';
 
@@ -12,8 +12,8 @@ const _apiUrl = String.fromEnvironment('API_URL', defaultValue: '/api/v1');
 void main() {
   setUpStories();
 
-  // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
-  testWidgets('Karte in die vorgeschlagene Zelle ziehen', (tester) async {
+  // Story: auslastungsplanung: Karte in eine mögliche Zelle ziehen
+  testWidgets('Karte in eine mögliche Zelle ziehen', (tester) async {
     final office = await storyApi('demo@matthias.de');
     final lead = await storyApi('team@matthias.de');
     final api = Dio(
@@ -108,22 +108,18 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(seconds: 3)),
     );
-    appRouter.go(PlanningBoardPage.location(DateTime(2027, 1, 4)));
+    // A pair of weeks that lies ahead, as no cell of a past day is possible.
+    final ahead = DateTime.now().add(const Duration(days: 14));
+    appRouter.go(PlanningBoardPage.location(weekPairStart(ahead)));
     await pumpUntilFound(tester, find.byKey(Key('pick-$slotId')));
 
     await tester.ensureVisible(find.byKey(Key('pick-$slotId')));
     await tester.tap(find.byKey(Key('pick-$slotId')));
-    await pumpUntilFound(tester, find.byKey(const Key('suggestions')));
-    await pumpUntilFound(tester, find.byKey(const Key('suggestion-1')));
+    // The new carer has no visits yet, so every day of them is possible.
+    final target = '$carerId-a-2';
+    await pumpUntilFound(tester, find.byKey(Key('possible-$target')));
 
-    // The cell marked "1" is the one Nicole drags the card to.
-    final best = tester
-        .widgetList<SuggestionBadge>(find.byType(SuggestionBadge))
-        .where((badge) => badge.number == 1 && badge.key != null)
-        .map((badge) => (badge.key! as ValueKey<String>).value)
-        .single
-        .substring('suggestion-badge-'.length);
-    final cell = find.byKey(Key('cell-$best'));
+    final cell = find.byKey(Key('cell-$target'));
     await tester.ensureVisible(cell);
     await tester.pump();
 
@@ -156,7 +152,7 @@ void main() {
     expect(find.byKey(Key('pick-$slotId')), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(Key('cell-$best')),
+        of: find.byKey(Key('cell-$target')),
         matching: find.textContaining('Helga $suffix'),
       ),
       findsOneWidget,
@@ -167,6 +163,7 @@ void main() {
     );
     final items = stored.data!['items'] as List;
     expect(items, hasLength(1));
-    expect(best, startsWith(((items.single as Map)['employeeId']) as String));
+    expect((items.single as Map)['employeeId'], carerId);
+    expect((items.single as Map)['weekday'], 2);
   });
 }

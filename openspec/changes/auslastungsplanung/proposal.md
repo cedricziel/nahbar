@@ -24,17 +24,18 @@ Abgleich mit dem Code:
 - **Bedarf links:** Jeder ungedeckte Bedarfseinsatz erscheint als ziehbare Karte. Sie zeigt Kunde, Rhythmus, Dauer, Wunschzeit, Stammkraft und Ort.
 - **Karte in eine Zelle ziehen:** Das legt nach Bestätigung eine Serie an. Wöchentlich gilt sie für Woche A und B, 14-tägig nur für die Woche, in die die Karte fiel. Die Uhrzeit kommt aus dem Bedarfseinsatz oder aus der ersten passenden Lücke der Tour. Konflikte prüft Nahbar schon beim Ziehen. Ist, Plus- und Minusstunden und offener Bedarf ändern sich sofort.
 - **Eintrag verschieben:** Ein Besuch einer Serie lässt sich zu einer anderen Kraft oder an einen anderen Tag ziehen. Die Serie wird ab einem gewählten Datum umgeplant, frühestens ab heute. Vergangene Besuche bleiben unverändert.
-- **Vorschläge:** Sobald Nicole eine Karte aufnimmt, rechnet Nahbar alle Zellen durch und hebt die besten hervor, je mit Gründen („passt 10:15–12:15, +4 km Umweg, 3 Std. bis Soll“). Kriterien sind freie Zeit, Reststunden bis Soll, Umweg in der Tour, Stammkraft, bevorzugte und ausgeschlossene Kräfte, Bekanntheit, Qualifikation und Verfügbarkeit.
+- **Angaben je Zelle:** Sobald Nicole eine Karte aufnimmt, prüft Nahbar alle Zellen und hebt die möglichen gleich hervor. Jede zeigt, ob die Kraft den Kunden kennt, die passende Uhrzeit, den Umweg und die Stunden bis zum Soll („Stammkraft, passt 10:15–12:15, +4 km Umweg, 3 Std. bis Soll“). Gesperrte Zellen nennen ihren Grund. Eine Rangfolge gibt es nicht, die Teamleitung entscheidet (Entscheidung vom 28. Dezember 2026).
 - **Verfügbarkeit und Höchststunden je Kraft:** Wochentage, an denen eine Kraft nicht verfügbar ist, ein kurzer Planungshinweis („ganzer Tag“) und optional Höchststunden je Woche.
-- **Schmale Bildschirme:** Unter 1280 px zeigt Nahbar einen Listenmodus ohne Ziehen. Dort plant man über „Einplanen“ an der Karte und die Vorschlagsliste.
+- **Schmale Bildschirme:** Unter 1280 px zeigt Nahbar einen Listenmodus ohne Ziehen. Dort plant man über „Einplanen“ an der Karte und die Liste der möglichen Zellen, geordnet nach Kraft und Tag.
 
 ## Nicht-Ziele
 
+- Nahbar ordnet die möglichen Zellen nicht nach Eignung, nennt keine beste und wählt keine vor. Die Vertretungsvorschläge (`vertretungsvorschlag`) behalten ihre Reihenfolge.
 - Nahbar optimiert den Gesamtplan nicht selbst. Es legt keine Serie ohne Bestätigung an und verschiebt keine von sich aus.
 - Bearbeiten in Excel-Form: keine freien Zellen, keine Formeln, keine Spalten, die man selbst anlegt.
 - Import der Excel-Planung. Das wäre ein möglicher späterer Schritt über den Serienimport (`csv-import`).
 - Ziehen auf schmalen Bildschirmen und auf Touch-Geräten unter 1280 px.
-- Fahrzeit als bezahlte Arbeitszeit oder in der Abrechnung. Die Umwege dienen nur dem Vorschlag; A24 zur Fahrzeit ist unbeantwortet.
+- Fahrzeit als bezahlte Arbeitszeit oder in der Abrechnung. Die Umwege sind nur eine Angabe je Zelle; A24 zur Fahrzeit ist unbeantwortet.
 - Tägliche, monatliche und „nach Bedarf“-Einsätze ziehen. Ihre Karten öffnen das bestehende Einplanen.
 - Einzelbesuche ohne Serie verschieben. Sie erscheinen auf der Tafel, umgeplant werden sie weiter im Dienstplan.
 - Minijob-Grenzen: Die Frage ist offen. Die Höchststunden sind ein freier Wert.
@@ -43,7 +44,7 @@ Abgleich mit dem Code:
 
 ### New Capabilities
 
-- `auslastungsplanung`: Planungstafel je Kraft und Tag für Woche A und B, offener Bedarf als Karten, Serien anlegen und verschieben durch Ziehen, Vorschläge nach Zeit und Weg, Verfügbarkeit und Höchststunden je Kraft, Listenmodus.
+- `auslastungsplanung`: Planungstafel je Kraft und Tag für Woche A und B, offener Bedarf als Karten, Serien anlegen und verschieben durch Ziehen, Angaben je Zelle zu Zeit, Weg und Stunden ohne Rangfolge, Verfügbarkeit und Höchststunden je Kraft, Listenmodus.
 
 ### Modified Capabilities
 

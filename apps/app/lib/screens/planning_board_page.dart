@@ -90,8 +90,7 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
   BoardMove? _moving;
   BoardMoveDrop? _moveDrop;
 
-  /// How the cells judge the picked card, for the numbers on the board and the
-  /// list of the best five.
+  /// How the cells judge the picked card, for the board and the list mode.
   List<BoardSuggestion> _suggestions = const [];
   bool _loadingSuggestions = false;
   bool _suggestionsFailed = false;
@@ -643,9 +642,9 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             showWeekend: _showWeekend,
             picked: _picked,
             moving: _moving,
-            suggested: {
-              for (final (index, cell) in bestSuggestions(_suggestions).indexed)
-                cell.cellKey: index + 1,
+            possible: {
+              for (final cell in possibleCells(_suggestions))
+                cell.cellKey: cell,
             },
             blocked: {
               for (final cell in _suggestions)
@@ -747,7 +746,11 @@ class _PlanningBoardPageState extends State<PlanningBoardPage> {
             onDragEnd: _cancel,
           ),
         ),
-      if (_picked != null && _drop == null && report.rows.isNotEmpty)
+      // On the wide board the cells name their facts themselves.
+      if (_picked != null &&
+          _drop == null &&
+          report.rows.isNotEmpty &&
+          (!wide || possibleCells(_suggestions).isEmpty))
         SuggestionPanel(
           suggestions: _suggestions,
           rows: report.rows,

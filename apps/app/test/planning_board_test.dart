@@ -484,7 +484,6 @@ void main() {
       'employeeId': 'p1',
       'week': 'a',
       'weekday': 2,
-      'rank': fits ? 1 : 0,
       'start': fits ? '10:15' : '',
       'end': fits ? '12:15' : '',
       'fits': fits,
@@ -519,7 +518,7 @@ void main() {
         .where((r) => r.path == '/utilization/board' && r.method == 'GET')
         .length;
 
-    // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
+    // Story: auslastungsplanung: Karte in eine mögliche Zelle ziehen
     // Story: auslastungsplanung: Wöchentlich in Woche A und B
     testWidgets('drag, confirm and the board changes without reloading', (
       tester,
@@ -976,7 +975,7 @@ void main() {
     });
   });
 
-  group('suggestions for a picked card', () {
+  group('the cells for a picked card', () {
     Map<String, dynamic> cell(
       String id,
       String week,
@@ -988,7 +987,6 @@ void main() {
       'employeeId': id,
       'week': week,
       'weekday': weekday,
-      'rank': fits ? 1 : 0,
       'start': fits ? '10:15' : '',
       'end': fits ? '12:15' : '',
       'fits': fits,
@@ -998,7 +996,14 @@ void main() {
       'remainingHours': 3,
       'conflicts': conflicts,
       'warnings': warnings,
-      'reasons': fits ? ['Stammkraft', 'passt 10:15–12:15'] : <String>[],
+      'reasons': fits
+          ? [
+              if (id == 's1') 'Stammkraft',
+              'passt 10:15–12:15',
+              '+4 km Umweg',
+              '3 Std. bis Soll',
+            ]
+          : <String>[],
     };
 
     final all = [
@@ -1024,8 +1029,8 @@ void main() {
       },
     );
 
-    // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
-    testWidgets('number the best five cells and grey the blocked ones', (
+    // Story: auslastungsplanung: Angaben ohne Rangfolge
+    testWidgets('mark all possible cells alike and name why others are not', (
       tester,
     ) async {
       final env = await tester.runAsync(connect) as _Env;
@@ -1038,56 +1043,135 @@ void main() {
         (r) => r.path == '/utilization/board/suggestions',
       );
       expect(ask.data, {'slotId': 's1', 'week': '2027-01-04'});
-      for (final (number, key) in [
-        (1, 'p1-a-2'),
-        (2, 'p1-a-4'),
-        (3, 's1-a-1'),
-        (4, 'm1-a-1'),
-        (5, 'm1-a-2'),
-      ]) {
-        expect(
-          find.descendant(
-            of: find.byKey(Key('cell-$key')),
-            matching: find.text('$number'),
-          ),
-          findsOne,
-          reason: 'cell $key is number $number',
-        );
+      Color? fill(String key) => tester
+          .widget<Container>(
+            find
+                .descendant(
+                  of: find.byKey(Key('cell-$key')),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .color;
+      final possible = [
+        'p1-a-2',
+        'p1-a-4',
+        's1-a-1',
+        'm1-a-1',
+        'm1-a-2',
+        'm1-a-4',
+      ];
+      for (final key in possible) {
+        for (final fact in [
+          'passt 10:15–12:15',
+          '+4 km Umweg',
+          '3 Std. bis Soll',
+        ]) {
+          expect(
+            find.descendant(
+              of: find.byKey(Key('possible-$key')),
+              matching: find.text(fact),
+            ),
+            findsOne,
+            reason: '$key names $fact',
+          );
+        }
       }
-      expect(find.byKey(const Key('suggestion-badge-m1-a-4')), findsNothing);
+      expect(possible.map(fill).toSet(), hasLength(1));
+      expect(fill('p1-a-2'), isNot(fill('s1-a-4')));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('possible-s1-a-1')),
+          matching: find.text('Stammkraft'),
+        ),
+        findsOne,
+      );
+      expect(find.byTooltip('Über dem Soll'), findsOne);
       expect(
         tester.widget<Text>(find.byKey(const Key('blocked-s1-a-4'))).data,
         'Überschneidung 09:00',
       );
       expect(
-        find.text('Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll'),
-        findsOne,
+        find.byKey(const Key('suggestions')),
+        findsNothing,
+        reason: 'the cells say it themselves',
       );
-      expect(find.text('⚠ Über dem Soll'), findsOne);
-      expect(find.byKey(const Key('suggestion-6')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('suggestions-close')));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('suggestions')), findsNothing);
-      expect(find.byKey(const Key('suggestion-badge-p1-a-2')), findsNothing);
+      expect(find.byKey(const Key('possible-p1-a-2')), findsNothing);
     });
 
-    // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
-    testWidgets('a tap on a suggestion opens the confirmation', (tester) async {
+    testWidgets('an absent day that is possible keeps its label', (
+      tester,
+    ) async {
+      final env = await tester.runAsync(
+        () => _connect(
+          answer: (request) => request.path == '/utilization/board/suggestions'
+              ? {
+                  'cells': [
+                    for (var day = 1; day <= 5; day++)
+                      for (final week in ['a', 'b']) cell('s1', week, day),
+                  ],
+                }
+              : null,
+        ),
+      ) as _Env;
+      await _pump(tester, env, 1280);
+      await tester.tap(find.byKey(const Key('pick-s1')));
+      await tester.pumpAndSettle();
+
+      final absent = find.ancestor(
+        of: find.text('abwesend'),
+        matching: find.byType(DragTarget<Object>),
+      );
+      expect(absent, findsWidgets);
+      expect(
+        find.descendant(
+          of: absent.first,
+          matching: find.text('passt 10:15–12:15'),
+        ),
+        findsOne,
+      );
+    });
+
+    testWidgets('says so when no cell is possible', (tester) async {
+      final env = await tester.runAsync(
+        () => _connect(
+          answer: (request) => request.path == '/utilization/board/suggestions'
+              ? {
+                  'cells': [
+                    cell('p1', 'a', 2, fits: false, conflicts: ['belegt']),
+                  ],
+                }
+              : null,
+        ),
+      ) as _Env;
+      await _pump(tester, env, 1280);
+      await tester.tap(find.byKey(const Key('pick-s1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('no-suggestions')), findsOne);
+      expect(find.text('belegt'), findsOne);
+    });
+
+    // Story: auslastungsplanung: Karte in eine mögliche Zelle ziehen
+    testWidgets('a tap on a possible cell opens the confirmation', (
+      tester,
+    ) async {
       final env = await tester.runAsync(connect) as _Env;
       await _pump(tester, env, 1280);
 
       await tester.tap(find.byKey(const Key('pick-s1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('suggestion-1')));
+      await tester.tap(find.byKey(const Key('cell-p1-a-2')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('drop-bar')), findsOne);
       expect(find.text('Beginn 10:15 – 12:15'), findsOne);
-      expect(find.byKey(const Key('suggestions')), findsNothing);
+      expect(find.byKey(const Key('possible-p1-a-2')), findsNothing);
     });
 
-    // Story: auslastungsplanung: Karte in die vorgeschlagene Zelle ziehen
+    // Story: auslastungsplanung: Karte in eine mögliche Zelle ziehen
     testWidgets('a changed start is checked again with that start', (
       tester,
     ) async {
@@ -1096,7 +1180,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('pick-s1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('suggestion-1')));
+      await tester.tap(find.byKey(const Key('cell-p1-a-2')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('drop-start')));
       await tester.pumpAndSettle();
@@ -1113,8 +1197,8 @@ void main() {
 
     for (final width in [320.0, 1024.0]) {
       // Story: auslastungsplanung: Listenmodus auf schmalem Bildschirm
-      testWidgets('list mode at ${width.toInt()} px: Einplanen lists the best '
-          'five and a tap confirms', (tester) async {
+      testWidgets('list mode at ${width.toInt()} px: Einplanen lists every '
+          'possible cell and a tap confirms', (tester) async {
         final env = await tester.runAsync(connect) as _Env;
         await _pump(tester, env, width);
         await _openDemandTab(tester, width);
@@ -1124,15 +1208,27 @@ void main() {
         await tester.tap(find.byKey(const Key('suggest-s1')));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('suggestion-5')), findsOne);
-        expect(find.byKey(const Key('suggestion-6')), findsNothing);
+        final lines = tester
+            .widgetList<SuggestionDetails>(find.byType(SuggestionDetails))
+            .map(
+              (d) => d.suggestion.employeeName.split(' · ').take(2).join(' '),
+            )
+            .toList();
+        expect(lines, [
+          'Petra Di A',
+          'Petra Do A',
+          'Sandra Mo A',
+          'Melanie Mo A',
+          'Melanie Di A',
+          'Melanie Do A',
+        ], reason: 'every possible cell in the order of the answer');
         expect(
           find.text('Petra · Di A · 10:15–12:15 · +4 km · 3 Std. bis Soll'),
           findsOne,
         );
 
-        await tester.ensureVisible(find.byKey(const Key('suggestion-1')));
-        await tester.tap(find.byKey(const Key('suggestion-1')));
+        await tester.ensureVisible(find.byKey(const Key('suggestion-m1-a-4')));
+        await tester.tap(find.byKey(const Key('suggestion-m1-a-4')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('drop-bar')), findsOne);
       });
