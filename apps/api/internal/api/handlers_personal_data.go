@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/erasure"
 )
@@ -490,39 +489,40 @@ func (s *Server) anonymizeLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
-	id := chi.URLParam(r, "id")
+	// Anonymising cannot be undone, so it takes no less than unblocking: the
+	// permission for logins and the reach to manage this one.
 	c := claimsFrom(r.Context())
-	var name, email string
-	var active bool
-	err := pgx.ErrNoRows
-	if mustUUID(id) {
-		err = s.q(r).QueryRow(r.Context(), `SELECT name, email, active FROM users
-			WHERE tenant_id=$1 AND id=$2 AND client_id IS NULL AND employee_id IS NULL FOR UPDATE`,
-			c.TenantID, id).Scan(&name, &email, &active)
+	if !can(c, "zugaenge.verwalten") {
+		fail(w, http.StatusForbidden, "you may not manage this login")
+		return
 	}
+	u, _, ok := s.managedTarget(w, r)
+	if !ok {
+		return
+	}
+	erased := isErasedLogin(u.Email)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case u.EmployeeID != nil || u.ClientID != nil:
 		fail(w, http.StatusNotFound, "user not found")
 		return
-	case err != nil:
-		fail(w, http.StatusInternalServerError, "could not anonymize the login")
-		return
-	case isErasedLogin(email):
-		markReplayed(r.Context())
-	case active:
+	case u.Active:
 		fail(w, http.StatusConflict, "the login is still active")
 		return
-	case !req.confirms(name):
+	case !erased && !req.confirms(u.Name):
 		failValidation(w, fieldErrors{"confirmName": "mismatch"})
 		return
-	default:
-		if err := erasure.AnonymizeLogin(r.Context(), s.q(r), c.TenantID, id,
-			erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.roleKeys()}); err != nil {
-			slog.Error("anonymizing a login failed", "error", err)
-			fail(w, http.StatusInternalServerError, "could not anonymize the login")
-			return
-		}
-		s.audit(r, erasure.ActionAnonymize, "user", id, nil, nil)
+	}
+	// An erased login runs again, to clear what an earlier run left behind.
+	if err := erasure.AnonymizeLogin(r.Context(), s.q(r), c.TenantID, u.ID,
+		erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.roleKeys()}); err != nil {
+		slog.Error("anonymizing a login failed", "error", err)
+		fail(w, http.StatusInternalServerError, "could not anonymize the login")
+		return
+	}
+	if erased {
+		markReplayed(r.Context())
+	} else {
+		s.audit(r, erasure.ActionAnonymize, "user", u.ID, nil, nil)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

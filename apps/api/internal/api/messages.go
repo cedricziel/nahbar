@@ -182,6 +182,8 @@ var userMessages = map[string]userMessage{
 	"device is not awaiting approval":                                       {"device_decided", "Über dieses Gerät wurde schon entschieden."},
 	"required is required":                                                  {"", "Bitte angeben, ob die Gerätefreigabe ein- oder ausgeschaltet werden soll."},
 	"login is blocked":                                                      {"login_blocked", "Dieser Zugang ist gesperrt. Bitte ihn zuerst entsperren."},
+	"the login is still active":                                             {"login_active", "Dieser Zugang ist noch aktiv. Bitte ihn zuerst sperren."},
+	"the login is anonymised":                                               {"login_anonymised", "Dieser Zugang ist anonymisiert und bleibt gesperrt."},
 	"maximum dunning level reached":                                         {"max_dunning_level", "Die höchste Mahnstufe ist bereits erreicht."},
 	"only approved statements can be exported":                              {"not_approved", "Nur freigegebene Abrechnungen können exportiert werden."},
 	"only draft invoices can be issued":                                     {"not_draft", "Nur Rechnungsentwürfe können ausgestellt werden."},

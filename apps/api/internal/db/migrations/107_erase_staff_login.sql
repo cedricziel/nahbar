@@ -26,3 +26,31 @@ END;
 $$;
 REVOKE ALL ON FUNCTION erase_staff_login(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erase_staff_login(UUID) TO matthias_app;
+
+-- People often name a device after themselves. The names of an erased login's
+-- devices go from the devices and from their history, which the application
+-- role cannot touch otherwise.
+CREATE OR REPLACE FUNCTION forget_device_names(p_users UUID[])
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_tenant UUID := nullif(current_setting('app.tenant_id', true), '')::uuid;
+BEGIN
+    IF v_tenant IS NULL THEN
+        RAISE EXCEPTION 'forget_device_names needs a tenant context' USING ERRCODE = '42501';
+    END IF;
+    PERFORM assert_history_erasable(v_tenant, 'user', p_users);
+    UPDATE user_devices SET name = '' WHERE tenant_id = v_tenant AND user_id = ANY (p_users) AND name <> '';
+    -- After the update, so that the entry it wrote is covered.
+    UPDATE entity_changes
+    SET before = null_state_fields(before, '{name}'), after = null_state_fields(after, '{name}')
+    WHERE tenant_id = v_tenant AND entity = 'user_devices'
+      AND entity_id IN (SELECT id FROM user_devices WHERE tenant_id = v_tenant AND user_id = ANY (p_users))
+      AND (before ? 'name' OR after ? 'name');
+END;
+$$;
+REVOKE ALL ON FUNCTION forget_device_names(UUID[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION forget_device_names(UUID[]) TO matthias_app;

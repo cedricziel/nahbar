@@ -64,3 +64,53 @@ func TestChatEntriesNameTheRoleOfTheirPeople(t *testing.T) {
 		t.Errorf("author %v", entry["author"])
 	}
 }
+
+func TestAnonymisingALoginForgetsItsDevicesAndNotices(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office := fx.Tokens["office"]
+	e.addStaffLogin(t, fx, "aylin", "field")
+	id := e.chatUser(t, fx, "aylin")
+	device := func() {
+		e.exec(t, `INSERT INTO user_devices (tenant_id, user_id, key_hash, name, status)
+			VALUES ($1,$2,gen_random_uuid()::text,'Aylins iPhone','approved')`, fx.ID, id)
+		e.exec(t, `INSERT INTO notices (tenant_id, user_id, kind, text) VALUES ($1,$2,'x','Hallo Aylin')`, fx.ID, id)
+	}
+	left := func() string {
+		return e.scalar(t, `SELECT concat(
+			(SELECT count(*) FROM user_devices WHERE user_id=$2 AND name ILIKE '%aylin%'), ' ',
+			(SELECT count(*) FROM notices WHERE user_id=$2), ' ',
+			(SELECT count(*) FROM entity_changes WHERE tenant_id=$1 AND entity='user_devices' AND concat(before, after) ILIKE '%aylin%'))`, fx.ID, id)
+	}
+	device()
+	path, body := "/api/v1/users/"+id+"/anonymize", map[string]string{"confirmName": "aylin"}
+	e.expect(t, 200, "POST", "/api/v1/users/"+id+"/block", office, nil)
+	e.expect(t, 204, "POST", path, office, body)
+	if got := left(); got != "0 0 0" {
+		t.Errorf("devices, notices and device history left: %s", got)
+	}
+	// A login erased before this was cleared up is repaired by asking again.
+	device()
+	e.expect(t, 204, "POST", path, office, body)
+	if got := left(); got != "0 0 0" {
+		t.Errorf("after asking again: %s", got)
+	}
+	if got := e.scalar(t, `SELECT count(*)::text FROM audit_log WHERE tenant_id=$1 AND entity_id=$2 AND action='anonymize'`, fx.ID, id); got != "1" {
+		t.Errorf("%s anonymisation events", got)
+	}
+}
+
+// Anonymising cannot be undone, so it takes no less than unblocking does.
+func TestAnAnonymisedLoginStaysBlocked(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	office, pdl := fx.Tokens["office"], fx.Tokens["pdl"]
+	e.addStaffLogin(t, fx, "chefin", "office")
+	id := e.chatUser(t, fx, "chefin")
+	path, body := "/api/v1/users/"+id+"/anonymize", map[string]string{"confirmName": "chefin"}
+	e.expect(t, 200, "POST", "/api/v1/users/"+id+"/block", office, nil)
+	e.expect(t, 403, "POST", "/api/v1/users/"+id+"/unblock", pdl, nil)
+	e.expect(t, 403, "POST", path, pdl, body)
+	e.expect(t, 204, "POST", path, office, body)
+	e.expect(t, 409, "POST", "/api/v1/users/"+id+"/unblock", office, nil)
+}
