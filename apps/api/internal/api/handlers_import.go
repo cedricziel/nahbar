@@ -1,9 +1,11 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"matthias/api/internal/csvimport"
 )
@@ -136,6 +138,10 @@ func (s *Server) commitImport(r *http.Request, kind *importKind, req importReque
 	}
 	switch kind.Key {
 	case "clients":
+		// Numbers brought along come first, so no automatic one takes theirs.
+		slices.SortStableFunc(plan.clients, func(a, b plannedClient) int {
+			return cmp.Compare(min(len(b.number), 1), min(len(a.number), 1))
+		})
 		for _, planned := range plan.clients {
 			if err := s.insertImportedClient(r, planned); err != nil {
 				return result, err
@@ -219,14 +225,14 @@ func (s *Server) insertImportedClient(r *http.Request, planned plannedClient) er
 		INSERT INTO clients (tenant_id, first_name, last_name, birth_date, care_level, street, zip, city, lat, lng,
 			phone, email, payer_id, billing_mode, assignment_signed, budget_cents, verhinderung_budget_cents,
 			status, start_date, end_date, notes, contacts, insurance_number, assignment_valid_from, assignment_valid_until,
-			relief_in_use, identifier, care_level_since)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+			relief_in_use, identifier, care_level_since, client_number)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
 		RETURNING id::text`,
 		claimsFrom(r.Context()).TenantID, req.FirstName, req.LastName, req.BirthDate, req.CareLevel, req.Street,
 		req.Zip, req.City, req.Lat, req.Lng, req.Phone, req.Email, req.PayerID, req.BillingMode, req.AssignmentSigned,
 		req.BudgetCents, req.VerhinderungBudgetCents, req.Status, start, end, req.Notes, string(contacts),
 		req.InsuranceNumber, nilIfEmpty(derefString(req.AssignmentValidFrom)), nilIfEmpty(derefString(req.AssignmentValidUntil)),
-		req.ReliefInUse, req.Identifier, nilIfEmpty(derefString(req.CareLevelSince))).Scan(&id)
+		req.ReliefInUse, req.Identifier, nilIfEmpty(derefString(req.CareLevelSince)), planned.number).Scan(&id)
 	if err != nil {
 		return err
 	}

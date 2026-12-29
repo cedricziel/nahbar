@@ -16,9 +16,13 @@ Die Skizze der Kundenakte nennt im Kopf eine Kundennummer und „Pflegegrad seit
 - `kundennummer`: Vergabe, Einstellung, Import und Anzeige der Kundennummer.
 - `pflegegradverlauf`: Pflegegrade eines Kunden mit Beginn.
 
+## Abgrenzung zur Kennung
+
+Die Kennung (Change `kunden-kennung`) ist ein freier Text des Büros: freiwillig, änderbar und nicht eindeutig. Die Kundennummer vergibt Nahbar selbst, sie ist eindeutig und bleibt gleich. Beide Felder bestehen nebeneinander. Im Import gehört eine Spalte „Kundennummer“ zur Kundennummer.
+
 ## Voraussetzung
 
-Das Datum „Pflegegrad seit“ und seine Wirkung auf den Entlastungsbetrag beschreibt der Change `budget-2027` (PR #787). Dieser Change ergänzt nur den Verlauf und die Anzeige. Er wird nach PR #787 gebaut.
+Das Datum „Pflegegrad seit“ und seine Wirkung auf den Entlastungsbetrag beschreibt der Change `budget-2027` (PR #787). Dieser Change ergänzt nur den Verlauf und die Anzeige. Der Verlauf wird nach PR #787 gebaut; die Kundennummer hängt nicht davon ab.
 
 ## Nicht-Ziele
 

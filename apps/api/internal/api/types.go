@@ -212,6 +212,8 @@ type Client struct {
 	// Identifier is the office's own free text ("Kennung"); empty for the
 	// client's own login.
 	Identifier string `json:"identifier"`
+	// ClientNumber is given on creation and never changes.
+	ClientNumber string `json:"clientNumber"`
 	// BudgetUsedCents is the amount of completed visits not billed yet,
 	// BudgetPercent its share of the available Entlastungsbetrag.
 	BudgetUsedCents      int           `json:"budgetUsedCents"`

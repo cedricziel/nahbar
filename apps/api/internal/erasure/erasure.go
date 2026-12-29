@@ -436,7 +436,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 			q(`UPDATE client_addon_prices SET note='' WHERE tenant_id=$1 AND client_id=$2`, tenantID, p.ID),
 			q(`UPDATE clients c SET first_name='`+anonymousFirstName+`', last_name='K-' || left(c.id::text, 8),
 			        birth_date='`+anonymousBirthDate+`', care_level=0, care_level_since=NULL, street='', zip='', city='',
-			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', contacts='[]',
+			        lat=t.office_lat, lng=t.office_lng, phone='', email='', notes='', care_hints='', identifier='', client_number='', contacts='[]',
 			        insurance_number='', relief_in_use=NULL, anonymized_at=$3,
 			        billing_email='', directions='', home_care_service='unknown', home_care_service_name='', gp_name='', gp_phone='',
 			        tasks='[]', tasks_note='', agreements='', health_notes='[]', health_note='', referral='', referral_note='', insurance_kind='',
@@ -445,7 +445,7 @@ func anonymize(ctx context.Context, db DB, tenantID string, p Plan, now time.Tim
 		}, append(rows.forget(tenantID, "client_document"),
 			rows.scrub(tenantID, "client_addon_price", "note"),
 			rows.scrub(tenantID, "client", withIntake("first_name", "last_name", "birth_date", "care_level", "care_level_since",
-				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "identifier", "contacts", "insurance_number")...))...)...)
+				"street", "zip", "city", "lat", "lng", "phone", "email", "notes", "care_hints", "identifier", "client_number", "contacts", "insurance_number")...))...)...)
 	}
 	return run(ctx, db,
 		q(`UPDATE trips t SET from_label=`+GeneralLabel("t.from_label")+`, to_label=`+GeneralLabel("t.to_label")+`,
