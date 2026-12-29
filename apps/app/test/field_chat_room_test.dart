@@ -29,8 +29,9 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     double keyboard = 0,
+    String role = 'field',
   }) async {
-    backend = FieldChatBackend()
+    backend = FieldChatBackend(role: role)
       ..messages['early'] = [chatMessageRow('m1', 'Wer hat Luft?')]
       ..messages['early/m1'] = [chatMessageRow('r1', 'Ich komme.')];
     appState = (await tester.runAsync(backend.signIn))!;
@@ -168,6 +169,43 @@ void main() {
 
     expect(backend.messages['early']!.last['text'], 'Bin unterwegs');
     expect(find.byType(ChatConversationView), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('a room shows its members and can be muted', (tester) async {
+    await open(tester, '/field/chat/early');
+
+    await tester.tap(find.text('2 Personen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(ChatMemberList),
+        matching: find.text('Aylin Demir'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Aktionen zum Raum'));
+    await tester.pumpAndSettle();
+    expect(find.text('Raum ändern'), findsNothing);
+    backend.api.calls.clear();
+    await tester.tap(find.text('Stummschalten'));
+    await tester.pumpAndSettle();
+    expect(backend.api.calls, contains(endsWith('/chat/rooms/early/mute')));
+    await leave(tester);
+  });
+
+  testWidgets('only a room manager is offered a new room', (tester) async {
+    await open(tester, '/field/chat');
+    expect(find.text('Neuer Raum'), findsNothing);
+    await leave(tester);
+
+    appState.dispose();
+    await open(tester, '/field/chat', role: 'teamlead', textScale: 2);
+    expect(find.text('Neuer Raum'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await leave(tester);
   });
 
