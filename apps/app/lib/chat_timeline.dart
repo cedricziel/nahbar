@@ -18,6 +18,9 @@ const _groupWindow = Duration(minutes: 5);
 /// How close to the oldest message the next page is asked for.
 const _loadAhead = 200.0;
 
+/// How far from the newest entry a reader still counts as seeing it.
+const _endSlack = 24.0;
+
 /// Lets the screen bring a [ChatTimeline] to its newest entry, for instance
 /// after the person sent a message while reading further up.
 class ChatTimelineController extends ChangeNotifier {
@@ -39,6 +42,7 @@ class ChatTimeline extends StatefulWidget {
     this.onLoadOlder,
     this.loadingOlder = false,
     this.olderFailed = false,
+    this.onAtEnd,
   }) : thread = false,
        onRetry = null,
        error = null;
@@ -54,6 +58,7 @@ class ChatTimeline extends StatefulWidget {
     this.onLoadOlder,
     this.loadingOlder = false,
     this.olderFailed = false,
+    this.onAtEnd,
   }) : entries = [root, ...replies],
        thread = true,
        firstUnreadId = null,
@@ -69,6 +74,7 @@ class ChatTimeline extends StatefulWidget {
       onLoadOlder = null,
       loadingOlder = false,
       olderFailed = false,
+      onAtEnd = null,
       onRetry = null,
       error = null;
 
@@ -83,7 +89,8 @@ class ChatTimeline extends StatefulWidget {
        controller = null,
        onLoadOlder = null,
        loadingOlder = false,
-       olderFailed = false;
+       olderFailed = false,
+       onAtEnd = null;
 
   final List<ChatEntry>? entries;
   final bool thread;
@@ -105,6 +112,10 @@ class ChatTimeline extends StatefulWidget {
   final VoidCallback? onRetry;
   final Object? error;
 
+  /// Told when the newest entry comes into view or leaves it, so that only what
+  /// was seen counts as read.
+  final ValueChanged<bool>? onAtEnd;
+
   @override
   State<ChatTimeline> createState() => _ChatTimelineState();
 }
@@ -119,6 +130,9 @@ class _ChatTimelineState extends State<ChatTimeline> {
   static const _center = ValueKey('center');
 
   final _unread = GlobalKey();
+
+  /// The topmost row, to notice room above it.
+  final _start = GlobalKey();
   final _scroll = ScrollController();
 
   /// Finds the rows that are laid out, and keeps their state when the centre of
@@ -133,6 +147,16 @@ class _ChatTimelineState extends State<ChatTimeline> {
   /// Whether the list still has to be brought to „Neu“.
   late var _seeking = widget.firstUnreadId != null;
 
+  /// Whether the list is being brought to „Neu“ and is not where it will be.
+  var _placing = false;
+
+  /// What [ChatTimeline.onAtEnd] was told last.
+  bool? _atEnd;
+
+  /// Something arrived below what is read.
+  var _below = false;
+  var _settling = false;
+
   /// The oldest entry when older ones were last asked for.
   _EntryKey? _askedBefore;
 
@@ -141,6 +165,7 @@ class _ChatTimelineState extends State<ChatTimeline> {
     super.initState();
     widget.controller?.addListener(_showNewest);
     _openAtUnread();
+    _settle();
   }
 
   @override
@@ -154,6 +179,7 @@ class _ChatTimelineState extends State<ChatTimeline> {
     widget.thread ? _followThread(oldWidget) : _follow(oldWidget);
     _openAtUnread();
     if (!widget.thread) _fillWindow();
+    _settle();
   }
 
   @override
@@ -182,11 +208,67 @@ class _ChatTimelineState extends State<ChatTimeline> {
       if (position.pixels != 0) position.correctPixels(0);
       return;
     }
+    if (_arrived(oldWidget)) _below = true;
     final read = _read(oldWidget.entries ?? const []);
     if (read == null) return;
     final (entry, top) = read;
     _held = entry;
     position.correctPixels(top - position.viewportDimension);
+  }
+
+  /// Whether the newest entry is one that was not there before.
+  bool _arrived(ChatTimeline oldWidget) {
+    final newest = _newest;
+    final before = oldWidget.entries;
+    return newest != null &&
+        before != null &&
+        before.isNotEmpty &&
+        !before.any((entry) => _keyOf(entry) == newest);
+  }
+
+  /// Looks, once the frame is drawn, whether the newest entry is in view and
+  /// whether the list shows room above its first row.
+  void _settle() {
+    if (_settling) return;
+    _settling = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _settling = false;
+      if (!mounted || !_scroll.hasClients) return;
+      if (!widget.thread) _closeGap();
+      final position = _scroll.position;
+      final atEnd =
+          !_seeking &&
+          !_placing &&
+          (widget.thread ? position.extentAfter : position.extentBefore) <=
+              _endSlack;
+      if (atEnd && _below) setState(() => _below = false);
+      if (atEnd == _atEnd) return;
+      _atEnd = atEnd;
+      widget.onAtEnd?.call(atEnd);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// With little above the centre of the list, scrolling up would leave room
+  /// above the first row. The centre then moves to the lowest row laid out.
+  void _closeGap() {
+    final position = _scroll.position;
+    if (_held == null || position.pixels < position.maxScrollExtent) return;
+    final start = _topOfKey(_start);
+    if (start == null || start <= AppSpacing.sm) return;
+    (_EntryKey, double)? lowest;
+    for (final entry in widget.entries!) {
+      final top = _topOf(_keyOf(entry));
+      if (top != null && (lowest == null || top > lowest.$2)) {
+        lowest = (_keyOf(entry), top);
+      }
+    }
+    if (lowest == null) return;
+    final (entry, top) = lowest;
+    final pixels = top - start - position.viewportDimension;
+    final fits = entry == _newest && pixels < 0;
+    setState(() => _held = fits ? null : entry);
+    position.correctPixels(fits ? 0 : pixels);
   }
 
   /// The entry of [shown] that is being read and stays, and where its top is in
@@ -214,9 +296,13 @@ class _ChatTimelineState extends State<ChatTimeline> {
   }
 
   /// Where the row of [entry] starts in the view, if it is laid out.
-  double? _topOf(_EntryKey entry) {
-    final box =
-        _rowKeys[entry]?.currentContext?.findRenderObject() as RenderBox?;
+  double? _topOf(_EntryKey entry) => switch (_rowKeys[entry]) {
+    final key? => _topOfKey(key),
+    null => null,
+  };
+
+  double? _topOfKey(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return null;
     final viewport = RenderAbstractViewport.of(box);
     // A row kept alive out of sight has no place.
@@ -239,11 +325,14 @@ class _ChatTimelineState extends State<ChatTimeline> {
     if (position.maxScrollExtent > 0 &&
         position.pixels >= position.maxScrollExtent - 1) {
       _toEnd();
+    } else if (position.extentAfter > _endSlack && _arrived(oldWidget)) {
+      _below = true;
     }
   }
 
   void _showNewest() {
     _seeking = false;
+    _placing = false;
     if (widget.thread) return _toEnd();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -271,6 +360,7 @@ class _ChatTimelineState extends State<ChatTimeline> {
     if (!_seeking || entries == null || entries.isEmpty) return;
     if (entries.any((entry) => entry.id == widget.firstUnreadId)) {
       _seeking = false;
+      _placing = true;
       _seekUnread();
     } else if (widget.onLoadOlder == null) {
       _seeking = false;
@@ -288,6 +378,8 @@ class _ChatTimelineState extends State<ChatTimeline> {
       final divider = _unread.currentContext;
       if (divider != null) {
         Scrollable.ensureVisible(divider, alignment: 1);
+        _placing = false;
+        _settle();
       } else if (position.pixels < position.maxScrollExtent) {
         _scroll.jumpTo(
           min(
@@ -296,6 +388,9 @@ class _ChatTimelineState extends State<ChatTimeline> {
           ),
         );
         _seekUnread();
+      } else {
+        _placing = false;
+        _settle();
       }
     });
   }
@@ -326,6 +421,7 @@ class _ChatTimelineState extends State<ChatTimeline> {
   }
 
   bool _onMetrics(ScrollMetrics metrics) {
+    _settle();
     if (metrics.extentAfter < _loadAhead) _loadOlder();
     return false;
   }
@@ -431,6 +527,9 @@ class _ChatTimelineState extends State<ChatTimeline> {
       }
     }
     _rowKeys.removeWhere((key, _) => !found.contains(key));
+    if (rows case [(final key, final row), ...]) {
+      rows[0] = (key, KeyedSubtree(key: _start, child: row));
+    }
     return (rows, above ?? rows.length);
   }
 
@@ -476,12 +575,59 @@ class _ChatTimelineState extends State<ChatTimeline> {
     final (rows, above) = _rows();
     const padding = EdgeInsets.symmetric(vertical: AppSpacing.sm);
     if (widget.thread) {
-      return ListView.custom(
-        controller: _scroll,
-        padding: padding,
-        childrenDelegate: _delegate(rows),
+      return _withHint(
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            _settle();
+            return false;
+          },
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (_) {
+              _settle();
+              return false;
+            },
+            child: ListView.custom(
+              controller: _scroll,
+              padding: padding,
+              childrenDelegate: _delegate(rows),
+            ),
+          ),
+        ),
       );
     }
+    return _withHint(_room(rows, above, padding));
+  }
+
+  /// [history] with the way to what arrived below.
+  Widget _withHint(Widget history) => Stack(
+    children: [
+      Positioned.fill(child: history),
+      if (_below)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: AppSpacing.sm,
+          child: Center(
+            child: Material(
+              color: context.colors.surface,
+              elevation: 2,
+              borderRadius: AppRadius.md,
+              child: AppButton.secondary(
+                label: widget.thread ? 'Neue Antworten' : 'Neue Nachrichten',
+                icon: Icons.arrow_downward,
+                size: ButtonSize.small,
+                onPressed: () {
+                  setState(() => _below = false);
+                  _showNewest();
+                },
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _room(List<(Key, Widget)> rows, int above, EdgeInsets padding) {
     return NotificationListener<UserScrollNotification>(
       // Whoever scrolls on their own is no longer brought to „Neu“.
       onNotification: (notification) {

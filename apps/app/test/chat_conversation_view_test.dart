@@ -92,6 +92,26 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('marks read what is seen, not under another page', (
+    tester,
+  ) async {
+    await show(tester, view());
+    expect(api.calls, contains('read r b'));
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+    api.history('r', ['a', 'b', 'c']);
+    api.calls.clear();
+    await tester.pump(chatPollInterval * 2);
+    expect(api.calls, isEmpty);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('read r c'));
+    await leave(tester);
+  });
+
   testWidgets('a thread answers below its message', (tester) async {
     api.history('r', ['x'], threadId: 'a');
     await show(tester, view(threadId: 'a'));

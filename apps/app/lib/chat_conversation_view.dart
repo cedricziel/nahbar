@@ -61,6 +61,13 @@ class _ChatConversationViewState extends State<ChatConversationView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Off while a page lies over this one.
+    _conversation.covered = !TickerMode.valuesOf(context).enabled;
+  }
+
+  @override
   void dispose() {
     _conversation.removeListener(_followRoot);
     widget.store.close(_conversation);
@@ -143,6 +150,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
         onLoadOlder: older,
         loadingOlder: conversation.loadingOlder,
         olderFailed: conversation.olderFailed,
+        onAtEnd: (atEnd) => conversation.atEnd = atEnd,
       );
     }
     return ChatTimeline(
@@ -154,6 +162,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
       onLoadOlder: older,
       loadingOlder: conversation.loadingOlder,
       olderFailed: conversation.olderFailed,
+      onAtEnd: (atEnd) => conversation.atEnd = atEnd,
     );
   }
 
