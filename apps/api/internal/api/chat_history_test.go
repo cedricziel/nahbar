@@ -12,18 +12,14 @@ import (
 	"matthias/api/internal/db"
 )
 
-// No endpoint writes messages yet, so the message and its deletion go straight
-// into the table, shaped as the deletion rule demands.
-//
 // Story: chat: Gelöschter Text im Änderungsprotokoll
 func TestDeletedChatTextIsNotInTheChangeLog(t *testing.T) {
 	e := newEnv(t)
 	fx := e.newTenant(t)
 	office := fx.Tokens["office"]
-	room := e.scalar(t, `SELECT id::text FROM chat_rooms WHERE tenant_id=$1 AND general`, fx.ID)
-	message := e.scalar(t, `INSERT INTO chat_messages (tenant_id, room_id, body) VALUES ($1,$2,'Frau Meier ist gestürzt')
-		RETURNING id::text`, fx.ID, room)
-	e.exec(t, `UPDATE chat_messages SET body='', deleted_at=now() WHERE id=$1`, message)
+	room := e.generalRoom(t, fx)
+	message := e.say(t, fx.Tokens["field"], room, "Frau Meier ist gestürzt")
+	e.expect(t, 200, "DELETE", messagesPath(room)+"/"+message, fx.Tokens["pdl"], nil)
 
 	history := e.expect(t, 200, "GET", "/api/v1/history/chat_message/"+message, office, nil)
 	versions := history["versions"].([]any)
@@ -35,6 +31,30 @@ func TestDeletedChatTextIsNotInTheChangeLog(t *testing.T) {
 		if got := fmt.Sprint(e.expect(t, 200, "GET", path, office, nil)); strings.Contains(got, "gestürzt") {
 			t.Errorf("%s holds the deleted text: %s", path, got)
 		}
+	}
+}
+
+// What the endpoints leave in the change log shows someone outside the room the
+// deletion only.
+func TestChangeLogShowsOutsidersOnlyTheDeletionOfAMessage(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl, office := fx.Tokens["pdl"], fx.Tokens["office"]
+	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
+	message := e.say(t, fx.Tokens["field"], room, "intern")
+	e.react(t, pdl, room, message, "👍")
+	e.reply(t, pdl, room, message, "auch intern")
+	if got := e.chatEntries(t, office, "&entity=chat_message"); len(got) != 0 {
+		t.Errorf("before the deletion an outsider sees %v", got)
+	}
+	e.expect(t, 200, "DELETE", messagesPath(room)+"/"+message, pdl, nil)
+	all := e.chatEntries(t, office, "")
+	got := chatKinds(all)
+	if got["chat_message delete"] != 1 || got["chat_message update"] != 1 || got["chat_message create"] != 0 {
+		t.Errorf("an outsider's feed lists %v", got)
+	}
+	if containsAny(fmt.Sprint(all), "intern", e.chatUser(t, fx, "field")) {
+		t.Errorf("the feed tells an outsider %v", all)
 	}
 }
 

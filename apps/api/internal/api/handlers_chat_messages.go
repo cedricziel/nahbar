@@ -40,6 +40,8 @@ type ChatEntry struct {
 	Reactions []ChatReaction `json:"reactions,omitempty"`
 	Replies   *ChatReplies   `json:"replies,omitempty"`
 	Visit     *ChatVisit     `json:"visit,omitempty"`
+	// Deletion is set on a deleted message, which shows no content.
+	Deletion *ChatDeletion `json:"deletion,omitempty"`
 }
 
 // callerInChatRoom is the condition that the caller belongs to room r; $1 is
@@ -78,6 +80,7 @@ type chatMessageRow struct {
 	Mentions        []string
 	MentionAt       []int32
 	DeletedAt       *time.Time
+	DeletedBy       *string
 	VisitID         *string
 	VisitStart      *time.Time
 	VisitEnd        *time.Time
@@ -89,11 +92,12 @@ type chatMessageRow struct {
 
 const chatMessageColumns = `m.id::text, m.seq, m.created_at, m.author_id::text, m.body,
 	m.event, m.event_user_ids::text[], m.event_membership, m.parent_id::text, m.mentions::text[], m.mention_at, m.deleted_at,
-	m.visit_id::text, m.visit_start, m.visit_end, m.visit_service`
+	m.visit_id::text, m.visit_start, m.visit_end, m.visit_service,
+	m.deleted_by::text`
 
 func scanChatMessage(row pgx.CollectableRow) (m chatMessageRow, err error) {
 	err = row.Scan(&m.ID, &m.Seq, &m.At, &m.AuthorID, &m.Body, &m.Event, &m.EventUserIDs, &m.EventMembership, &m.ParentID, &m.Mentions, &m.MentionAt, &m.DeletedAt,
-		&m.VisitID, &m.VisitStart, &m.VisitEnd, &m.VisitService)
+		&m.VisitID, &m.VisitStart, &m.VisitEnd, &m.VisitService, &m.DeletedBy)
 	return m, err
 }
 
@@ -223,6 +227,9 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 		if m.AuthorID != nil {
 			people = append(people, *m.AuthorID)
 		}
+		if m.DeletedBy != nil {
+			people = append(people, *m.DeletedBy)
+		}
 		people = append(people, m.EventUserIDs...)
 		people = append(people, m.Mentions...)
 	}
@@ -260,6 +267,10 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 			for _, id := range thread.people {
 				entry.Replies.People = append(entry.Replies.People, chatAuthor(names, &id))
 			}
+		}
+		if m.DeletedAt != nil {
+			entry.Deletion = &ChatDeletion{By: chatAuthor(names, m.DeletedBy), At: *m.DeletedAt}
+			entry.Mentions = nil
 		}
 		if m.VisitStart != nil {
 			entry.Visit = &ChatVisit{ID: m.VisitID, Start: *m.VisitStart, End: *m.VisitEnd, Service: m.VisitService}

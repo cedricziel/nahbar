@@ -143,3 +143,17 @@ func TestRepeatedChatSendLeavesNoEvent(t *testing.T) {
 		t.Errorf("the retry left %d events", got-before)
 	}
 }
+
+func TestRepeatedChatDeletionLeavesNoEvent(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl := fx.Tokens["pdl"]
+	room := e.generalRoom(t, fx)
+	path := messagesPath(room) + "/" + e.say(t, pdl, room, "Moin")
+	e.expect(t, 200, "DELETE", path, pdl, nil)
+	before := len(e.actions(t, fx.ID))
+	e.expect(t, 200, "DELETE", path, pdl, nil)
+	if got := len(e.actions(t, fx.ID)); got != before {
+		t.Errorf("the repeat left %d events", got-before)
+	}
+}
