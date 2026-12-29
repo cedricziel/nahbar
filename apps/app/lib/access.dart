@@ -295,6 +295,7 @@ const pageAccess = <String, PageAccess>{
   // After the desk pages: [homeFor] takes the first one a custom role may open.
   '/chat': PageAccess('chat.nutzen'),
   '/field': PageAccess('einsaetze.durchfuehren'),
+  '/field/chat': PageAccess('chat.nutzen', module: 'chat'),
   '/visits': PageAccess('einsaetze.durchfuehren'),
 };
 
@@ -324,8 +325,14 @@ bool mayOpen(Access access, String path) {
 }
 
 /// The session's home when [path] is closed to it; null lets it through.
-String? redirectFor(Access access, String path) =>
-    mayOpen(access, path) ? null : homeFor(access);
+String? redirectFor(Access access, String path) {
+  final home = homeFor(access);
+  // A shared chat link opens the chat of the app the person works in.
+  if (home == '/field' && (path == '/chat' || path.startsWith('/chat/'))) {
+    return '/field$path';
+  }
+  return mayOpen(access, path) ? null : home;
+}
 
 // System role defaults for demo sessions and APIs without /roles.
 

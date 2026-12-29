@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'access.dart';
 import 'app_state.dart';
 import 'changes_model.dart';
+import 'chat_polling.dart';
 import 'screens/assistant.dart';
 import 'screens/billing_run.dart';
 import 'screens/care_demand_plan.dart';
@@ -17,6 +19,7 @@ import 'screens/day_review.dart';
 import 'screens/dunning.dart';
 import 'screens/employees.dart';
 import 'screens/field.dart';
+import 'screens/field_chat.dart';
 import 'screens/invoices.dart';
 import 'screens/login.dart';
 import 'screens/month_release.dart';
@@ -148,14 +151,30 @@ GoRouter createRouter(String initialLocation) => GoRouter(
       builder: (_, state) =>
           SetPasswordPage(token: state.uri.queryParameters['token'] ?? ''),
     ),
-    for (final page in FieldPage.values)
-      GoRoute(
-        path: page.path,
-        builder: (_, state) => FieldShell(
-          page: page,
-          week: _weekOf(state.uri.queryParameters['date']),
-        ),
+    // One polling of the chat counters over all pages of the field app.
+    ShellRoute(
+      builder: (_, _, child) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, _) => ChatPolling(store: appState.chatStore, child: child),
       ),
+      routes: [
+        for (final page in FieldPage.values)
+          GoRoute(
+            path: page.path,
+            // The demo has no chat server.
+            redirect: page == FieldPage.chat
+                ? (_, _) =>
+                      appState.chatStore == null ? FieldPage.today.path : null
+                : null,
+            builder: (_, state) => FieldShell(
+              page: page,
+              week: _weekOf(state.uri.queryParameters['date']),
+            ),
+            // Below the room list, so that back leads there from a link too.
+            routes: [if (page == FieldPage.chat) _fieldRoomRoute],
+          ),
+      ],
+    ),
     GoRoute(
       path: SyncConflictsPage.path,
       builder: (_, _) => const SyncConflictsPage(),
@@ -395,6 +414,24 @@ GoRouter createRouter(String initialLocation) => GoRouter(
     ),
   ],
 );
+
+final _fieldRoomRoute = GoRoute(
+  path: ':room',
+  builder: (_, state) => _fieldChatPage(state),
+  routes: [
+    GoRoute(path: ':message', builder: (_, state) => _fieldChatPage(state)),
+  ],
+);
+
+Widget _fieldChatPage(GoRouterState state) {
+  final room = state.pathParameters['room']!;
+  final thread = state.pathParameters['message'];
+  return FieldChatPage(
+    key: ValueKey((room, thread)),
+    roomId: room,
+    threadId: thread,
+  );
+}
 
 DateTime? _weekOf(String? value) {
   final date = DateTime.tryParse(value ?? '');

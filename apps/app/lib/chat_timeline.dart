@@ -561,11 +561,15 @@ class _ChatTimelineState extends State<ChatTimeline> {
     );
   }
 
+  /// Scrolls when a keyboard and large text leave less room than it needs.
+  Widget _placeholder(Widget child) =>
+      Center(child: SingleChildScrollView(child: child));
+
   @override
   Widget build(BuildContext context) {
     if (widget.onRetry case final retry?) {
-      return Center(
-        child: LoadError(
+      return _placeholder(
+        LoadError(
           title: 'Nachrichten konnten nicht geladen werden.',
           error: widget.error,
           onRetry: retry,
@@ -574,16 +578,16 @@ class _ChatTimelineState extends State<ChatTimeline> {
     }
     final entries = widget.entries;
     if (entries == null) {
-      return const LoadingState(label: 'Nachrichten werden geladen');
+      return _placeholder(
+        const LoadingState(label: 'Nachrichten werden geladen'),
+      );
     }
     if (entries.isEmpty) {
-      return const Center(
-        child: SingleChildScrollView(
-          child: EmptyState(
-            icon: Icons.forum_outlined,
-            title: 'Noch keine Nachrichten',
-            message: 'Hier hat noch niemand geschrieben.',
-          ),
+      return _placeholder(
+        const EmptyState(
+          icon: Icons.forum_outlined,
+          title: 'Noch keine Nachrichten',
+          message: 'Hier hat noch niemand geschrieben.',
         ),
       );
     }
