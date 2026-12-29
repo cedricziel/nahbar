@@ -76,8 +76,17 @@ ChatEntry chatEntryFromJson(Json row) => row['type'] == 'note'
       )
     : chatMessageFromJson(row);
 
-ChatPerson _author(Json row) =>
-    ChatPerson(id: row.text('id'), name: row.text('name'));
+ChatPerson _author(Json row) => ChatPerson(
+  id: row.text('id'),
+  name: row.text('name'),
+  role: row.optionalText('role'),
+  pseudonymised: row['pseudonymised'] == true,
+);
+
+ChatDeletion _deletion(Json row) {
+  final by = _author(row['by'] as Json);
+  return ChatDeletion(by: by.name, role: by.role, at: row.timestamp('at')!);
+}
 
 /// A member of a room.
 ChatPerson chatPersonFromJson(Json row) => ChatPerson(
@@ -137,12 +146,7 @@ ChatMessageView chatMessageFromJson(Json row) {
             client: visit.optionalText('client'),
             address: visit.optionalText('address'),
           ),
-    deletion: deletion == null
-        ? null
-        : ChatDeletion(
-            by: (deletion['by'] as Json).text('name'),
-            at: deletion.timestamp('at')!,
-          ),
+    deletion: deletion == null ? null : _deletion(deletion),
   );
 }
 
