@@ -65,6 +65,12 @@ func (s *Server) noteChatRoom(r *http.Request, room, event, membership string, p
 }
 
 func (s *Server) updateChatRoom(w http.ResponseWriter, r *http.Request) {
+	// Read before locking: a client that stalls must not hold up the room.
+	var req chatRoomRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
 	if !s.lockChatRoom(w, r) {
 		return
 	}
@@ -74,11 +80,6 @@ func (s *Server) updateChatRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	if before.Archived {
 		fail(w, http.StatusConflict, "the chat room is archived")
-		return
-	}
-	var req chatRoomRequest
-	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	// Every tenant keeps the room "Allgemein" for everyone.

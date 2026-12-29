@@ -284,17 +284,18 @@ func failChatMessageID(w http.ResponseWriter) {
 }
 
 func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
+	// Read before locking: a client that stalls must not hold up the room.
+	var req chatMessageRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
 	// The lock orders a send with an archiving and with its own retry.
 	if !s.lockChatRoom(w, r) {
 		return
 	}
 	room, archived, ok := s.messageRoom(w, r)
 	if !ok {
-		return
-	}
-	var req chatMessageRequest
-	if err := decode(r, &req); err != nil {
-		fail(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	if !mustUUID(req.ID) {
@@ -309,6 +310,7 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		FROM chat_messages WHERE id = $1`, req.ID, room, c.UserID).Scan(&receipt.ID, &receipt.At, &same)
 	switch {
 	case err == nil && same:
+		markReplayed(r.Context())
 		writeJSON(w, http.StatusOK, receipt)
 		return
 	case err == nil:
@@ -330,9 +332,11 @@ func (s *Server) sendChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The id of a message of another tenant conflicts without being visible.
+	// The text travels as a parameter: the driver otherwise writes it into the
+	// statement, which the database logs when it fails or is cancelled.
 	err = s.q(r).QueryRow(r.Context(), `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body)
 		VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING RETURNING id::text, created_at`,
-		req.ID, c.TenantID, room, c.UserID, req.Text).Scan(&receipt.ID, &receipt.At)
+		pgx.QueryExecModeExec, req.ID, c.TenantID, room, c.UserID, req.Text).Scan(&receipt.ID, &receipt.At)
 	if errors.Is(err, pgx.ErrNoRows) {
 		failChatMessageID(w)
 		return
