@@ -119,26 +119,39 @@ class FieldShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = _FieldContent(
+      page: page,
+      onPage: (next) {
+        if (next != page) _open(context, next);
+      },
+      week: week,
+      onWeek: (week) => _open(context, FieldPage.week, week: week),
+    );
+    return FieldFrame(
+      phone: Scaffold(
+        backgroundColor: context.colors.surface,
+        body: SafeArea(child: content),
+      ),
+      child: content,
+    );
+  }
+}
+
+/// A page of the field app. A phone gets [phone], full-bleed; only a wide
+/// window shows [child] in a handset frame as a preview.
+class FieldFrame extends StatelessWidget {
+  const FieldFrame({super.key, required this.phone, required this.child});
+
+  final Widget phone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final content = _FieldContent(
-          page: page,
-          onPage: (next) {
-            if (next != page) _open(context, next);
-          },
-          week: week,
-          onWeek: (week) => _open(context, FieldPage.week, week: week),
-        );
-        // A phone gets the app itself, full-bleed; only a wide window shows
-        // the handset frame as a preview.
-        if (constraints.maxWidth < _fieldPreviewWidth) {
-          return Scaffold(
-            backgroundColor: colors.surface,
-            body: SafeArea(child: content),
-          );
-        }
-        final phone = Container(
+        if (constraints.maxWidth < _fieldPreviewWidth) return this.phone;
+        final frame = Container(
           key: const Key('field-preview-frame'),
           width: 430,
           constraints: BoxConstraints(
@@ -159,7 +172,7 @@ class FieldShell extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: content,
+          child: child,
         );
         return Scaffold(
           backgroundColor: colors.fieldFrame,
@@ -167,7 +180,7 @@ class FieldShell extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                phone,
+                frame,
                 const SizedBox(width: 48),
                 SizedBox(
                   width: 320,

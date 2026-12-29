@@ -107,7 +107,7 @@ class _FieldChatPageState extends State<FieldChatPage> {
     builder: (context, _) {
       final store = appState.chatStore;
       if (store == null) return const Scaffold();
-      return Scaffold(
+      final page = Scaffold(
         backgroundColor: context.colors.surface,
         appBar: AppBar(
           backgroundColor: context.colors.surface,
@@ -127,6 +127,7 @@ class _FieldChatPageState extends State<FieldChatPage> {
           ),
         ),
       );
+      return FieldFrame(phone: page, child: page);
     },
   );
 

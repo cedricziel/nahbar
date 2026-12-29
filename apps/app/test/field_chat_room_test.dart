@@ -5,6 +5,7 @@ import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_conversation_view.dart';
 import 'package:nahbar/router.dart';
+import 'package:nahbar/screens/field_chat.dart';
 import 'package:nahbar/theme.dart';
 
 import 'support/chat.dart';
@@ -99,6 +100,35 @@ void main() {
     expect(location(router), '/field/chat/early');
     await systemBack(tester);
     expect(location(router), '/field/chat');
+    await leave(tester);
+  });
+
+  testWidgets('the page under a thread is its room', (tester) async {
+    await open(tester, '/field/chat/early/m1');
+
+    expect(
+      [
+        for (final page in tester.widgetList<FieldChatPage>(
+          find.byType(FieldChatPage, skipOffstage: false),
+        ))
+          page.threadId,
+      ],
+      [null, 'm1'],
+    );
+    await leave(tester);
+  });
+
+  testWidgets('a room stays in the handset frame on a wide window', (
+    tester,
+  ) async {
+    await open(tester, '/field/chat/early', size: const Size(1280, 900));
+
+    final frame = find.byKey(const Key('field-preview-frame'));
+    expect(
+      find.descendant(of: frame, matching: find.byType(ChatConversationView)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
     await leave(tester);
   });
 

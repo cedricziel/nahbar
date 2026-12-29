@@ -137,9 +137,12 @@ final appRouter = createRouter(initialRoute());
 
 /// The app's routes. Every navigation passes [redirectFor], so a deep link to
 /// a page the session may not open lands on its home instead.
-GoRouter createRouter(String initialLocation) => GoRouter(
+GoRouter createRouter(
+  String initialLocation, {
+  List<NavigatorObserver>? observers,
+}) => GoRouter(
   initialLocation: initialLocation,
-  observers: telemetryNavigatorObservers(),
+  observers: observers ?? telemetryNavigatorObservers(),
   redirect: (_, state) =>
       _loginFirst(state.uri.path) ??
       redirectFor(appState.access, state.uri.path),
@@ -419,13 +422,18 @@ final _fieldRoomRoute = GoRoute(
   path: ':room',
   builder: (_, state) => _fieldChatPage(state),
   routes: [
-    GoRoute(path: ':message', builder: (_, state) => _fieldChatPage(state)),
+    GoRoute(
+      path: ':message',
+      builder: (_, state) =>
+          _fieldChatPage(state, thread: state.pathParameters['message']),
+    ),
   ],
 );
 
-Widget _fieldChatPage(GoRouterState state) {
+/// The room's route also holds the `message` of the thread above it, so only
+/// that thread's route passes [thread].
+Widget _fieldChatPage(GoRouterState state, {String? thread}) {
   final room = state.pathParameters['room']!;
-  final thread = state.pathParameters['message'];
   return FieldChatPage(
     key: ValueKey((room, thread)),
     roomId: room,

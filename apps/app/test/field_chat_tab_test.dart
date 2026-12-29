@@ -24,11 +24,12 @@ void main() {
     Size size = const Size(390, 844),
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    List<NavigatorObserver>? observers,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final router = createRouter(route);
+    final router = createRouter(route, observers: observers);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       MaterialApp.router(
@@ -82,6 +83,23 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('screen changes inside the field tabs are observed', (
+    tester,
+  ) async {
+    final backend = FieldChatBackend();
+    appState = (await tester.runAsync(backend.signIn))!;
+    final seen = _Screens();
+    final router = await open(tester, '/field', observers: [seen]);
+
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    router.go('/field/chat/early');
+    await tester.pumpAndSettle();
+
+    expect(seen.names, containsAllInOrder(['/field/chat', ':room']));
+    await leave(tester);
+  });
+
   testWidgets('counters are still asked for after switching tabs', (
     tester,
   ) async {
@@ -131,4 +149,16 @@ void main() {
       });
     }
   }
+}
+
+class _Screens extends NavigatorObserver {
+  final names = <String?>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      names.add(route.settings.name);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      names.add(newRoute?.settings.name);
 }
