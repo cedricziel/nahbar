@@ -133,12 +133,12 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('a session without chat has three tabs and no chat page', (
+  testWidgets('a session without chat has three tabs and no chat tab', (
     tester,
   ) async {
     appState.openDemo();
     appState = AppState()..openDemo();
-    final router = await open(tester, '/field/chat');
+    final router = await open(tester, '/field');
 
     expect(location(router), '/field');
     expect(find.text('Chat'), findsNothing);

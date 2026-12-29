@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../chat_conversation_view.dart';
+import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
 import '../theme.dart';
@@ -117,6 +118,20 @@ class _FieldChatPageState extends State<FieldChatPage> {
             listenable: store,
             builder: (context, _) => _title(store.room(widget.roomId)?.name),
           ),
+          actions: [
+            if (widget.threadId == null)
+              ListenableBuilder(
+                listenable: store,
+                builder: (context, _) => switch (store.room(widget.roomId)) {
+                  final room? when room.joined => ChatRoomActions(
+                    store: store,
+                    room: room,
+                    canManage: appState.can('chatraeume.verwalten'),
+                  ),
+                  _ => const SizedBox.shrink(),
+                },
+              ),
+          ],
         ),
         body: SafeArea(
           top: false,

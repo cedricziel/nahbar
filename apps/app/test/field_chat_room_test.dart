@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 import 'package:nahbar/chat_conversation_view.dart';
+import 'package:nahbar/chat_members.dart';
 import 'package:nahbar/router.dart';
 import 'package:nahbar/screens/field_chat.dart';
 import 'package:nahbar/theme.dart';
@@ -129,6 +130,31 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+    await leave(tester);
+  });
+
+  testWidgets('a room shows its members and can be muted', (tester) async {
+    await open(tester, '/field/chat/early');
+
+    await tester.tap(find.text('2 Personen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(ChatMemberList),
+        matching: find.text('Aylin Demir'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Aktionen zum Raum'));
+    await tester.pumpAndSettle();
+    expect(find.text('Raum ändern'), findsNothing);
+    backend.api.calls.clear();
+    await tester.tap(find.text('Stummschalten'));
+    await tester.pumpAndSettle();
+    expect(backend.api.calls, contains(endsWith('/chat/rooms/early/mute')));
     await leave(tester);
   });
 
