@@ -432,7 +432,12 @@ class _ChatMessageState extends State<ChatMessage> {
                 tone: ButtonTone.destructive,
                 onPressed: () => _confirm(
                   title: 'Nachricht verwerfen?',
-                  message: 'Sie wird nicht gesendet.',
+                  // A waiting one may be under way, or have arrived with its
+                  // answer lost.
+                  message: waiting
+                      ? 'Vielleicht ist sie schon angekommen, dann bleibt sie '
+                            'im Raum. Sie wird nicht erneut gesendet.'
+                      : 'Sie wird nicht gesendet.',
                   confirm: 'Verwerfen',
                   then: () => discard(_message),
                 ),
