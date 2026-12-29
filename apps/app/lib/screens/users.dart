@@ -6,6 +6,7 @@ import '../roles_model.dart';
 import '../api_client.dart';
 import '../app_state.dart';
 import '../buttons.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../form_dialog.dart';
@@ -145,12 +146,12 @@ class _UsersCardState extends State<UsersCard> {
       _app.can('datenschutz.verwalten');
 
   Future<void> _anonymise(UserAccount user) async {
-    final typed = await showDialog<String>(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _AnonymiseDialog(name: user.name),
     );
-    if (typed == null) return;
-    await _run(() => _app.anonymiseLogin(user.id, typed));
+    if (confirmed != true) return;
+    await _run(() => _app.anonymiseLogin(user.id, user.name));
   }
 
   Future<void> _changeRoles(UserAccount user) async {
@@ -680,7 +681,7 @@ String? _deliveryLabel(String status) => switch (status) {
   _ => null,
 };
 
-/// Returns the typed name once it matches the login's.
+/// Returns true once the typed name matches the login's.
 class _AnonymiseDialog extends StatefulWidget {
   const _AnonymiseDialog({required this.name});
   final String name;
@@ -700,8 +701,7 @@ class _AnonymiseDialogState extends State<_AnonymiseDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final matches =
-        _confirm.text.trim().split(RegExp(r'\s+')).join(' ') == widget.name;
+    final matches = confirmsName(_confirm.text, widget.name);
     return AlertDialog(
       title: const Text('Zugang anonymisieren'),
       content: SizedBox(
@@ -732,9 +732,7 @@ class _AnonymiseDialogState extends State<_AnonymiseDialog> {
           label: 'Abbrechen',
         ),
         AppButton.primary(
-          onPressed: matches
-              ? () => Navigator.pop(context, _confirm.text)
-              : null,
+          onPressed: matches ? () => Navigator.pop(context, true) : null,
           label: 'Anonymisieren',
           tone: ButtonTone.destructive,
         ),

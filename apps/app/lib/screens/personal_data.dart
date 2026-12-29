@@ -15,8 +15,10 @@ void _openChatSearch(
   String name,
   ValueChanged<String>? onSearchChat,
 ) {
-  // The last name finds more than the full name does.
-  final term = name.trim().split(RegExp(r'\s+')).last;
+  // The last name finds more than the full name does, unless it is shorter
+  // than a search may be.
+  final last = name.trim().split(RegExp(r'\s+')).last;
+  final term = last.length < 3 ? name.trim() : last;
   if (onSearchChat != null) return onSearchChat(term);
   GoRouter.of(context).go('/settings/privacy', extra: term);
 }
@@ -136,9 +138,6 @@ class _ErasureDialogState extends State<ErasureDialog> {
     super.dispose();
   }
 
-  bool _confirmed(ErasurePlan plan) =>
-      _confirm.text.trim().split(RegExp(r'\s+')).join(' ') == plan.name;
-
   void _searchChat(String name) {
     // The dialog's context is gone once it closed, the navigator's is not.
     final navigator = Navigator.of(context);
@@ -207,7 +206,9 @@ class _ErasureDialogState extends State<ErasureDialog> {
                   ? 'Archivieren'
                   : 'Endgültig löschen',
               onPressed:
-                  plan != null && plan.blockers.isEmpty && _confirmed(plan)
+                  plan != null &&
+                      plan.blockers.isEmpty &&
+                      confirmsName(_confirm.text, plan.name)
                   ? _run
                   : null,
               tone: ButtonTone.destructive,
