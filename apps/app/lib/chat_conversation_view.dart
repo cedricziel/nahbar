@@ -197,7 +197,7 @@ class _ChatConversationViewState extends State<ChatConversationView> {
                   vertical: AppSpacing.xs,
                 ),
                 child: Text(
-                  'Keine Verbindung · Stand ${timeDe(asOf)}',
+                  '${_conversation.offline ? 'Keine Verbindung' : 'Nicht aktualisiert'} · Stand ${timeDe(asOf)}',
                   textAlign: TextAlign.center,
                   style: context.smallText,
                 ),

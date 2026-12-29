@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nahbar/app_state.dart';
@@ -174,6 +175,9 @@ void main() {
 
       await tester.tap(find.text('Verwerfen'));
       await tester.pumpAndSettle();
+      expect(shows('Sie wird nicht gesendet.'), findsOneWidget);
+      await tester.tap(find.text('Verwerfen').last);
+      await tester.pumpAndSettle();
       expect(shows('Bin unterwegs'), findsNothing);
       await leave(tester);
     });
@@ -192,6 +196,93 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await device(), isNot(contains('Bin unterwegs')));
+  });
+
+  testWidgets('a server error is shown as not updated', (tester) async {
+    await open(tester, '/field/chat/early');
+    backend.broken = 500;
+    await tester.pump(chatPollInterval);
+    await tester.pumpAndSettle();
+
+    expect(shows('Nicht aktualisiert · Stand'), findsOneWidget);
+    expect(shows('Keine Verbindung'), findsNothing);
+    await leave(tester);
+  });
+
+  testWidgets('the office lists a refused message and marks the chat', (
+    tester,
+  ) async {
+    backend = FieldChatBackend(role: 'office')
+      ..refuse = 409
+      ..messages['early'] = [chatMessageRow('m1', 'Wer hat Luft?')];
+    await open(tester, '/chat/early', size: const Size(1200, 844));
+    await write(tester, 'Aus dem Büro');
+
+    final list = find.byType(ChatUnsentList);
+    expect(
+      find.descendant(of: list, matching: shows('Aus dem Büro')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav:/chat')),
+        matching: find.byType(ChatNotSentMark),
+      ),
+      findsOneWidget,
+    );
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.tap(
+      find.descendant(of: list, matching: find.text('Text kopieren')),
+    );
+    await tester.pumpAndSettle();
+    expect(copied, 'Aus dem Büro');
+    await leave(tester);
+  });
+
+  testWidgets('the tab mark stays visible beside unread mentions', (
+    tester,
+  ) async {
+    backend.refuse = 409;
+    await open(tester, '/field/chat/early');
+    await write(tester, 'Bin unterwegs');
+    await leave(tester);
+    await open(tester, '/field');
+
+    expect(find.byType(ChatNotSentMark), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
+    await leave(tester);
+  });
+
+  testWidgets('signing out without the chat still warns', (tester) async {
+    await open(tester, '/field/chat/early');
+    backend.offline = true;
+    await write(tester, 'Bin unterwegs');
+    appState.expireSession('Abgemeldet');
+    await tester.pumpAndSettle();
+    backend
+      ..offline = false
+      ..chat = false;
+    await signIn(tester);
+    expect(appState.chatStore, isNull);
+
+    final context = tester.element(find.byType(Navigator).first);
+    signOutAndLeave(context).ignore();
+    await tester.pumpAndSettle();
+    expect(shows('Eine Nachricht wurde noch nicht gesendet'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    expect(await device(), contains('Bin unterwegs'));
+    await leave(tester);
   });
 
   for (final brightness in Brightness.values) {

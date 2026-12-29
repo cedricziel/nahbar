@@ -11,6 +11,11 @@ class FakeHttpError implements Exception {
   final Map<String, dynamic> body;
 }
 
+/// Thrown by a [FakeApi] responder for a request that reaches no server.
+class FakeOffline implements Exception {
+  const FakeOffline();
+}
+
 /// An [AppState] whose API answers through [respond]; requests are recorded
 /// in [calls] as `METHOD path?query`.
 class FakeApi {
@@ -28,6 +33,13 @@ class FakeApi {
           try {
             handler.resolve(
               Response(requestOptions: request, data: respond(request)),
+            );
+          } on FakeOffline {
+            handler.reject(
+              DioException(
+                requestOptions: request,
+                type: DioExceptionType.connectionError,
+              ),
             );
           } on FakeHttpError catch (error) {
             handler.reject(

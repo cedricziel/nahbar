@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../access.dart';
 import '../app_state.dart';
 import '../buttons.dart';
+import '../chat_unsent.dart';
 import '../chat_polling.dart';
 import '../models.dart';
 import '../sign_out.dart';
@@ -149,6 +150,7 @@ class NavEntry {
     this.icon,
     this.subtitle, {
     this.badge,
+    this.alert,
     this.highlight = false,
     this.group,
     this.parent,
@@ -163,6 +165,9 @@ class NavEntry {
   final IconData icon;
   final String subtitle;
   final int Function()? badge;
+
+  /// Draws the mark for something that did not go out.
+  final bool Function()? alert;
   final bool highlight;
   final NavGroup? group;
   final String? parent;
@@ -181,6 +186,7 @@ const navEntries = <NavEntry>[
     Icons.forum_outlined,
     'Absprachen der Mitarbeitenden',
     badge: _chatMentions,
+    alert: _chatNotSent,
   ),
   NavEntry(
     '/clients',
@@ -315,6 +321,7 @@ const navEntries = <NavEntry>[
 
 int _openInvoices() => appState.openInvoices;
 int _chatMentions() => appState.chatStore?.mentions ?? 0;
+bool _chatNotSent() => appState.chatStore?.unsent.isNotEmpty ?? false;
 int _overdueInvoices() =>
     appState.invoices.where((i) => i.daysOverdue > 0).length;
 int _pendingAbsences() => appState.pendingAbsences;
@@ -432,6 +439,7 @@ class _Sidebar extends StatelessWidget {
                       compact: compact,
                       highlight: entry.highlight,
                       badge: entry.badge?.call() ?? 0,
+                      alert: entry.alert?.call() ?? false,
                       onTap: () => onSelect(entries.indexOf(entry)),
                     ),
                 ],
@@ -583,6 +591,7 @@ class _NavItem extends StatelessWidget {
     required this.compact,
     required this.onTap,
     this.badge = 0,
+    this.alert = false,
     this.highlight = false,
   });
 
@@ -599,6 +608,7 @@ class _NavItem extends StatelessWidget {
   final bool compact;
   final VoidCallback onTap;
   final int badge;
+  final bool alert;
   final bool highlight;
 
   @override
@@ -646,6 +656,12 @@ class _NavItem extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       Icon(icon, size: 19, color: color),
+                      if (alert)
+                        const Positioned(
+                          right: -7,
+                          bottom: -6,
+                          child: ChatNotSentMark(),
+                        ),
                       if (badge > 0)
                         Positioned(
                           right: -7,

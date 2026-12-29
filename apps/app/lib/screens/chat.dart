@@ -10,6 +10,7 @@ import '../chat_polling.dart';
 import '../chat_room_actions.dart';
 import '../chat_rooms.dart';
 import '../chat_store.dart';
+import '../chat_unsent.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -89,6 +90,10 @@ class _ChatPageState extends State<ChatPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ChatUnsentList(
+            messages: store.unsent,
+            onDiscard: store.discardUnsent,
+          ),
           _rooms(context, store, roomy: !two),
           ..._takeOvers(context, store, manages),
         ],

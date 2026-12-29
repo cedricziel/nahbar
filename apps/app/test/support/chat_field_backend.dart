@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:nahbar/access.dart';
 import 'package:nahbar/app_state.dart';
 
 import 'fake_api.dart';
@@ -28,6 +29,12 @@ class FieldChatBackend {
   /// The person who signs in.
   var userId = 'user';
 
+  /// Off: the chat module is not part of the tenant any more.
+  var chat = true;
+
+  /// The status the server answers chat requests for history with.
+  int? broken;
+
   /// The chat requests do not reach the server.
   var offline = false;
 
@@ -47,7 +54,10 @@ class FieldChatBackend {
 
   Map<String, dynamic> _respond(RequestOptions request) {
     final path = request.path;
-    if (offline && path.startsWith('/chat')) throw const FakeHttpError(503);
+    if (offline && path.startsWith('/chat')) throw const FakeOffline();
+    if (broken case final status? when path.endsWith('/messages')) {
+      throw FakeHttpError(status);
+    }
     switch (path) {
       case '/auth/login':
         return {'token': 'test-token'};
@@ -57,6 +67,7 @@ class FieldChatBackend {
           'name': 'Sabine Vogt',
           'email': 'feld@matthias.de',
           ...meAccess(role),
+          if (!chat) 'modules': [...allModules.where((m) => m != 'chat')],
           'tenantId': 'tenant',
           'tenantName': 'Testbetrieb',
           'team': '',

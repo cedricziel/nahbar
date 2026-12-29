@@ -36,7 +36,7 @@ Die App fragt einen geöffneten Raum alle 5 Sekunden und sonst die Zähler alle 
 
 Die bestehende Warteschlange kennt nur Einsätze und sendet streng der Reihe nach. Nachrichten erhalten eine eigene Warteschlange mit einem einmaligen Schlüssel je Nachricht, damit ein fehlgeschlagener Anhang sie nicht aufhält. Wiederholtes Senden erzeugt keine doppelte Nachricht.
 
-Auf dem Gerät liegen je Person nur noch nicht angenommene Nachrichten, vom verknüpften Einsatz ohne Kunde und Adresse. Abgelehnte Nachrichten stehen in der Feld-App zusätzlich über der Raumliste und markieren den Reiter „Chat“, weil ihr Raum dann fehlen kann.
+Auf dem Gerät liegen je Person nur noch nicht angenommene Nachrichten, vom verknüpften Einsatz ohne Kunde und Adresse. Abgelehnte Nachrichten stehen in Büro- und Feld-App zusätzlich über der Raumliste und markieren den Weg zum Chat, weil ihr Raum dann fehlen kann. Zwei Tabs im selben Browser teilen sich den Speicher ohne Abgleich: der zuletzt schreibende Tab gewinnt, eine im anderen Tab verworfene Nachricht kann wiederkehren. Doppelt ankommen kann keine.
 
 ### App
 

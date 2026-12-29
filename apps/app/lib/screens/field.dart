@@ -14,6 +14,7 @@ import '../app_state.dart';
 import '../buttons.dart';
 import '../capture.dart';
 import '../chat_rooms.dart';
+import '../chat_unsent.dart';
 import '../filter_bar.dart';
 import '../models.dart';
 import '../navigation.dart';
@@ -505,7 +506,7 @@ class _BottomNavItem extends StatelessWidget {
         label: [
           label,
           if (mentions > 0) ChatNewMark.mentionLabel(mentions),
-          if (notSent) 'Nachricht nicht gesendet',
+          if (notSent) ChatNotSentMark.label,
         ].join(', '),
         onTap: onTap,
         excludeSemantics: true,
@@ -520,14 +521,17 @@ class _BottomNavItem extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Icon(icon, size: AppIconSize.lg, color: color),
-                    if (mentions > 0 || notSent)
+                    if (mentions > 0)
                       Positioned(
                         left: AppIconSize.lg - AppSpacing.sm,
                         top: -AppSpacing.xs,
-                        child: ChatNewMark(
-                          mentions: mentions,
-                          unreadLabel: 'Nachricht nicht gesendet',
-                        ),
+                        child: ChatNewMark(mentions: mentions),
+                      ),
+                    if (notSent)
+                      const Positioned(
+                        left: AppIconSize.lg - AppSpacing.sm,
+                        bottom: -AppSpacing.xs,
+                        child: ChatNotSentMark(),
                       ),
                   ],
                 ),

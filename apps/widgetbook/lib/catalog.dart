@@ -135,7 +135,7 @@ final List<WidgetbookNode> catalog = [
   home('chat_new_room.dart', [newRoomDialog(), showNewRoomDialogCase()]),
   home('chat_members.dart', [chatMemberList(), showChatMembersCase()]),
   home('chat_room_actions.dart', [chatRoomActions(), openNewRoomCase()]),
-  home('chat_unsent.dart', [chatUnsentList()]),
+  home('chat_unsent.dart', [chatUnsentList(), chatNotSentMark()]),
   home('planning_board.dart', [
     planningBoard(),
     planningBoardList(),

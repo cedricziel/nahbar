@@ -1,3 +1,4 @@
+import 'package:nahbar/chat_models.dart';
 import 'package:nahbar/chat_unsent.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -15,17 +16,31 @@ WidgetbookComponent chatUnsentList() => component('ChatUnsentList', [
             at: DateTime(2026, 12, 3, 7, 12),
             text: 'Ich übernehme die Frühschicht.',
             reason: 'Der Raum ist archiviert.',
+            visit: null,
           ),
           (
             id: '2',
             room: 'Pausenraum',
             at: DateTime(2026, 12, 3, 7, 14),
-            text: 'Kuchen steht im Büro.',
+            text: '',
             reason: 'Du gehörst nicht mehr zu diesem Raum.',
+            visit: ChatVisitView(
+              id: 'v',
+              start: DateTime(2026, 12, 3, 8),
+              end: DateTime(2026, 12, 3, 9),
+              service: 'Betreuung',
+            ),
           ),
         ],
         onDiscard: (id) => tapped(context, 'Verwerfen $id')(),
       ),
     ),
+  ),
+]);
+
+WidgetbookComponent chatNotSentMark() => component('ChatNotSentMark', [
+  useCase(
+    'Standard',
+    (context) => capped(const ChatNotSentMark(), maxWidth: 80),
   ),
 ]);

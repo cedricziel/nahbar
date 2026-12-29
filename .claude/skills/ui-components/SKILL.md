@@ -99,7 +99,8 @@ and consolidate any copy into the shared implementation.
 | `ChatMemberList` / `showChatMembers` | `chat_members.dart` | Who is in a room; people who cannot take part are marked „Inaktiv“ and, with `onRemove`, can be removed. The function shows the list in a dialog with loading and error |
 | `ChatRoomActions` / `openNewRoom` | `chat_room_actions.dart` | The header of an open room: member count with the member list, and a menu to mute, change and archive by right. `openNewRoom` loads who may be chosen and opens „Neuer Raum“ |
 | `NewRoomDialog` / `showNewRoomDialog`             | `chat_new_room.dart` | „Neuer Raum“: name, purpose, then all staff, certain roles or certain people (the creator fixed); says how many will be in. No team option. `onCreate` takes a `ChatRoomDraft`. With `initial` it changes a room („Raum ändern“): it asks before opening a room to everyone and marks inactive people; `general` keeps name and membership |
-| `ChatUnsentList` | `chat_unsent.dart` | Refused chat messages with room, time, text, reason and „Verwerfen“, for where their room may be out of reach (the field room list). Takes no room when there is none. View model `ChatUnsent` in `chat_store.dart` |
+| `ChatUnsentList` | `chat_unsent.dart` | Refused chat messages with room, time, text or linked visit, reason, „Text kopieren“ and „Verwerfen“ (asks first), for where their room may be out of reach (above the field and the office room list). Takes no room when there is none. View model `ChatUnsent` in `chat_store.dart` |
+| `ChatNotSentMark` | `chat_unsent.dart` | Mark on the way to the chat while a refused message waits; stands beside `ChatNewMark`, never replaces it |
 
 Brand marks (`NahbarMark`, `NahbarGlyph`) and colours/text styles live in
 `theme.dart`. Colours are **roles**, not constants: read them with
