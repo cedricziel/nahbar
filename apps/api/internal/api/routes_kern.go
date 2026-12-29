@@ -22,6 +22,7 @@ func (s *Server) kernRoutes(m moduleRouter) {
 	m.post("/users/{id}/block", "zugaenge.verwalten", s.blockUser)
 	m.post("/users/{id}/unblock", "zugaenge.verwalten", s.unblockUser)
 	m.put("/users/{id}/role", "zugaenge.verwalten", s.changeUserRole)
+	m.post("/users/{id}/anonymize", "datenschutz.verwalten", s.anonymizeLogin)
 	m.put("/users/{id}/roles", "zugaenge.verwalten", s.setUserRoles)
 	m.post("/users/{id}/password-reset", "zugaenge.verwalten", s.resetUserPassword)
 	m.post("/users/{id}/invitation", "zugaenge.verwalten", s.resendInvitation)

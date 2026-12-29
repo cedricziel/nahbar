@@ -22,6 +22,9 @@ const (
 type ChatAuthor struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Role is their first role, absent for a pseudonym.
+	Role          string `json:"role,omitempty"`
+	Pseudonymised bool   `json:"pseudonymised,omitempty"`
 }
 
 // ChatEntry is one entry of the history of a room: a message, or a note about a
@@ -300,7 +303,7 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 		}
 		out[i] = entry
 	}
-	return out, nil
+	return out, s.describeChatAuthors(r, people, out)
 }
 
 type chatThread struct {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"matthias/api/internal/erasure"
 )
@@ -473,4 +474,53 @@ func (s *Server) updateChatRetention(w http.ResponseWriter, r *http.Request) {
 	after := before
 	after.ChatRetentionMonths = months
 	writeJSON(w, http.StatusOK, after)
+}
+
+// erasedLoginDomain ends the address of a login that was pseudonymised.
+const erasedLoginDomain = "@invalid"
+
+// anonymizeLogin pseudonymises a staff login without an employee record, which
+// no erasure of a record reaches. It is irreversible, so the login must be
+// blocked and the caller must repeat its name.
+func (s *Server) anonymizeLogin(w http.ResponseWriter, r *http.Request) {
+	var req erasureRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	c := claimsFrom(r.Context())
+	var name, email string
+	var active bool
+	err := pgx.ErrNoRows
+	if mustUUID(id) {
+		err = s.q(r).QueryRow(r.Context(), `SELECT name, email, active FROM users
+			WHERE tenant_id=$1 AND id=$2 AND client_id IS NULL AND employee_id IS NULL FOR UPDATE`,
+			c.TenantID, id).Scan(&name, &email, &active)
+	}
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		fail(w, http.StatusNotFound, "user not found")
+		return
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "could not anonymize the login")
+		return
+	case strings.HasSuffix(email, erasedLoginDomain):
+		markReplayed(r.Context())
+	case active:
+		fail(w, http.StatusConflict, "the login is still active")
+		return
+	case strings.Join(strings.Fields(req.ConfirmName), " ") != strings.Join(strings.Fields(name), " "):
+		failValidation(w, fieldErrors{"confirmName": "mismatch"})
+		return
+	default:
+		if err := erasure.AnonymizeLogin(r.Context(), s.q(r), c.TenantID, id,
+			erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.roleKeys()}); err != nil {
+			slog.Error("anonymizing a login failed", "error", err)
+			fail(w, http.StatusInternalServerError, "could not anonymize the login")
+			return
+		}
+		s.audit(r, erasure.ActionAnonymize, "user", id, nil, nil)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
