@@ -31,6 +31,7 @@ End-to-End-Abläufe je Persona stehen in [journeys.yaml](journeys.yaml). Sie ver
 | J10 | Geschäftsführung       | Ich will Produktivität, Rentabilität und Cashflow jederzeit sehen, auch unterwegs auf dem iPad.                                   | Controlling                               |
 | J11 | Kunde                  | Ich will meine nächsten Termine, Rechnungen und mein SGB-XI-Budget sehen und Leistungen freigeben.                                | Kommunikation / Kundenportal              |
 | J12 | Betrieb                | Ich will Zugänge sicher vergeben und entziehen, Bestandsdaten übernehmen und Daten gesichert wissen.                              | Querschnitt                               |
+| J13 | Mitarbeiter            | Wenn ich mich mit Kolleginnen und Kollegen abstimmen muss, will ich das in Räumen der App tun, damit Absprachen beim Betrieb bleiben. | Chat |
 
 ## Stories
 
@@ -206,3 +207,18 @@ End-to-End-Abläufe je Persona stehen in [journeys.yaml](journeys.yaml). Sie ver
 - Jobs: J12
 - AK1: Tägliche Vollsicherung auf Object Storage in der EU.
 - AK2: Eine Sicherung lässt sich nachweislich wiederherstellen.
+
+### S22: Nicole richtet für Absprachen Räume ein, etwa „Frühdienst“
+
+- Phase: 1
+- Jobs: J13
+- AK1: Raum für alle Mitarbeitenden, bestimmte Rollen oder ausgewählte Personen anlegen, nur mit der Berechtigung dazu; Teams gibt es nicht zur Auswahl.
+- AK2: Räume ändern, für alle öffnen, archivieren und übernehmen; ohne Mitgliedschaft bleibt der Verlauf verschlossen.
+
+### S23: Petra spricht sich mit Nicole und den Kolleginnen im Chat ab
+
+- Phase: 1
+- Jobs: J13
+- AK1: Im Raum schreiben, auf eine Nachricht antworten und mit Emojis reagieren; keine Nachricht kommt doppelt an.
+- AK2: Ungelesenes und Erwähnungen sind am Raum und an der Navigation zu sehen und auf allen Geräten gleich.
+- AK3: Ohne Verbindung geschriebene Nachrichten gehen nicht verloren.

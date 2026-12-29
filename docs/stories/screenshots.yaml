@@ -208,3 +208,27 @@ S20:
       caption: "Die aufgeklappte Rolle zeigt ihre Rechte und deren Geltungsbereich."
 S21:
   none: "Datensicherung läuft auf dem Server; die App hat dafür keine Oberfläche."
+S22:
+  path: /chat
+  demo: "22"
+  login: team@matthias.de
+  local_only: true
+  persona: Nicole
+  viewport: desktop
+  shots:
+    - caption: "Die Seite „Chat“ zeigt die Räume und für Berechtigte „Neuer Raum“."
+    - click: [{role: button, name: "Neuer Raum"}, {role: radio, name: "Bestimmte Personen"}]
+      caption: "Beim Anlegen stehen alle Mitarbeitenden, bestimmte Rollen oder bestimmte Personen zur Wahl."
+S23:
+  path: /chat
+  demo: "23"
+  login: team@matthias.de
+  local_only: true
+  persona: Nicole
+  viewport: desktop
+  shots:
+    - click: [{role: button, name: "Raum Allgemein", exact: false}]
+      caption: "Der Raum zeigt den Verlauf, neue Nachrichten und das Eingabefeld."
+    - click: [{role: button, name: "Aktionen zur Nachricht von Petra Pflegedienstleitung"}]
+      caption: "An jeder Nachricht lassen sich Emojis setzen und Antworten beginnen."
+

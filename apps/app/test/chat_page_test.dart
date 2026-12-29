@@ -110,6 +110,7 @@ void main() {
     });
   }
 
+  // Story: navigation-gruppen: Chat in der Navigation
   testWidgets('the menu carries the number of mentions under Übersicht', (
     tester,
   ) async {
