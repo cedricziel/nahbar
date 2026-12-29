@@ -79,6 +79,8 @@ void main() {
 
     room.covered = false;
     await tester.pump();
+    room.atEnd = true;
+    await tester.pump();
     expect(api.calls, containsAllInOrder(['messages r poll', 'read r c']));
   });
 
@@ -328,6 +330,67 @@ void main() {
     expect(store.draft('r', threadId: 't')?.text, 'b');
     store.saveDraft('r', const ChatDraft(text: ''));
     expect(store.draft('r'), isNull);
+  });
+  int readsOf(String message) =>
+      api.calls.where((c) => c == 'read r $message').length;
+
+  chatTest('what arrives is not read before the view has seen it', (
+    tester,
+  ) async {
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    api.history('r', ['a', 'b', 'c']);
+
+    await tester.pump(chatPollInterval);
+    expect(shown(room), ['a', 'b', 'c']);
+    expect(readsOf('c'), 0);
+
+    room.atEnd = true;
+    await tester.pump();
+    expect(readsOf('c'), 1);
+  });
+
+  chatTest('reading a thread marks its room read again', (tester) async {
+    api.history('r', ['x'], threadId: 'a');
+    store.open('r').atEnd = true;
+    await tester.pump();
+
+    store.open('r', threadId: 'a').atEnd = true;
+    await tester.pump();
+
+    expect(readsOf('x'), 1);
+    expect(readsOf('b'), 2);
+  });
+
+  chatTest('a room covered by its thread is read again once back', (
+    tester,
+  ) async {
+    api.history('r', ['x'], threadId: 'a');
+    final room = store.open('r')..atEnd = true;
+    await tester.pump();
+    room.covered = true;
+    store.open('r', threadId: 'a').atEnd = true;
+    await tester.pump();
+    expect(readsOf('b'), 1);
+
+    room.covered = false;
+    await tester.pump();
+    expect(readsOf('b'), 2);
+  });
+
+  chatTest('a room counted as unread is marked again, but not by polling', (
+    tester,
+  ) async {
+    store.open('r').atEnd = true;
+    await tester.pump();
+    api.counted = const ChatCounters(rooms: {'r': (unread: true, mentions: 0)});
+
+    await store.refreshCounters();
+    await tester.pump();
+    expect(readsOf('b'), 2);
+
+    await tester.pump(chatPollInterval * 3);
+    expect(readsOf('b'), 2);
   });
 }
 

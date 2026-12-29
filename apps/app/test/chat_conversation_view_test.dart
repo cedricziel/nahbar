@@ -199,4 +199,20 @@ void main() {
     expect(find.text('Antworten'), findsOneWidget);
     await leave(tester);
   });
+  testWidgets('replies that do not fit stay unread until seen', (tester) async {
+    api.history('r', ['x'], threadId: 'a');
+    await show(tester, view(threadId: 'a'));
+    expect(api.calls, contains('read r x'));
+    final many = [for (var i = 0; i < 25; i++) 'y$i'];
+    api.history('r', ['x', ...many], threadId: 'a');
+
+    await tester.pump(chatPollInterval);
+    await tester.pumpAndSettle();
+    expect(api.calls, isNot(contains('read r y24')));
+
+    await tester.tap(find.text('Neue Antworten'));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('read r y24'));
+    await leave(tester);
+  });
 }
