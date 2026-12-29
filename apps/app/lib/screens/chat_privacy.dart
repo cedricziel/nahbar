@@ -24,6 +24,7 @@ class _ChatRetentionCardState extends State<ChatRetentionCard> {
   late final AppState _app = widget.state ?? appState;
   final _months = TextEditingController();
   String? _error, _failure;
+  int? _current;
   bool _loaded = false, _saving = false, _saved = false;
 
   bool get _canEdit => _app.can('mandant.verwalten');
@@ -46,6 +47,7 @@ class _ChatRetentionCardState extends State<ChatRetentionCard> {
       if (!mounted) return;
       setState(() {
         _months.text = months == null ? '' : '$months';
+        _current = months;
         _loaded = true;
       });
     } on ApiError catch (error) {
@@ -64,9 +66,24 @@ class _ChatRetentionCardState extends State<ChatRetentionCard> {
       _error = valid ? null : '1 bis 360 Monate, oder leer.';
     });
     if (!valid) return;
+    // Setting or shortening a period deletes what is there already.
+    if (months != null && (_current == null || months < _current!)) {
+      final ok = await confirmAction(
+        context,
+        title: _current == null ? 'Frist einstellen?' : 'Frist verkürzen?',
+        message:
+            'Auch vorhandene Nachrichten werden gelöscht: jede Unterhaltung, '
+            'deren jüngste Nachricht älter als $months '
+            '${months == 1 ? 'Monat' : 'Monate'} ist. Der erste Lauf folgt '
+            'innerhalb eines Tages. Das lässt sich nicht rückgängig machen.',
+        confirmLabel: 'Frist speichern',
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() => _saving = true);
     try {
       await _app.setChatRetention(months);
+      _current = months;
       if (mounted) setState(() => _saved = true);
     } on ApiError catch (error) {
       if (mounted) setState(() => _failure = error.message);
@@ -147,9 +164,9 @@ class _ChatPrivacySearchCardState extends State<ChatPrivacySearchCard> {
   final _reason = TextEditingController();
   String? _queryError, _reasonError, _failure;
 
-  /// The hits shown and the reason of the search that found them, under which
-  /// one of them is deleted.
-  ({ChatPrivacyHits hits, String reason})? _result;
+  /// The hits shown, the term that found them and the reason of that search,
+  /// under which one of them is deleted.
+  ({ChatPrivacyHits hits, String query, String reason})? _result;
   bool _busy = false;
 
   @override
@@ -179,16 +196,26 @@ class _ChatPrivacySearchCardState extends State<ChatPrivacySearchCard> {
       _reasonError = _checkReason(reason, query);
     });
     if (_queryError != null || _reasonError != null) return;
+    await _fetch(query, reason);
+  }
+
+  Future<void> _fetch(String query, String reason) async {
     setState(() => _busy = true);
     try {
       final hits = await _app.searchChatForPrivacy(query, reason);
       if (!mounted) return;
-      setState(() => _result = (hits: hits, reason: reason));
+      setState(() => _result = (hits: hits, query: query, reason: reason));
     } on ApiError catch (error) {
       if (mounted) {
         setState(() {
           _result = null;
-          _failure = error.message;
+          // The server also refuses single words of the term.
+          if (error.fields.containsKey('reason')) {
+            _reasonError =
+                'Der Anlass darf keinen Teil des Suchbegriffs enthalten.';
+          } else {
+            _failure = error.message;
+          }
         });
       }
     } finally {
@@ -197,7 +224,7 @@ class _ChatPrivacySearchCardState extends State<ChatPrivacySearchCard> {
   }
 
   Future<void> _delete(ChatPrivacyHit hit) async {
-    final (:hits, :reason) = _result!;
+    final (:hits, :query, :reason) = _result!;
     final ok = await confirmAction(
       context,
       title: 'Nachricht löschen?',
@@ -212,15 +239,16 @@ class _ChatPrivacySearchCardState extends State<ChatPrivacySearchCard> {
       () => _app.deleteChatPrivacyHit(hit.id, reason),
     );
     if (!done || !mounted) return;
+    final left = [
+      for (final other in hits.items)
+        if (other.id != hit.id) other,
+    ];
+    // Older hits move up once all that were shown are gone.
+    if (left.isEmpty && hits.total > 1) return _fetch(query, reason);
     setState(
       () => _result = (
-        hits: (
-          items: [
-            for (final other in hits.items)
-              if (other.id != hit.id) other,
-          ],
-          total: hits.total - 1,
-        ),
+        hits: (items: left, total: hits.total - 1),
+        query: query,
         reason: reason,
       ),
     );
@@ -254,7 +282,7 @@ class _ChatPrivacySearchCardState extends State<ChatPrivacySearchCard> {
             enabled: !_busy,
             decoration: InputDecoration(
               labelText: 'Anlass',
-              helperText: 'Ohne den Namen, etwa „Löschersuchen vom 02.12.“',
+              helperText: 'Ohne Namen, etwa „Löschersuchen vom 02.12.“',
               helperMaxLines: 2,
               errorText: _reasonError,
               errorMaxLines: 2,
