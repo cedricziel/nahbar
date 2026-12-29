@@ -112,8 +112,9 @@ class ChatTimeline extends StatefulWidget {
   final VoidCallback? onRetry;
   final Object? error;
 
-  /// Told when the newest entry comes into view or leaves it, so that only what
-  /// was seen counts as read.
+  /// Told after layout whether the newest entry is in view, and again when
+  /// another one became the newest, so that only what was seen counts as
+  /// read.
   final ValueChanged<bool>? onAtEnd;
 
   @override
@@ -150,11 +151,14 @@ class _ChatTimelineState extends State<ChatTimeline> {
   /// Whether the list is being brought to „Neu“ and is not where it will be.
   var _placing = false;
 
-  /// What [ChatTimeline.onAtEnd] was told last.
-  bool? _atEnd;
+  /// What [ChatTimeline.onAtEnd] was told last, and of which entry.
+  (bool, _EntryKey?)? _told;
 
   /// Something arrived below what is read.
   var _below = false;
+
+  /// Something arrived that has not been looked for in the view yet.
+  var _fresh = false;
   var _settling = false;
 
   /// The oldest entry when older ones were last asked for.
@@ -176,6 +180,7 @@ class _ChatTimelineState extends State<ChatTimeline> {
       widget.controller?.addListener(_showNewest);
     }
     if (oldWidget.olderFailed && !widget.olderFailed) _askedBefore = null;
+    if (_arrived(oldWidget)) _fresh = true;
     widget.thread ? _followThread(oldWidget) : _follow(oldWidget);
     _openAtUnread();
     if (!widget.thread) _fillWindow();
@@ -202,13 +207,12 @@ class _ChatTimelineState extends State<ChatTimeline> {
       return;
     }
     final position = _scroll.position;
-    if (position.pixels <= position.minScrollExtent + 1) {
+    if (position.pixels <= position.minScrollExtent + _endSlack) {
       _held = null;
       // The newest entry is at offset zero again.
       if (position.pixels != 0) position.correctPixels(0);
       return;
     }
-    if (_arrived(oldWidget)) _below = true;
     final read = _read(oldWidget.entries ?? const []);
     if (read == null) return;
     final (entry, top) = read;
@@ -226,6 +230,16 @@ class _ChatTimelineState extends State<ChatTimeline> {
         !before.any((entry) => _keyOf(entry) == newest);
   }
 
+  /// The newest entry that is not still being sent.
+  _EntryKey? get _newestSent {
+    for (final entry in widget.entries?.reversed ?? const <ChatEntry>[]) {
+      if (entry is! ChatMessageView || entry.delivery == ChatDelivery.sent) {
+        return _keyOf(entry);
+      }
+    }
+    return null;
+  }
+
   /// Looks, once the frame is drawn, whether the newest entry is in view and
   /// whether the list shows room above its first row.
   void _settle() {
@@ -241,9 +255,12 @@ class _ChatTimelineState extends State<ChatTimeline> {
           !_placing &&
           (widget.thread ? position.extentAfter : position.extentBefore) <=
               _endSlack;
-      if (atEnd && _below) setState(() => _below = false);
-      if (atEnd == _atEnd) return;
-      _atEnd = atEnd;
+      final below = !atEnd && (_below || _fresh);
+      _fresh = false;
+      if (below != _below) setState(() => _below = below);
+      final told = (atEnd, _newestSent);
+      if (told == _told) return;
+      _told = told;
       widget.onAtEnd?.call(atEnd);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -323,10 +340,8 @@ class _ChatTimelineState extends State<ChatTimeline> {
     if (!added || !_scroll.hasClients) return;
     final position = _scroll.position;
     if (position.maxScrollExtent > 0 &&
-        position.pixels >= position.maxScrollExtent - 1) {
+        position.pixels >= position.maxScrollExtent - _endSlack) {
       _toEnd();
-    } else if (position.extentAfter > _endSlack && _arrived(oldWidget)) {
-      _below = true;
     }
   }
 

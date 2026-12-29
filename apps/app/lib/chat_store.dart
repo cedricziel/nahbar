@@ -107,7 +107,9 @@ class ChatStore extends ChangeNotifier {
   }
 
   /// Takes over the counters; a failure keeps what is shown.
-  Future<void> refreshCounters() async {
+  /// An open room counted as unread is marked read again: the replies below
+  /// its messages count towards it. Not after marking, which would go on.
+  Future<void> refreshCounters({bool remark = true}) async {
     final ChatCounters counters;
     try {
       counters = await api.counters();
@@ -129,6 +131,14 @@ class ChatStore extends ChangeNotifier {
     if (_mentions != counters.mentions) {
       _mentions = counters.mentions;
       notifyListeners();
+    }
+    if (remark) {
+      for (final conversation in _conversations.values.toList()) {
+        if (conversation.key.threadId == null &&
+            counters.rooms[conversation.key.roomId]?.unread == true) {
+          conversation._readAgain();
+        }
+      }
     }
     // The last message of the list changed with them.
     if (changed) await loadRooms();
@@ -204,7 +214,8 @@ class ChatStore extends ChangeNotifier {
         .._loaded = false
         .._firstUnreadId = null
         .._covered = false
-        .._atEnd = false;
+        .._atEnd = false
+        .._readUpTo = null;
       unawaited(conversation.refresh());
     }
     _schedule();
@@ -427,10 +438,11 @@ class ChatConversation extends ChangeNotifier {
 
   var _covered = false;
 
-  /// The view shows the newest entry, so what arrives there is seen. Only then
-  /// is the conversation marked read.
+  /// The view shows the newest entry. Only then is the conversation marked
+  /// read, and only up to what was there: another newest entry has to be seen
+  /// first.
   set atEnd(bool value) {
-    if (value == _atEnd || _disposed) return;
+    if (_disposed) return;
     _atEnd = value;
     if (value) unawaited(_markRead());
   }
@@ -514,6 +526,9 @@ class ChatConversation extends ChangeNotifier {
   /// Puts the newest page over what is shown and keeps older entries, unless
   /// more arrived than a page holds.
   void _merge(ChatPage page) {
+    if (_loaded && page.entries.lastOrNull?.id != _history.lastOrNull?.id) {
+      _atEnd = false;
+    }
     _root = page.root ?? _root;
     final first = page.entries.firstOrNull?.id;
     final at = _history.indexWhere((entry) => entry.id == first);
@@ -535,7 +550,16 @@ class ChatConversation extends ChangeNotifier {
       return;
     }
     _readUpTo = newest;
-    await _store.refreshCounters();
+    // Its replies count towards the room.
+    if (key.threadId != null) {
+      _store._conversations[(roomId: key.roomId, threadId: null)]?._readAgain();
+    }
+    await _store.refreshCounters(remark: false);
+  }
+
+  void _readAgain() {
+    _readUpTo = null;
+    unawaited(_markRead());
   }
 
   /// Loads the page before the oldest entry.

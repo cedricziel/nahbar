@@ -863,4 +863,75 @@ void main() {
     await tester.tap(find.text('Erneut versuchen'));
     expect(retried, 1);
   });
+  group('a reply that is out of view', () {
+    ChatTimeline thread(List<ChatMessageView> replies, List<bool> seen) =>
+        ChatTimeline.thread(
+          root: _message('root'),
+          replies: replies,
+          onAtEnd: seen.add,
+        );
+
+    Future<void> expectUnseen(
+      WidgetTester tester,
+      List<ChatMessageView> added,
+    ) async {
+      final seen = <bool>[];
+      final first = [_message('1', minute: 1)];
+      await pumpChat(tester, thread(first, seen));
+      await tester.pumpAndSettle();
+      expect(seen, [true]);
+
+      await pumpChat(tester, thread([...first, ...added], seen));
+      await tester.pumpAndSettle();
+      expect(seen.last, isFalse);
+
+      await tester.tap(find.text('Neue Antworten'));
+      await tester.pumpAndSettle();
+      expect(seen.last, isTrue);
+      expect(find.text('Neue Antworten'), findsNothing);
+    }
+
+    testWidgets('is offered when many arrive in a thread that fitted', (
+      tester,
+    ) async {
+      await expectUnseen(tester, [
+        for (var i = 2; i < 27; i++) _message('$i', minute: i),
+      ]);
+    });
+
+    testWidgets('is offered when one long one arrives', (tester) async {
+      await expectUnseen(tester, [
+        ChatMessageView(
+          id: 'long',
+          author: _thomas,
+          at: DateTime(2026, 12, 14, 8),
+          text: List.filled(80, 'Zeile').join('\n'),
+        ),
+      ]);
+    });
+
+    testWidgets('does not exist for a reader barely scrolled up', (
+      tester,
+    ) async {
+      final seen = <bool>[];
+      Widget room(int count) =>
+          ChatTimeline(entries: _many(count), onAtEnd: seen.add);
+      await pumpChat(tester, room(60));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ChatTimeline), const Offset(0, 30));
+      await tester.pumpAndSettle();
+      final position = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!
+          .position;
+      position.jumpTo(10);
+      await tester.pumpAndSettle();
+
+      await pumpChat(tester, room(61));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nachricht 60').hitTestable(), findsOneWidget);
+      expect(seen.last, isTrue);
+    });
+  });
 }
