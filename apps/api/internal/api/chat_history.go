@@ -12,7 +12,8 @@ import (
 // The change log tells someone who does not belong to a chat room that it is
 // there, with its name, kind and whether it is archived, and who created or took
 // it over. A change of the room that touches none of those three is absent for
-// them. Of its messages they learn only that one was deleted, by whom and when.
+// them. Of its messages they learn only that somebody deleted one, by whom and
+// when; what the retention period removes is absent for them.
 // Nobody learns there who muted or opened a room.
 
 const (
@@ -61,7 +62,7 @@ func chatChangeReach(alias, roomsParam string) string {
 		" OR " + alias + ".entity = 'chat_room' AND (" + alias + ".op <> 'update' OR " + alias + ".changed_fields && " + chatRoomShown +
 		" OR " + alias + ".entity_id = ANY(" + roomsParam + "::uuid[]))" +
 		" OR " + alias + ".entity <> 'chat_room' AND COALESCE(" + alias + ".after, " + alias + ".before) ->> 'room_id' = ANY(" + roomsParam + "::text[])" +
-		" OR " + alias + ".entity = 'chat_message' AND (" + alias + ".op = 'delete' OR " + alias + ".op = 'update'" +
+		" OR " + alias + ".entity = 'chat_message' AND (" + alias + ".op = 'update'" +
 		" AND " + alias + ".before ->> 'deleted_at' IS NULL AND " + alias + ".after ->> 'deleted_at' IS NOT NULL))"
 }
 
