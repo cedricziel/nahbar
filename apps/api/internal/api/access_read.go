@@ -238,14 +238,15 @@ func readToolNames() []string {
 
 // viewedBy lists who opened the record: successful GET requests and calls of
 // read tools that named its id, most recent viewer first. Writes, refused
-// requests and audit lookups are not views.
+// requests and audit lookups are not views, and neither is a chat request: the
+// record is not a chat one, and a message may be named like it.
 func (cr changeReader) viewedBy(id string) ([]viewer, error) {
 	rows, err := cr.q.Query(cr.ctx, `
 		SELECT a.user_id::text, coalesce(u.name, ''), count(*), max(a.at)
 		FROM access_log_visible a
 		LEFT JOIN users u ON u.id = a.user_id
 		WHERE a.entity_ids @> ARRAY[$1]::uuid[] AND a.status < 400 AND a.user_id IS NOT NULL
-		  AND ((a.method = 'GET' AND a.tool IS NULL AND a.route <> ALL($3)) OR a.tool = ANY($2))
+		  AND ((a.method = 'GET' AND a.tool IS NULL AND a.route <> ALL($3) AND a.route NOT LIKE '/api/v1/chat/%') OR a.tool = ANY($2))
 		GROUP BY a.user_id, u.name ORDER BY max(a.at) DESC LIMIT `+strconv.Itoa(maxViewers), id, readToolNames(), auditRoutes)
 	if err != nil {
 		return nil, err

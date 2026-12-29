@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -72,5 +73,49 @@ func TestAccessLogNamesChatRoomsToTheirMembersOnly(t *testing.T) {
 	got := off.chatAccess(t, pdl, "")
 	if containsAny(got, room, message, general) {
 		t.Errorf("with the chat off:\n%s", got)
+	}
+}
+
+// The sender chooses the id of a message. One named like another record must
+// neither take that record out of the access log nor add to who viewed it.
+func TestAChatMessageCannotHideARecordFromTheAccessLog(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	pdl, office := fx.Tokens["pdl"], fx.Tokens["office"]
+	room := e.privateRoom(t, fx, pdl, "Frühdienst", "field")
+	service := e.scalar(t, `SELECT id::text FROM service_types WHERE tenant_id = $1 LIMIT 1`, fx.ID)
+	e.expect(t, 200, "GET", "/api/v1/clients/"+fx.ClientID, pdl, nil)
+	e.expect(t, 200, "GET", "/api/v1/history/client/"+fx.ClientID, pdl, nil)
+	for _, id := range []string{fx.ClientID, fx.EmployeeID, service} {
+		// An id of a tracked record, or of one older than the history.
+		out := e.send("POST", messagesPath(room), strings.NewReader(`{"id":"`+id+`","text":"Moin"}`), withHeader("Authorization", "Bearer "+pdl))
+		if id != service && out.Code != 422 {
+			t.Errorf("a message named like a record: %d %s", out.Code, out.Body)
+		}
+		// One that got in all the same hides nothing.
+		e.exec(t, `INSERT INTO chat_messages (id, tenant_id, room_id, author_id, body)
+			VALUES ($1,$2,$3,$4,'x') ON CONFLICT (id) DO NOTHING`, id, fx.ID, room, e.chatUser(t, fx, "pdl"))
+		e.expect(t, 200, "GET", repliesPath(room, id), pdl, nil)
+	}
+	e.expect(t, 200, "GET", "/api/v1/history/service_type/"+service, pdl, nil)
+
+	for _, id := range []string{fx.ClientID, service} {
+		all := fmt.Sprint(e.accessFeed(t, office, "?limit=200&entityId="+id))
+		if !strings.Contains(all, "/api/v1/history/{entity}/{id}") || !strings.Contains(all, id) {
+			t.Errorf("outside the room, by %s: %v", id, all)
+		}
+	}
+	tool, isErr := e.callTool(t, office, "list_access", map[string]any{"entityId": fx.ClientID})
+	if isErr || !strings.Contains(fmt.Sprint(tool), "/api/v1/clients/{id}") {
+		t.Errorf("list_access by client: %v", tool)
+	}
+	// Opening a thread is no view of the record the message is named like.
+	if err := e.srv.access.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	history := e.expect(t, 200, "GET", "/api/v1/history/client/"+fx.ClientID, office, nil)
+	viewers := history["viewedBy"].([]any)
+	if len(viewers) != 1 || viewers[0].(map[string]any)["count"] != float64(1) {
+		t.Errorf("viewed by %v, want pdl once", viewers)
 	}
 }

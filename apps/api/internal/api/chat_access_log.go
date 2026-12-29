@@ -11,13 +11,25 @@ import (
 // who belongs to it and what they read. It names the ids of a room and of its
 // messages to members of the room only; while the chat is off, to nobody.
 
+// recordsNamed selects those of the ids in $1 that name a record of another
+// kind which the access log can speak of. It looks up keys only.
+const recordsNamed = `SELECT id FROM clients WHERE id = ANY($1::uuid[])
+	UNION ALL SELECT id FROM employees WHERE id = ANY($1::uuid[])
+	UNION ALL SELECT id FROM users WHERE id = ANY($1::uuid[])
+	UNION ALL SELECT id FROM visits WHERE id = ANY($1::uuid[])
+	UNION ALL SELECT id FROM invoices WHERE id = ANY($1::uuid[])
+	UNION ALL SELECT id FROM chat_rooms WHERE id = ANY($1::uuid[])`
+
 // hiddenChatIDs are those of ids that name a room the reader is outside of, or
-// a message of one.
+// a message of one. The sender chooses the id of a message, so one that also
+// names another record, by its key or in the change history, hides nothing.
 func (cr changeReader) hiddenChatIDs(ids []string) (rooms, messages map[string]bool, err error) {
 	rows, err := cr.q.Query(cr.ctx, `SELECT id::text, true FROM chat_rooms
 			WHERE id = ANY($1::uuid[]) AND id <> ALL($2::uuid[])
 		UNION ALL SELECT id::text, false FROM chat_messages
-			WHERE id = ANY($1::uuid[]) AND room_id <> ALL($2::uuid[])`, ids, cr.chatRooms)
+			WHERE id = ANY($1::uuid[]) AND room_id <> ALL($2::uuid[]) AND id NOT IN (`+recordsNamed+`
+				UNION ALL SELECT entity_id FROM entity_changes
+					WHERE entity_id = ANY($1::uuid[]) AND entity NOT LIKE 'chat\_%')`, ids, cr.chatRooms)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -35,9 +47,7 @@ func (cr changeReader) hiddenChatIDs(ids []string) (rooms, messages map[string]b
 	return rooms, messages, err
 }
 
-// namesChatMessages reports whether an entry's ids may name a message. The
-// sender chooses a message id, so one hides nothing elsewhere: a message named
-// like a client must not take the client out of the log.
+// namesChatMessages reports whether an entry's ids may name a message.
 func namesChatMessages(e accessEntryView) bool {
 	return e.Tool != nil || strings.HasPrefix(e.Route, "/api/v1/chat/") || strings.HasPrefix(e.Route, "/api/v1/history/")
 }
