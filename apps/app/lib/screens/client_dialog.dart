@@ -434,22 +434,25 @@ class _ClientDialogState extends State<ClientDialog>
           errorText: fieldError('birthDate'),
           onChanged: (date) => setState(() => birthDate = date),
         ),
-        SearchSelect<int>(
-          label: 'Pflegegrad',
-          value: careLevel,
-          options: {for (var i = 0; i <= 5; i++) i: 'Pflegegrad $i'},
-          errorText: fieldError('careLevel'),
-          onChanged: (v) => setState(() => careLevel = v ?? careLevel),
-        ),
-        DateField(
-          clearable: true,
-          label: 'Pflegegrad seit',
-          valuePrefix: 'Pflegegrad seit',
-          value: careLevelSince,
-          firstDate: DateTime(1995),
-          errorText: fieldError('careLevelSince'),
-          onChanged: (date) => setState(() => careLevelSince = date),
-        ),
+        // The history on the client page changes the Pflegegrad of a stored client.
+        if (widget.existing == null || !appState.connected) ...[
+          SearchSelect<int>(
+            label: 'Pflegegrad',
+            value: careLevel,
+            options: {for (var i = 0; i <= 5; i++) i: 'Pflegegrad $i'},
+            errorText: fieldError('careLevel'),
+            onChanged: (v) => setState(() => careLevel = v ?? careLevel),
+          ),
+          DateField(
+            clearable: true,
+            label: 'Pflegegrad seit',
+            valuePrefix: 'Pflegegrad seit',
+            value: careLevelSince,
+            firstDate: DateTime(1995),
+            errorText: fieldError('careLevelSince'),
+            onChanged: (date) => setState(() => careLevelSince = date),
+          ),
+        ],
         textField(
           street,
           'Straße und Hausnummer',

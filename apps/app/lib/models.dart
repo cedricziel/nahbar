@@ -410,6 +410,15 @@ class Client {
   /// held before, so its first day must be recorded.
   bool get lacksCareLevelSince => careLevel == 1 && careLevelSince == null;
 
+  /// „Pflegegrad 3 (seit 05/2024)“, as the page header names it.
+  String get careLevelShort => careLevel == 0
+      ? 'kein Pflegegrad'
+      : [
+          'Pflegegrad $careLevel',
+          if (careLevelSince case final day?)
+            '(seit ${'${day.month}'.padLeft(2, '0')}/${day.year})',
+        ].join(' ');
+
   /// „Pflegegrad 1 seit 01.09.2026“
   String get careLevelLabel => [
     'Pflegegrad $careLevel',

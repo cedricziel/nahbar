@@ -14,6 +14,7 @@ const _entityLabels = {
   'budget_rate': 'Budgetsatz',
   'client': 'Kunde',
   'client_addon_price': 'Abweichende Vereinbarung',
+  'client_care_level': 'Pflegegrad',
   'client_document': 'Kundendokument',
   'client_photo': 'Kundenfoto',
   'datev_settings': 'DATEV-Einstellungen',

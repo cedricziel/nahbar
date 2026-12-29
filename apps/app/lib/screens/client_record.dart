@@ -12,6 +12,7 @@ import '../record_tabs.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'client_addon_prices.dart';
+import 'client_care_levels.dart';
 import 'client_documents.dart';
 import 'client_intake_card.dart';
 import 'client_overview.dart';
@@ -68,6 +69,7 @@ class ClientRecord extends StatelessWidget {
           label: 'Stammdaten',
           child: page([
             _masterData(),
+            if (appState.connected) ClientCareLevelsCard(client: client),
             SectionCard(
               title: 'Einsatzbedarf',
               child: CareSlotList(client: client, canEdit: canEditCareDemand),

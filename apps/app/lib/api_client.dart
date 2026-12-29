@@ -23,6 +23,7 @@ import 'modules_model.dart';
 import 'roles_model.dart';
 import 'billing_run_model.dart';
 import 'client_absence_model.dart';
+import 'care_level_model.dart';
 import 'client_addon_price_model.dart';
 import 'contract_decision_model.dart';
 import 'notice_model.dart';
@@ -674,6 +675,31 @@ class ApiClient {
   ) async => clientAbsenceResultFromJson(
     await _request('/clients/$clientId/absences/$id', method: 'DELETE'),
   );
+
+  Future<Client> client(String id) async =>
+      clientFromJson(await _request('/clients/$id'));
+
+  Future<List<CareLevelEntry>> careLevels(String clientId) =>
+      _list('/clients/$clientId/care-levels', careLevelEntryFromJson);
+
+  /// Adds a Pflegegrad entry, or corrects [id]. A second entry on one day is
+  /// refused with an [ApiError] on `validFrom`.
+  Future<void> saveCareLevel(
+    String clientId, {
+    String? id,
+    required int careLevel,
+    DateTime? validFrom,
+  }) => _request(
+    ['/clients/$clientId/care-levels', ?id].join('/'),
+    method: id == null ? 'POST' : 'PUT',
+    data: {
+      'careLevel': careLevel,
+      'validFrom': validFrom == null ? '' : apiDate(validFrom),
+    },
+  );
+
+  Future<void> deleteCareLevel(String clientId, String id) =>
+      _delete('/clients/$clientId/care-levels/$id');
 
   Future<List<ClientAddonPrice>> clientAddonPrices(String clientId) =>
       _list('/clients/$clientId/addon-prices', clientAddonPriceFromJson);
@@ -1786,13 +1812,16 @@ class ApiClient {
       clientFromJson(await _request('/clients', data: clientToJson(client)));
 
   /// Saves [client]; a set or moved contract end also reports what that did
-  /// to the planning.
+  /// to the planning. The Pflegegrad is left out: its history changes it, and a
+  /// copy loaded yesterday could undo a level that starts today.
   Future<({Client client, ContractEnd? contractEnd})> updateClient(
     Client client,
   ) async {
     final row = await _request(
       '/clients/${client.id}',
-      data: clientToJson(client),
+      data: clientToJson(client)
+        ..remove('careLevel')
+        ..remove('careLevelSince'),
       method: 'PUT',
     );
     return (
