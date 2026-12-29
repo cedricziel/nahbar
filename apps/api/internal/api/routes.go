@@ -76,7 +76,8 @@ func (m moduleRouter) private(method, pattern, permission string, h http.Handler
 }
 
 // export registers a route whose requests the access log files under entity
-// instead of the module, so the exports of one kind are found together.
+// instead of the module, so the exports and other data accesses of one kind are
+// found together.
 func (m moduleRouter) export(method, pattern, permission, entity string, h http.HandlerFunc) {
 	m.register(routeSpec{Method: method, Pattern: pattern, Permission: permission, Entity: entity}, h)
 }

@@ -65,7 +65,7 @@ func cutMentions(text string, mentions []chatMentionRequest) (body string, ids [
 }
 
 // putMentions writes the names of now back into body.
-func putMentions(body string, ids []string, at []int32, names map[string]string, me string) (string, []ChatMention) {
+func putMentions(body string, ids []string, at []int32, names chatPeople, me string) (string, []ChatMention) {
 	mentions := []ChatMention{}
 	if len(ids) == 0 {
 		return body, mentions
@@ -77,7 +77,7 @@ func putMentions(body string, ids []string, at []int32, names map[string]string,
 		pos := min(max(int(at[i]), done), len(units))
 		out = append(out, units[done:pos]...)
 		done = pos
-		m := ChatMention{PersonID: id, Name: chatName(names, id), Start: len(out), IsMe: id == me}
+		m := ChatMention{PersonID: id, Name: names.name(id), Start: len(out), IsMe: id == me}
 		out = append(out, utf16.Encode([]rune("@"+m.Name))...)
 		m.End = len(out)
 		mentions = append(mentions, m)

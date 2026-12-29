@@ -103,11 +103,13 @@ func (t touched) scrub(tenantID, entity string, fields ...string) stmt {
 
 // loginsErased follows erase_logins into the history: name and email of the
 // logins go from every entry, and the name the history keeps as the actor of
-// their changes becomes the pseudonym.
+// their changes becomes the pseudonym. The names people gave their devices,
+// often their own, go from the devices and their history.
 func (t touched) loginsErased(tenantID string) []stmt {
 	return []stmt{
 		t.scrub(tenantID, loginEntity, "name", "email"),
 		q(`SELECT pseudonymize_history_actors($1::uuid, $2::uuid[])`, tenantID, t.ids(loginEntity)),
+		q(`SELECT forget_device_names($1::uuid[])`, t.ids(loginEntity)),
 	}
 }
 

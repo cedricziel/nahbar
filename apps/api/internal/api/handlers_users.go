@@ -407,7 +407,8 @@ func (s *Server) keepsAnOffice(w http.ResponseWriter, r *http.Request, u UserAcc
 	if err == nil {
 		err = s.q(r).QueryRow(r.Context(), `
 			SELECT EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id AND ur.role_key = 'buero'
-			               WHERE u.active AND u.id <> $1)`, u.ID).Scan(&others)
+			               WHERE u.active AND u.id <> $1 AND u.email NOT LIKE $2)`,
+			u.ID, erasedLoginPrefix+"%"+erasedLoginDomain).Scan(&others)
 	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not update user")
@@ -447,9 +448,16 @@ func (s *Server) blockUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) unblockUser(w http.ResponseWriter, r *http.Request) {
-	if u, catalog, ok := s.managedTarget(w, r); ok {
-		s.updateUser(w, r, u, catalog, "active", true, "unblock")
+	u, catalog, ok := s.managedTarget(w, r)
+	if !ok {
+		return
 	}
+	// An anonymised login belongs to nobody who could use it.
+	if isErasedLogin(u.Email) {
+		fail(w, http.StatusConflict, "the login is anonymised")
+		return
+	}
+	s.updateUser(w, r, u, catalog, "active", true, "unblock")
 }
 
 // setUserRoles replaces the roles of a login. The caller must reach what the

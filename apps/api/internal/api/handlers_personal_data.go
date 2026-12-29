@@ -361,6 +361,11 @@ type erasureRequest struct {
 	ConfirmName string `json:"confirmName"`
 }
 
+// confirms reports whether the request repeats the name, whatever its spacing.
+func (req erasureRequest) confirms(name string) bool {
+	return strings.Join(strings.Fields(req.ConfirmName), " ") == strings.Join(strings.Fields(name), " ")
+}
+
 // erase deletes or archives the record. It is irreversible, so the caller
 // must repeat the full name.
 func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
@@ -382,7 +387,7 @@ func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
 			})
 			return
 		}
-		if strings.Join(strings.Fields(req.ConfirmName), " ") != plan.Name {
+		if !req.confirms(plan.Name) {
 			failValidation(w, fieldErrors{"confirmName": "mismatch"})
 			return
 		}
@@ -473,4 +478,51 @@ func (s *Server) updateChatRetention(w http.ResponseWriter, r *http.Request) {
 	after := before
 	after.ChatRetentionMonths = months
 	writeJSON(w, http.StatusOK, after)
+}
+
+// anonymizeLogin pseudonymises a staff login without an employee record, which
+// no erasure of a record reaches. It is irreversible, so the login must be
+// blocked and the caller must repeat its name.
+func (s *Server) anonymizeLogin(w http.ResponseWriter, r *http.Request) {
+	var req erasureRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	// Anonymising cannot be undone, so it takes no less than unblocking: the
+	// permission for logins and the reach to manage this one.
+	c := claimsFrom(r.Context())
+	if !can(c, "zugaenge.verwalten") {
+		fail(w, http.StatusForbidden, "you may not manage this login")
+		return
+	}
+	u, _, ok := s.managedTarget(w, r)
+	if !ok {
+		return
+	}
+	erased := isErasedLogin(u.Email)
+	switch {
+	case u.EmployeeID != nil || u.ClientID != nil:
+		fail(w, http.StatusNotFound, "user not found")
+		return
+	case u.Active:
+		fail(w, http.StatusConflict, "the login is still active")
+		return
+	case !erased && !req.confirms(u.Name):
+		failValidation(w, fieldErrors{"confirmName": "mismatch"})
+		return
+	}
+	// An erased login runs again, to clear what an earlier run left behind.
+	if err := erasure.AnonymizeLogin(r.Context(), s.q(r), c.TenantID, u.ID,
+		erasure.Actor{UserID: c.UserID, APIKeyID: c.APIKeyID, Role: c.roleKeys()}); err != nil {
+		slog.Error("anonymizing a login failed", "error", err)
+		fail(w, http.StatusInternalServerError, "could not anonymize the login")
+		return
+	}
+	if erased {
+		markReplayed(r.Context())
+	} else {
+		s.audit(r, erasure.ActionAnonymize, "user", u.ID, nil, nil)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

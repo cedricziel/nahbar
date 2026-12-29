@@ -89,6 +89,8 @@ func TestErasedEmployeeKeepsMessagesUnderAPseudonym(t *testing.T) {
 		e.say(t, field, room, "Ich komme später")
 		e.mentionIn(t, fx, pdl, messagesPath(room), "field")
 		e.history(t, field, room)
+		e.exec(t, `INSERT INTO user_devices (tenant_id, user_id, key_hash, name, status)
+			VALUES ($1,$2,'k','Erikas iPhone','approved')`, fx.ID, e.chatUser(t, fx, "field"))
 		if c.evidence {
 			e.addVisit(t, fx, fx.ClientID, "completed", time.Now().AddDate(0, 0, -2), 60)
 		}
@@ -105,6 +107,10 @@ func TestErasedEmployeeKeepsMessagesUnderAPseudonym(t *testing.T) {
 		}
 		if got := e.membership(t, pdl, room); !slices.Equal(got, []string{"pdl"}) {
 			t.Errorf("%s: members %v", name, got)
+		}
+		if got := e.scalar(t, `SELECT concat((SELECT count(*) FROM user_devices WHERE tenant_id=$1 AND name ILIKE '%erika%'), ' ',
+			(SELECT count(*) FROM entity_changes WHERE tenant_id=$1 AND entity='user_devices' AND concat(before, after) ILIKE '%erika%'))`, fx.ID); got != "0 0" {
+			t.Errorf("%s: device names left %s", name, got)
 		}
 		if got := e.scalar(t, `SELECT count(*)::text FROM chat_read_states s JOIN users u ON u.id = s.user_id
 			WHERE s.tenant_id=$1 AND u.name='Gelöscht'`, fx.ID); got != "0" {
