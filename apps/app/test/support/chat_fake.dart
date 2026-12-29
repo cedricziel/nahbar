@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/chat_store.dart';
 
@@ -11,6 +13,10 @@ class FakeChatApi implements ChatApi {
   final keys = <String?>[];
   final sent = <({String id, ChatDraft draft, String? threadId})>[];
   Object? fail;
+
+  /// Holds the answer to a send back until completed.
+  Completer<void>? sendGate;
+  var reactionsOnSend = const <ChatReaction>[];
   String? firstUnreadId;
 
   static ChatMessageView message(
@@ -83,8 +89,9 @@ class FakeChatApi implements ChatApi {
     _call('send $roomId $id');
     sent.add((id: id, draft: draft, threadId: threadId));
     (histories[(roomId: roomId, threadId: threadId)] ??= []).add(
-      message(id, text: draft.text),
+      message(id, text: draft.text, reactions: reactionsOnSend),
     );
+    await sendGate?.future;
     return DateTime(2026, 12, 1, 9);
   }
 

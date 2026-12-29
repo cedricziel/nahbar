@@ -132,9 +132,11 @@ class ChatStore extends ChangeNotifier {
     }
     if (_disposed) return;
     final rooms = _rooms;
+    // An unread room may have newer messages that change no count.
     final changed =
         rooms != null &&
-        (counters.rooms.keys.any((id) => room(id)?.joined != true) ||
+        (counters.rooms.values.any((r) => r.unread) ||
+            counters.rooms.keys.any((id) => room(id)?.joined != true) ||
             rooms.any((r) {
               if (!r.joined) return false;
               final now = counters.rooms[r.id];
@@ -380,9 +382,13 @@ class ChatStore extends ChangeNotifier {
       );
       if (_disposed) return false;
       _outbox.remove(pending);
-      _conversations[pending.key]?._put(
-        _delivered(waiting, ChatDelivery.sent, at: at),
-      );
+      // What a poll has loaded already may be newer than what was sent.
+      final conversation = _conversations[pending.key];
+      if (conversation != null) {
+        conversation._history.any((entry) => entry.id == waiting.id)
+            ? conversation.notifyListeners()
+            : conversation._put(_delivered(waiting, ChatDelivery.sent, at: at));
+      }
       if (_rooms != null) unawaited(loadRooms());
       return true;
     } catch (error) {

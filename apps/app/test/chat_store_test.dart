@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nahbar/api_client.dart';
 import 'package:nahbar/chat_store.dart';
@@ -483,6 +485,43 @@ void main() {
 
     expect(room.gone, isFalse);
     expect(shown(room), ['a', 'b']);
+  });
+  chatTest('an unread room keeps its preview current', (tester) async {
+    api.roomList = [
+      const ChatRoom(
+        id: 'r',
+        name: 'Allgemein',
+        membership: ChatMembership.all,
+        unread: true,
+      ),
+    ];
+    api.counted = const ChatCounters(rooms: {'r': (unread: true, mentions: 0)});
+    await store.loadRooms();
+    api.calls.clear();
+
+    await store.refreshCounters();
+
+    expect(api.calls, ['counters', 'rooms']);
+  });
+
+  chatTest('an answer to a send keeps what was loaded meanwhile', (
+    tester,
+  ) async {
+    final room = store.open('r');
+    await tester.pump();
+    api.sendGate = Completer();
+    api.reactionsOnSend = const [
+      ChatReaction(emoji: '👍', count: 1, mine: false),
+    ];
+    room.send(const ChatDraft(text: 'x'));
+    await tester.pump(chatPollInterval);
+
+    api.sendGate!.complete();
+    await tester.pump();
+
+    final sent = room.entries.last as ChatMessageView;
+    expect(sent.reactions, hasLength(1));
+    expect(sent.delivery, ChatDelivery.sent);
   });
 }
 
