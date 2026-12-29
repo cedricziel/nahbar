@@ -162,7 +162,6 @@ func TestAutomaticChatPollsStayOutOfTheAccessLog(t *testing.T) {
 	for range 10 {
 		e.expect(t, 200, "GET", messagesPath(room)+"?poll=true", field, nil)
 	}
-	e.expect(t, 200, "GET", repliesPath(room, message)+"?poll=true", field, nil)
 	e.expect(t, 200, "GET", chatCountersPath, field, nil)
 	e.markRead(t, field, room, message)
 	want := "[GET /rooms/{id}/messages 200]"
@@ -180,5 +179,48 @@ func TestAutomaticChatPollsStayOutOfTheAccessLog(t *testing.T) {
 	}
 	if got := e.loggedChat(t, fx, "teamlead"); len(got) != 1 {
 		t.Errorf("polling an unopened room logged %v", got)
+	}
+}
+
+// An unlogged poll brings what is new. Reading back, from the start or into a
+// thread not opened before is an entry like any other.
+func TestOnlyPollsForNewChatEntriesStayUnlogged(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	field := fx.Tokens["field"]
+	room := e.generalRoom(t, fx)
+	message := e.say(t, fx.Tokens["pdl"], room, "Moin")
+	e.reply(t, fx.Tokens["pdl"], room, message, "Nachtrag")
+	logged := func(want int, path string) {
+		t.Helper()
+		before := len(e.loggedChat(t, fx, "field"))
+		e.expect(t, 200, "GET", path, field, nil)
+		if got := len(e.loggedChat(t, fx, "field")) - before; got != want {
+			t.Errorf("%s left %d entries, want %d", path, got, want)
+		}
+	}
+	history, thread := messagesPath(room), repliesPath(room, message)
+	logged(1, history)
+	logged(0, history+"?poll=true")
+	logged(0, history+"?poll=true&after="+message)
+	logged(1, history+"?poll=true&before="+message)
+	logged(1, history+"?poll=true&from=oldest")
+	// Opening the room opened none of its threads.
+	logged(1, thread+"?poll=true")
+	logged(0, thread+"?poll=true")
+	logged(1, thread+"?poll=true&from=oldest")
+}
+
+func TestChatReactionsLeaveNoEvent(t *testing.T) {
+	e := newEnv(t)
+	fx := e.newTenant(t)
+	room := e.generalRoom(t, fx)
+	message := e.say(t, fx.Tokens["pdl"], room, "Moin")
+	before := len(e.actions(t, fx.ID))
+	for range 2 {
+		e.expect(t, 200, "POST", messagesPath(room)+"/"+message+"/reactions", fx.Tokens["field"], map[string]any{"emoji": "👍"})
+	}
+	if got := len(e.actions(t, fx.ID)); got != before {
+		t.Errorf("reacting left %d events", got-before)
 	}
 }

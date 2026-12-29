@@ -128,25 +128,34 @@ func (s *Server) markChatRead(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// chatOpenedWithin is how long after opening a room its polls stay out of the
-// access log. A session ends long before.
+// chatOpenedWithin is how long after opening a room or a thread its polls stay
+// out of the access log. A session ends long before.
 const chatOpenedWithin = 24 * time.Hour
 
-// noteChatRead settles whether reading the room goes into the access log: the
-// app marks its automatic polls with ?poll=true, and they stay out when the
-// caller has opened the room, which is logged. Every other read opens it.
-func (s *Server) noteChatRead(w http.ResponseWriter, r *http.Request, room string, poll bool) bool {
+// noteChatRead settles whether reading the room, or the thread under the
+// message named by thread, goes into the access log: the app marks its automatic
+// polls with ?poll=true, and they stay out when the caller has opened the same
+// with a logged request. Every other read opens it.
+func (s *Server) noteChatRead(w http.ResponseWriter, r *http.Request, room, thread string, poll bool) bool {
 	c := claimsFrom(r.Context())
 	var opened bool
 	var err error
 	if poll {
-		err = s.q(r).QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM chat_read_states
-			WHERE room_id = $1 AND user_id = $2 AND opened_at > now() - make_interval(secs => $3))`,
-			room, c.UserID, chatOpenedWithin.Seconds()).Scan(&opened)
+		table, column, id := "chat_read_states", "room_id", room
+		if thread != "" {
+			table, column, id = "chat_thread_read_states", "message_id", thread
+		}
+		err = s.q(r).QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM `+table+`
+			WHERE `+column+` = $1 AND user_id = $2 AND opened_at > now() - make_interval(secs => $3))`,
+			id, c.UserID, chatOpenedWithin.Seconds()).Scan(&opened)
 	}
 	switch {
 	case err == nil && opened:
 		noteUnlogged(r.Context())
+	case err == nil && thread != "":
+		_, err = s.q(r).Exec(r.Context(), `INSERT INTO chat_thread_read_states (tenant_id, room_id, message_id, user_id, opened_at)
+			VALUES ($1,$2,$3,$4,now()) ON CONFLICT (message_id, user_id) DO UPDATE SET opened_at = EXCLUDED.opened_at`,
+			c.TenantID, room, thread, c.UserID)
 	case err == nil:
 		_, err = s.q(r).Exec(r.Context(), `INSERT INTO chat_read_states (tenant_id, room_id, user_id, opened_at)
 			VALUES ($1,$2,$3,now()) ON CONFLICT (room_id, user_id) DO UPDATE SET opened_at = EXCLUDED.opened_at`,

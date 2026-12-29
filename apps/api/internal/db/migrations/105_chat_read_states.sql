@@ -1,4 +1,4 @@
--- Read state of threads and the moment a person last opened a room.
+-- Read state of threads and the moment a person last opened a room or a thread.
 
 -- Like the read state of rooms, that of threads serves the person alone.
 INSERT INTO history_exempt_tables (table_name, reason) VALUES
@@ -16,7 +16,8 @@ CREATE TABLE chat_thread_read_states (
     room_id       UUID   NOT NULL,
     message_id    UUID   NOT NULL,
     user_id       UUID   NOT NULL,
-    last_read_seq BIGINT NOT NULL,
+    last_read_seq BIGINT NOT NULL DEFAULT 0,
+    opened_at     TIMESTAMPTZ,
     CONSTRAINT chat_thread_read_states_message_user_key UNIQUE (message_id, user_id),
     CONSTRAINT chat_thread_read_states_message_fk FOREIGN KEY (tenant_id, room_id, message_id)
         REFERENCES chat_messages (tenant_id, room_id, id) ON DELETE CASCADE,

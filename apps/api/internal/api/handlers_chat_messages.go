@@ -122,8 +122,11 @@ func readChatPageRequest(w http.ResponseWriter, r *http.Request) (chatPageReques
 	f := newListFilters(r)
 	f.only("before", "after", "from", "limit", "poll")
 	p := chatPageRequest{before: f.uuid("before"), after: f.uuid("after"), limit: f.limit("limit", chatPageDefault, chatPageMax)}
-	p.oldest = f.oneOf("from", "newest", "oldest") == "oldest"
-	p.poll = f.oneOf("poll", "true", "false") == "true"
+	from := f.oneOf("from", "newest", "oldest")
+	p.oldest = from == "oldest"
+	// The app polls for what is new. Reading back is a view like any other,
+	// whatever the request says about itself.
+	p.poll = f.oneOf("poll", "true", "false") == "true" && p.before == "" && from == ""
 	// A page starts at one place only.
 	if p.before != "" && p.after != "" || p.oldest && p.before+p.after != "" {
 		f.invalid = true
@@ -391,7 +394,7 @@ func (s *Server) listChatMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.noteChatRead(w, r, room, p.poll) {
+	if !s.noteChatRead(w, r, room, "", p.poll) {
 		return
 	}
 	if page, ok := s.chatPageOf(w, r, room, "", p); ok {
@@ -414,12 +417,12 @@ func (s *Server) listChatReplies(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.noteChatRead(w, r, room, p.poll) {
-		return
-	}
 	parent := named.ID
 	if named.ParentID != nil {
 		parent = *named.ParentID
+	}
+	if !s.noteChatRead(w, r, room, parent, p.poll) {
+		return
 	}
 	page, ok := s.chatPageOf(w, r, room, parent, p)
 	if !ok {
