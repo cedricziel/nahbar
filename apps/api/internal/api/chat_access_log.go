@@ -21,13 +21,19 @@ const recordsNamed = `SELECT id FROM clients WHERE id = ANY($1::uuid[])
 	UNION ALL SELECT id FROM chat_rooms WHERE id = ANY($1::uuid[])`
 
 // hiddenChatIDs are those of ids that name a room the reader is outside of, or
-// a message of one. The sender chooses the id of a message, so one that also
+// a message of one, also of a purged message, which the history still places in
+// its room. The sender chooses the id of a message, so one that also
 // names another record, by its key or in the change history, hides nothing.
 func (cr changeReader) hiddenChatIDs(ids []string) (rooms, messages map[string]bool, err error) {
-	rows, err := cr.q.Query(cr.ctx, `SELECT id::text, true FROM chat_rooms
+	// placed is every message of the ids with its room, live or purged.
+	rows, err := cr.q.Query(cr.ctx, `WITH placed AS (
+			SELECT id, room_id::text AS room FROM chat_messages WHERE id = ANY($1::uuid[])
+			UNION ALL SELECT entity_id, COALESCE(after, before) ->> 'room_id' FROM entity_changes
+				WHERE entity = 'chat_message' AND entity_id = ANY($1::uuid[]))
+		SELECT id::text, true FROM chat_rooms
 			WHERE id = ANY($1::uuid[]) AND id <> ALL($2::uuid[])
-		UNION ALL SELECT id::text, false FROM chat_messages
-			WHERE id = ANY($1::uuid[]) AND room_id <> ALL($2::uuid[]) AND id NOT IN (`+recordsNamed+`
+		UNION ALL SELECT id::text, false FROM placed
+			WHERE room <> ALL(($2::uuid[])::text[]) AND id NOT IN (`+recordsNamed+`
 				UNION ALL SELECT entity_id FROM entity_changes
 					WHERE entity_id = ANY($1::uuid[]) AND entity NOT LIKE 'chat\_%')`, ids, cr.chatRooms)
 	if err != nil {

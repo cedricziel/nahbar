@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -428,5 +429,41 @@ func (s *Server) updateRetention(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not reload tenant")
 		return
 	}
+	writeJSON(w, http.StatusOK, after)
+}
+
+type chatRetentionRequest struct {
+	// Months is how long chat messages are kept, null for indefinitely.
+	Months json.RawMessage `json:"months"`
+}
+
+// updateChatRetention sets how long the tenant keeps chat messages. It works
+// with the chat module off, as the messages stay then.
+func (s *Server) updateChatRetention(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r.Context())
+	var req chatRetentionRequest
+	var months *int
+	// A missing value must not pass for "indefinitely".
+	if err := decode(r, &req); err != nil || req.Months == nil || json.Unmarshal(req.Months, &months) != nil {
+		fail(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if months != nil && (*months < 1 || *months > 360) {
+		failValidation(w, fieldErrors{"months": "out_of_range"})
+		return
+	}
+	before, err := s.loadTenant(r, c.TenantID)
+	if err != nil {
+		fail(w, http.StatusNotFound, "tenant not found")
+		return
+	}
+	if _, err := s.q(r).Exec(r.Context(), `UPDATE tenants SET chat_retention_months=$1 WHERE id=$2`, months, c.TenantID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not save retention settings")
+		return
+	}
+	s.audit(r, "update", "retention_settings", c.TenantID,
+		map[string]any{"chatRetentionMonths": before.ChatRetentionMonths}, map[string]any{"chatRetentionMonths": months})
+	after := before
+	after.ChatRetentionMonths = months
 	writeJSON(w, http.StatusOK, after)
 }

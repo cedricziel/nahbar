@@ -54,6 +54,8 @@ type Tenant struct {
 	// Retention periods in years for care and billing records (#139).
 	CareRecordRetentionYears    int `json:"careRecordRetentionYears"`
 	BillingRecordRetentionYears int `json:"billingRecordRetentionYears"`
+	// ChatRetentionMonths is nil while chat messages are kept indefinitely.
+	ChatRetentionMonths *int `json:"chatRetentionMonths"`
 	// FullTimeWeeklyHours decides whether an employee without the honorary or
 	// minijob flag counts as full time or part time.
 	FullTimeWeeklyHours float64 `json:"fullTimeWeeklyHours"`
