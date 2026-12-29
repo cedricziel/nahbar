@@ -95,7 +95,10 @@ String dateTimeDe(DateTime d) => '${dateDe(d)}, ${timeDe(d)}';
 
 /// Whether [typed] confirms an irreversible action on the person [name].
 bool confirmsName(String typed, String name) =>
-    typed.trim().split(RegExp(r'\s+')).join(' ') == name;
+    _singleSpaced(typed) == _singleSpaced(name);
+
+String _singleSpaced(String text) =>
+    text.trim().split(RegExp(r'\s+')).join(' ');
 
 /// The ISO week number of the week that contains [day].
 int isoWeekNumber(DateTime day) {

@@ -143,6 +143,8 @@ class _UsersCardState extends State<UsersCard> {
       user.employeeId == null &&
       user.clientId == null &&
       !user.email.endsWith('@invalid') &&
+      // Anonymising takes no less than unblocking.
+      user.manageable &&
       _app.can('datenschutz.verwalten');
 
   Future<void> _anonymise(UserAccount user) async {
@@ -712,8 +714,8 @@ class _AnonymiseDialogState extends State<_AnonymiseDialog> {
           children: [
             Text(
               'Name und E-Mail-Adresse werden durch ein Pseudonym ersetzt, '
-              'Nachrichten im Chat bleiben. Das lässt sich nicht rückgängig '
-              'machen. Gib zur Bestätigung den Namen ein: ${widget.name}',
+              'Nachrichten im Chat bleiben. Im Text ausgeschriebene Namen '
+              'bleiben stehen. Das lässt sich nicht rückgängig machen. Gib zur Bestätigung den Namen ein: ${widget.name}',
             ),
             const SizedBox(height: 8),
             TextField(
