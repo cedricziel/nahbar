@@ -46,7 +46,7 @@ func (s *Server) chatReactionsOf(r *http.Request, messages []string) ([]chatReac
 	})
 }
 
-func groupChatReactions(rows []chatReactionRow, names map[string]string, me string) map[string][]ChatReaction {
+func groupChatReactions(rows []chatReactionRow, names chatPeople, me string) map[string][]ChatReaction {
 	out := map[string][]ChatReaction{}
 	for _, x := range rows {
 		list := out[x.message]
@@ -56,7 +56,7 @@ func groupChatReactions(rows []chatReactionRow, names map[string]string, me stri
 		}
 		list[i].Count++
 		list[i].Mine = list[i].Mine || x.user == me
-		list[i].Names = append(list[i].Names, chatName(names, x.user))
+		list[i].Names = append(list[i].Names, names.name(x.user))
 		out[x.message] = list
 	}
 	return out

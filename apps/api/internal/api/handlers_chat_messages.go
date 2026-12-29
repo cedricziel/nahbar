@@ -205,22 +205,6 @@ func (s *Server) chatPageOf(w http.ResponseWriter, r *http.Request, room, parent
 	return page, true
 }
 
-// chatNames are the current names of the logins, a pseudonym for one that was
-// anonymised.
-func (s *Server) chatNames(r *http.Request, ids []string) (map[string]string, error) {
-	rows, err := s.q(r).Query(r.Context(), `SELECT id::text, name FROM users WHERE id = ANY($1::uuid[])`, ids)
-	if err != nil {
-		return nil, err
-	}
-	names := map[string]string{}
-	var id, name string
-	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		names[id] = name
-		return nil
-	})
-	return names, err
-}
-
 // chatEntry is chatEntryViews for one entry.
 func (s *Server) chatEntry(r *http.Request, row chatMessageRow) (ChatEntry, error) {
 	views, err := s.chatEntryViews(r, []chatMessageRow{row})
@@ -266,7 +250,7 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 	for _, thread := range replies {
 		people = append(people, thread.people...)
 	}
-	names, err := s.chatNames(r, people)
+	names, err := s.chatPeople(r, people)
 	if err != nil {
 		return nil, err
 	}
@@ -278,17 +262,17 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 	grouped := groupChatReactions(reactions, names, me)
 	out := make([]ChatEntry, len(rows))
 	for i, m := range rows {
-		entry := ChatEntry{ID: m.ID, Type: "message", At: m.At, Author: chatAuthor(names, m.AuthorID), ParentID: m.ParentID,
+		entry := ChatEntry{ID: m.ID, Type: "message", At: m.At, Author: names.author(m.AuthorID), ParentID: m.ParentID,
 			Reactions: grouped[m.ID]}
 		entry.Text, entry.Mentions = putMentions(m.Body, m.Mentions, m.MentionAt, names, me)
 		if thread, ok := replies[m.ID]; ok {
 			entry.Replies = &thread.ChatReplies
 			for _, id := range thread.people {
-				entry.Replies.People = append(entry.Replies.People, chatAuthor(names, &id))
+				entry.Replies.People = append(entry.Replies.People, names.author(&id))
 			}
 		}
 		if m.DeletedAt != nil {
-			entry.Deletion = &ChatDeletion{By: chatAuthor(names, m.DeletedBy), At: *m.DeletedAt}
+			entry.Deletion = &ChatDeletion{By: names.author(m.DeletedBy), At: *m.DeletedAt}
 			entry.Mentions = nil
 		}
 		if m.VisitStart != nil {
@@ -303,7 +287,7 @@ func (s *Server) chatEntryViews(r *http.Request, rows []chatMessageRow) ([]ChatE
 		}
 		out[i] = entry
 	}
-	return out, s.describeChatAuthors(r, people, out)
+	return out, nil
 }
 
 type chatThread struct {
@@ -353,27 +337,11 @@ func (s *Server) chatRepliesOf(r *http.Request, messages []string) (map[string]*
 	return threads, err
 }
 
-const chatUnknownPerson = "Unbekannt"
-
-func chatAuthor(names map[string]string, id *string) ChatAuthor {
-	if id == nil {
-		return ChatAuthor{Name: chatUnknownPerson}
-	}
-	return ChatAuthor{ID: *id, Name: chatName(names, *id)}
-}
-
-func chatName(names map[string]string, id string) string {
-	if name, ok := names[id]; ok {
-		return name
-	}
-	return chatUnknownPerson
-}
-
 // chatNote is the sentence of a note: who changed what about the members.
-func chatNote(actor string, m chatMessageRow, names map[string]string) string {
+func chatNote(actor string, m chatMessageRow, names chatPeople) string {
 	people := make([]string, len(m.EventUserIDs))
 	for i, id := range m.EventUserIDs {
-		people[i] = chatName(names, id)
+		people[i] = names.name(id)
 	}
 	slices.Sort(people)
 	listed := strings.Join(people, ", ")

@@ -101,19 +101,11 @@ func (s *Server) searchChatForPrivacy(w http.ResponseWriter, r *http.Request) {
 // hits and how many there are.
 func (s *Server) matchChatMessages(r *http.Request, query string) ([]ChatHit, int, error) {
 	tenant := claimsFrom(r.Context()).TenantID
-	rows, err := s.q(r).Query(r.Context(), `SELECT id::text, name FROM users WHERE tenant_id=$1`, tenant)
+	names, err := s.chatPeople(r, nil)
 	if err != nil {
 		return nil, 0, err
 	}
-	names := map[string]string{}
-	var id, name string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		names[id] = name
-		return nil
-	}); err != nil {
-		return nil, 0, err
-	}
-	rows, err = s.q(r).Query(r.Context(), `SELECT `+chatMessageColumns+`, x.name, x.archived_at IS NOT NULL
+	rows, err := s.q(r).Query(r.Context(), `SELECT `+chatMessageColumns+`, x.name, x.archived_at IS NOT NULL
 		FROM chat_messages m JOIN chat_rooms x ON x.id = m.room_id
 		WHERE m.tenant_id=$1 AND m.event IS NULL AND m.deleted_at IS NULL
 		ORDER BY m.created_at DESC, m.seq DESC`, tenant)
@@ -135,7 +127,7 @@ func (s *Server) matchChatMessages(r *http.Request, query string) ([]ChatHit, in
 		total++
 		if len(hits) < privacyMaxHits {
 			hit.ID, hit.RoomID, hit.ParentID, hit.At, hit.Text = m.ID, m.RoomID, m.ParentID, m.At, text
-			hit.Author = chatAuthor(names, m.AuthorID)
+			hit.Author = names.author(m.AuthorID)
 			hits = append(hits, hit)
 		}
 	}
@@ -171,27 +163,21 @@ func (s *Server) deleteChatPrivacyHit(w http.ResponseWriter, r *http.Request) {
 	var room string
 	err := pgx.ErrNoRows
 	if mustUUID(named) {
-		err = s.q(r).QueryRow(r.Context(), `SELECT room_id::text FROM chat_messages
-			WHERE tenant_id=$1 AND id=$2 AND event IS NULL`, claimsFrom(r.Context()).TenantID, named).Scan(&room)
+		// The room first, as every change of its messages does.
+		err = s.q(r).QueryRow(r.Context(), `SELECT id::text FROM chat_rooms WHERE tenant_id=$1
+			AND id = (SELECT room_id FROM chat_messages WHERE tenant_id=$1 AND id=$2) FOR NO KEY UPDATE`,
+			claimsFrom(r.Context()).TenantID, named).Scan(&room)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		fail(w, http.StatusNotFound, "chat message not found")
 		return
 	}
-	var message chatMessageRow
-	if err == nil {
-		// The room first, as every change of its messages does.
-		_, err = s.q(r).Exec(r.Context(), `SELECT 1 FROM chat_rooms WHERE id=$1 FOR NO KEY UPDATE`, room)
-	}
-	if err == nil {
-		var rows pgx.Rows
-		rows, err = s.q(r).Query(r.Context(), `SELECT `+chatMessageColumns+` FROM chat_messages m WHERE m.id=$1`, named)
-		if err == nil {
-			message, err = pgx.CollectExactlyOneRow(rows, scanChatMessage)
-		}
-	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "could not delete the chat message")
+		return
+	}
+	message, ok := s.chatMessageByID(w, r, room, named)
+	if !ok {
 		return
 	}
 	// The event of the deletion shows readers outside the room the room only,

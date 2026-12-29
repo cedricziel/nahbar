@@ -362,6 +362,11 @@ type erasureRequest struct {
 	ConfirmName string `json:"confirmName"`
 }
 
+// confirms reports whether the request repeats the name, whatever its spacing.
+func (req erasureRequest) confirms(name string) bool {
+	return strings.Join(strings.Fields(req.ConfirmName), " ") == strings.Join(strings.Fields(name), " ")
+}
+
 // erase deletes or archives the record. It is irreversible, so the caller
 // must repeat the full name.
 func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
@@ -383,7 +388,7 @@ func (s *Server) erase(kind erasure.Kind) http.HandlerFunc {
 			})
 			return
 		}
-		if strings.Join(strings.Fields(req.ConfirmName), " ") != plan.Name {
+		if !req.confirms(plan.Name) {
 			failValidation(w, fieldErrors{"confirmName": "mismatch"})
 			return
 		}
@@ -476,9 +481,6 @@ func (s *Server) updateChatRetention(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, after)
 }
 
-// erasedLoginDomain ends the address of a login that was pseudonymised.
-const erasedLoginDomain = "@invalid"
-
 // anonymizeLogin pseudonymises a staff login without an employee record, which
 // no erasure of a record reaches. It is irreversible, so the login must be
 // blocked and the caller must repeat its name.
@@ -505,12 +507,12 @@ func (s *Server) anonymizeLogin(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		fail(w, http.StatusInternalServerError, "could not anonymize the login")
 		return
-	case strings.HasSuffix(email, erasedLoginDomain):
+	case isErasedLogin(email):
 		markReplayed(r.Context())
 	case active:
 		fail(w, http.StatusConflict, "the login is still active")
 		return
-	case strings.Join(strings.Fields(req.ConfirmName), " ") != strings.Join(strings.Fields(name), " "):
+	case !req.confirms(name):
 		failValidation(w, fieldErrors{"confirmName": "mismatch"})
 		return
 	default:

@@ -64,7 +64,7 @@ func (s *Server) exportChat(r *http.Request, employeeID string, add func(string,
 	for _, m := range messages {
 		mentioned = append(mentioned, m.Mentions...)
 	}
-	names, err := s.chatNames(r, mentioned)
+	names, err := s.chatPeople(r, mentioned)
 	if err != nil {
 		return err
 	}
